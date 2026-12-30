@@ -98,6 +98,27 @@ var _skipping:=false
 var _rig_update:=false
 var _hold_clock:=.0
 var _wind:=.0
+## Time runs slower while the load is about to go. Real seconds in, game speed out.
+const SLIDE:=.55
+var tempo:=1.
+var _freeze:=.0
+var _sliding:=.0
+var _before:=[]
+
+func pace(dt:float) -> void:
+    var goal:=1.
+    if phase==DRIVING and started:
+        var l:=d.load_state
+        # Only while it is still falling. The moment it turns back, so does time.
+        if l.feel and l.sway.dot(l.spin)>0.:
+            goal=lerpf(1.,.45,smoothstep(.74,.95,l.sway.length()/Drive.Balance.FALL))
+    elif phase==SPILL and not hit:goal=.6 if _sliding>.0 else .85
+    tempo=move_toward(maxf(tempo,.3),goal,dt*5.)
+    if _freeze>.0:
+        _freeze-=dt
+        tempo=.03
+    if is_instance_valid(camera):camera.tension=1.-maxf(tempo,.45)
+    AudioServer.playback_speed_scale=clampf(tempo,.55,1.)
 
 func _attach(item:Node3D) -> Node3D:
     add_child(item)
@@ -202,6 +223,10 @@ func skip() -> void:
             return
 
 func _launch() -> void:
+    tempo=1.
+    _freeze=.0
+    _sliding=.0
+    _before.clear()
     camera.snap=true
     started=false
     reverse=false
@@ -231,6 +256,9 @@ func rescue() -> void:
     _events()
 
 func _lose() -> void:
+    _sliding=.0
+    d.load_state.squash=.0
+    d.load_state.hop=.0
     _update_rig()
     crash=_attach(Accident.new())
     crash.begin(d,rig)
@@ -239,9 +267,11 @@ func _lose() -> void:
     look_at_home=camera.target
     aperture=camera.fov
     hit=false
-    _change(SPILL)
+    seconds=.0
+    if phase!=SPILL:_change(SPILL)
 
 func _fail() -> void:
+    if not is_instance_valid(crash):_lose()
     crash.sample(CRASH_TIME)
     if mixer: mixer.play(&"flop",-4.)
     _change(RECOVER)
@@ -266,6 +296,7 @@ func _park() -> void:
     d.frame=route.goal_pose
     rig.transform=d.frame
     rig.roll(d.trip,.0,d.time)
+    _flourish(.0)
     rig.pose(Vector2.ZERO,Vector2.ZERO,d.time,.0)
     end.show()
     end.sample(.0)
@@ -327,22 +358,36 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 if gas<.05 and brake<.1 and not horn: return
                 started=true
             reverse=back or (spec.assist==179 and d.v<-.4)
+            _before=[d.s,d.x,d.trip,d.frame]
             d.tick(dt,gas,brake,stick,grip,horn,handbrake)
             _rig_update=true
             progress=d.progress()
             _trace()
             _events()
             if d.state==Drive.FAILED:
-                _lose()
+                if d.fell:_lose()
+                else:
+                    # Momentum first: brakes locked, load going over, then the drop.
+                    hit=false
+                    _sliding=SLIDE
+                    _change(SPILL)
             elif d.state==Drive.ARRIVED:
                 _finish()
             elif is_instance_valid(start) and d.s>route.start+47.:
                 start.free()
         SPILL:
+            if _sliding>.0:
+                _before=[d.s,d.x,d.trip,d.frame]
+                d.slide(dt)
+                _sliding-=dt
+                if _sliding<=.0:_lose()
+                return
             crash.sample(seconds)
             if not hit and seconds>=crash.impact_time:
                 hit=true
                 _impact=.46
+                _freeze=.075
+                if not crash.attached:effects.thud(crash.landing.origin,1.,18)
                 audio.impact()
                 if not crash.attached: effects.fling(crash.landing.origin,d.job.kind in ["liquid","fish"],23)
                 event_sent.emit("impact",null)
@@ -402,8 +447,15 @@ func _events() -> void:
                 effects.spark(route.at(mark.s,mark.x)+Vector3.UP*1.29,21 if mark.gold else 13)
             "land","bump","edge":
                 camera.shake(clampf(float(value)*.57,.02,.66))
+                camera.jolt(clampf(float(value)*3.4,.1,2.4))
+                if key=="land" and float(value)>.12:effects.thud(d.frame.origin,clampf(float(value)*1.6,.3,1.))
+            "rut":camera.jolt(float(value)*1.3)
+            "saved":
+                camera.punch=5.
+                if is_instance_valid(rig.cargo):effects.spark(rig.cargo.global_transform*rig.cargo_center+Vector3.UP*rig.height*.3,16)
             "collision","gate","near":
                 camera.shake(.57 if key!="near" else .36)
+                if key!="near":_freeze=.05
                 if key!="near":
                     effects.fling(d.frame*Vector3(0,.51,rig.front),false)
             "splash":
@@ -421,9 +473,16 @@ func _update_rig() -> void:
     rig.roll(d.trip,d.steering*2.35,d.time,d.bounce,d.pitch,d.lean,d.tractor_angle,d.trailer_pitch)
     rig.brake(d.braking)
     var cargo:=d.load_state
+    _flourish(1.)
     rig.pose(cargo.sway,cargo.wave,d.time,cargo.risk,cargo.holding)
     rig.metal(d.world.metal)
     _rig_update=false
+
+func _flourish(amount:float) -> void:
+    var l:=d.load_state
+    rig.whip=l.whip*amount
+    rig.hop=l.hop*amount
+    rig.squash=l.squash*l.give()*amount
 
 func _station_view(stop:Dock,fraction:float) -> void:
     if station:
@@ -456,8 +515,24 @@ func _failure_view() -> void:
 
 ## Visual work runs once per presented frame even if the player machine had
 ## to run several simulation ticks to catch up.
-func present(dt:float) -> void:
+## The simulation keeps its own state. alpha only picks the pose that is drawn,
+## between the previous tick and the latest one.
+func present(dt:float,alpha:=1.) -> void:
     if phase==OFF or photo: return
+    var exact:=[d.s,d.x,d.trip,d.frame]
+    if alpha<1. and _before and (phase==DRIVING or _sliding>.0) and absf(_before[0]-d.s)<1.:
+        d.s=lerpf(_before[0],d.s,alpha)
+        d.x=lerpf(_before[1],d.x,alpha)
+        d.trip=lerpf(_before[2],d.trip,alpha)
+        d.frame=(_before[3] as Transform3D).interpolate_with(d.frame,alpha)
+        _rig_update=true
+    _draw(dt)
+    d.s=exact[0]
+    d.x=exact[1]
+    d.trip=exact[2]
+    d.frame=exact[3]
+
+func _draw(dt:float) -> void:
     _impact=move_toward(_impact,.0,dt*1.6)
     sky.tick(day)
     houses.tick(day,rig.position,d.wind)
@@ -480,11 +555,15 @@ func present(dt:float) -> void:
             audio.road(dt)
             camera.chase(d,rig,dt,reverse)
         SPILL,RECOVER:
-            _failure_view()
+            if _sliding>.0:
+                _update_rig()
+                camera.chase(d,rig,dt)
+            else:_failure_view()
         PARK:
             var u:=smoothstep(.0,ROLLOUT,seconds)
             rig.transform=drop_from.interpolate_with(route.goal_pose,u)
             rig.roll(d.trip,d.steering*(1.-u),d.time+seconds,d.bounce*(1.-u),d.pitch*(1.-u),d.lean*(1.-u),d.tractor_angle*(1.-u))
+            _flourish(1.-u)
             rig.pose(d.load_state.sway*(1.-u),d.load_state.wave*(1.-u),d.time+seconds,.0)
             camera.chase(d,rig,dt)
         PAID:
@@ -517,4 +596,5 @@ func veil() -> float:
     return q
 
 func _exit_tree() -> void:
+    AudioServer.playback_speed_scale=1.
     if mixer: mixer.park()

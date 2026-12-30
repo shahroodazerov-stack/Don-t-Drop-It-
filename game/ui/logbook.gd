@@ -3,7 +3,7 @@ extends "res://ui/gauges.gd"
 const FlightPad:=preload("res://play/launch_pad.gd")
 const SETTINGS:=[
     [["assist","Steering"],["guide","Driving tips"],["camera","Camera"],["unit","Speedometer"],
-        ["touch","On-screen pedals"],["ghost","Best time split"],["rumble","Controller rumble"],["invert","Invert orbit"]],
+        ["touch","On-screen pedals"],["ghost","Best time split"],["rumble","Vibration"],["invert","Invert orbit"]],
     [["Master","Overall volume"],["Music","Music"],["Vehicle","Vehicle"],["Effects","Cargo & effects"],
         ["Environment","Environment"],["Interface","Menu sounds"],["captions","Sound captions"]],
     [["graphics","Detail"],["fullscreen","Full screen"],["shake","Camera motion"],["mist","Valley haze"],

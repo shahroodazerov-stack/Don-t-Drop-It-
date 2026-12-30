@@ -24,6 +24,9 @@ func run()->void:
     var args:=OS.get_cmdline_user_args()
     var selected:=orders.all.keys()
     if "career" in args:selected=range(56)
+    # "part 0 3" runs the first third, so several processes can share the list.
+    var at:=args.find("part")
+    if at>=0:selected=selected.filter(func(k:int)->bool:return k%int(args[at+2])==int(args[at+1]))
     for key:int in selected:
         var job:Dictionary=orders.all[key]
         var spec:=depot.resolve(job,Depot.Factory,"loan" in args)
@@ -35,8 +38,8 @@ func run()->void:
                     if key<1000:campaign+=3
                     break
         rig.free()
-        if key%16==0:await process_frame
-    print(runs," attempts | ",campaign,"/168 campaign stars | ",earned,"/",selected.size()*3," total")
+        if runs%16==0:await process_frame
+    print(runs," attempts | ",campaign,"/",3*selected.filter(func(k:int)->bool:return k<56).size()," campaign stars | ",earned,"/",selected.size()*3," total")
     quit(0 if earned==selected.size()*3 else 1)
 
 func drive(job:Dictionary,spec:Dictionary,rig:Rig,style:int)->bool:

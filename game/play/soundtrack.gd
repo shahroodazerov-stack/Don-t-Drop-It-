@@ -130,6 +130,7 @@ func event(key:String,data) -> void:
             var level:=clampf(data,.0,1.)
             bus.varied(&"knock" if key=="bump" else &"thump",-14.+level*7.,.095,.25)
             if level>.34: bus.varied(&"rattle",-13.,.12,.52)
+        "rut":bus.varied(&"knock",-25.+data*28.,.14,.18)
         "sway":
             bus.varied(&"wobble" if kind=="cake" else &"creak",-10.,.091,1.14)
         "saved":

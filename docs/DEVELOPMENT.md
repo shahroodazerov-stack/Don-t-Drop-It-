@@ -18,7 +18,7 @@ GODOT=godot4.8
 | Screen flow | [main scene](../game/main.tscn), [game](../game/play/game.gd), [actions](../game/play/actions.gd), [browse](../game/play/browse.gd), [runtime](../game/play/runtime.gd) | Input maps to commands. Runtime owns a single 3D scene, the persistent mixer, a profile and a canvas. The QA pilot is injected by tests. |
 | Interface | [interface](../game/ui/interface.gd), [logbook](../game/ui/logbook.gd), [gauges](../game/ui/gauges.gd), [workshop](../game/ui/workshop.gd), [jobs](../game/ui/jobs.gd) | Registered hit areas provide mouse targets and keyboard or pad focus. Inspect both compact and wide aspect ratios. |
 | Orders | [dispatch](../game/play/dispatch.gd), [roadbook](../game/play/roadbook.gd), [course](../game/play/course.gd) | Job IDs and model IDs are different. Jobs 0–55 are the career. The freight key is 1000 plus the cargo ID. Preserve existing IDs across saves. |
-| Motion | [drive](../game/play/drive.gd), [balance](../game/play/balance.gd), [encounters](../game/play/encounters.gd) | Simulate at 60 Hz. Distance runs along a surveyed road, positive offset to driver right. Playback and camera motion use a separate presentation clock. |
+| Motion | [drive](../game/play/drive.gd), [balance](../game/play/balance.gd), [encounters](../game/play/encounters.gd) | Simulate at 60 Hz. Distance runs along a surveyed road, positive offset to driver right. Playback and camera motion use a separate presentation clock. Each load answers the road through its row in `Balance.FEEL`. |
 | Delivery | [journey](../game/play/journey.gd), [dock](../game/play/dock.gd), [accident](../game/play/accident.gd) | Staged load, pickup, driving, crash or recovery, arrival, handoff, payout. Award a receipt only once, even when returning from the photo camera. |
 | Truck fitting | [depot](../game/play/depot.gd), [rig](../game/play/rig.gd), [barn](../game/play/barn.gd), [service](../game/play/service.gd) | Preview and fitted parts use the same slots. Keep saved equipment separate from a job loan. |
 | World | [valley](../game/play/valley.gd), [roadside](../game/play/roadside.gd), [dressing](../game/play/dressing.gd), [habitat](../game/play/habitat.gd) | Respect road clearances. Use deterministic seeds for scenery and keep interactive subjects independent of detail settings. |
@@ -39,6 +39,8 @@ test_game course
 test_game rig
 test_game collection
 test_game stress
+test_game feel
+test_game handmade
 test_game three_stars
 test_game three_stars loan
 test_game game --qa - career fast

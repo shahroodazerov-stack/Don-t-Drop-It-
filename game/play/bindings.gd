@@ -129,7 +129,11 @@ func strength(action:String) -> float:
     return maxf(.0,axis(trigger))
 
 func rumble(amount:float,seconds:=.134) -> void:
-    if not save.prefs.rumble or last_device<0:return
+    if not save.prefs.rumble:return
+    if last_device<0:
+        # Phones only take one buzz at a time, so skip the faint ones.
+        if OS.has_feature("mobile") and amount>.1:Input.vibrate_handheld(roundi(seconds*300.),clampf(amount,.1,1.))
+        return
     Input.start_joy_vibration(last_device,amount*.69,amount,seconds)
 
 func touch_held(key:String) -> bool:

@@ -178,7 +178,7 @@ func _actor(e:Dictionary) -> void:
     add_child(model)
     _cull(model,90. if kind!="tool" else 59.)
     var actor := {"model":model,"e":e,"old":false,"offset":0.,"tx":Transform3D.IDENTITY,
-        "sunken":false,"metal":-1,"pose":Transform3D.IDENTITY,"done":false,"debris":null,"warned":false}
+        "sunken":false,"metal":-1,"pose":Transform3D.IDENTITY,"done":false,"debris":null,"warned":false,"push":Vector3.ZERO}
     var base := r.frame(e.s,e.x)
     var fix := .0
     var rotation := PI
@@ -428,6 +428,15 @@ func step(dt:float,seconds:float) -> void:
             gate.show()
         index+=1
 
+## Height after t seconds, thrown up at v and losing half its speed on each landing.
+func _bounce(t:float,v:float) -> float:
+    while v>.4:
+        var air:=v/7.
+        if t<air:return v*t-7.*t*t
+        t-=air
+        v*=.5
+    return .0
+
 func _hit(a:Dictionary) -> void:
     var e:Dictionary=a.e
     var model:Node3D=a.model
@@ -435,6 +444,7 @@ func _hit(a:Dictionary) -> void:
     if not a.old:
         a.old=true
         a.pose=model.transform
+        a.push=d.frame.basis.z*maxf(d.v/.62,3.)*.8+d.frame.basis.x*2.4*signf(e.x-d.x)
         if e.type=="break" and debris.replacement(int(e.id)):
             var bits := debris.spawn(int(e.id))
             add_child(bits)
@@ -459,12 +469,15 @@ func _hit(a:Dictionary) -> void:
             tx=tx.rotated_local(Vector3.UP,4.4*f).rotated_local(Vector3.BACK,3.1*f)
             model.transform=tx.scaled_local(Vector3.ONE*(1.-.82*smoothstep(.32,1.,f)))
         "break","rolling":
-            if t>1.13:
+            if t>2.6:
                 model.hide()
                 return
             var tx:Transform3D=a.pose
-            tx.origin+=tx.basis.x*(t*4.3*-signf(e.x))+Vector3.UP*(3.17*t-6.*t*t)
-            model.transform=tx.rotated_local(Vector3.RIGHT,5.6*t)
+            # Punted down the road by the bumper. It bounces and tumbles away.
+            var along:=1.-exp(-1.5*t)
+            tx.origin+=(a.push as Vector3)*along
+            tx.origin.y+=_bounce(t,4.2+(a.push as Vector3).length()*.12)
+            model.transform=tx.rotated_local(Vector3.RIGHT,9.*along)
         "traffic":
             var v := 1.-exp(-4.*t)
             var side := signf(e.x)

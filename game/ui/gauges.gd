@@ -80,7 +80,8 @@ func _corner(tag:String,at:Vector2,i:int) -> void:
 func _dial(d:Drive) -> void:
     var cargo:=d.load_state
     var danger:=clampf(cargo.risk,.0,1.)
-    var lateral:=cargo.wave.x if d.job.kind in ["fish","liquid"] else cargo.sway.x
+    # The needle leans the way the load does on screen. Positive sway is to the left.
+    var lateral:=-(cargo.wave.x if d.job.kind in ["fish","liquid"] else cargo.sway.x)
     var sign_dir:=1. if lateral>=.0 else -1.
     var ratio:float=clampf(sign_dir*maxf(absf(lateral),cargo.risk),-1.,1.)
     if d.job.kind in ["bear","quiet","live","hot","cold"]:ratio=cargo.risk
@@ -235,10 +236,10 @@ func _hint(d:Drive) -> void:
         t="Honk   "+host.key_name("horn")
         tone=RUST
         icon="sound"
-    elif d.job.handmade and payload.risk>.5:
-        # The save: drive back under the load.
-        t="Steer right to catch it" if payload.sway.x>0. else "Steer left to catch it"
-        icon="right" if payload.sway.x>0. else "back"
+    elif payload.feel and payload.sway.length()>.6:
+        # The save: drive back under the load. Positive sway leans to the driver's left.
+        t="Steer left to catch it" if payload.sway.x>0. else "Steer right to catch it"
+        icon="back" if payload.sway.x>0. else "right"
         tone=RUST
     elif payload.risk>.74:
         if d.job.kind=="cold": t="Ice melting"

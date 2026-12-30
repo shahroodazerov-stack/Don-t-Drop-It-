@@ -430,7 +430,7 @@ func _particles(d: Drive) -> void:
                 paint = ["ef9a35", "ffca58", "c3803a"]
             elif _load == 273:
                 paint = ["bd4a34", "ed825d", "b65031"]
-    var pop := 33 if droplet else (22 if spark else 15)
+    var pop := 64 if droplet else (30 if spark else 34)
     var layer := MultiMeshInstance3D.new()
     layer.name = "Spindrift" if droplet else "Fragments"
     var bank := MultiMesh.new()
@@ -466,9 +466,9 @@ func _particles(d: Drive) -> void:
     for i in pop:
         var a := fposmod(i * 2.39996 + rng.randf_range(-0.19, 0.19), TAU)
         var radial := Vector3(cos(a), 0.0, sin(a))
-        var r := rng.randf_range(0.55, 1.54) * radius
-        var h := rng.randf_range(0.17, 0.95) * _force
-        var size := rng.randf_range(0.032, 0.12) * sqrt(radius)
+        var r := rng.randf_range(0.45, 2.1) * radius
+        var h := rng.randf_range(0.2, 1.35) * _force
+        var size := rng.randf_range(0.04, 0.17) * sqrt(radius)
         var scale3 := Vector3(0.85, 1.42, 0.85) if droplet else Vector3(0.39, 1.82, 0.52)
         var shade := Color(paint[rng.randi_range(0, paint.size()-1)])
         bank.set_instance_color(i, shade)
@@ -505,18 +505,36 @@ func _chip() -> ArrayMesh:
 func _debris(time: float) -> void:
     if not is_instance_valid(_loose):
         return
-    _loose.visible = time >= -0.017 and time < 0.91
+    _loose.visible = time >= -0.017
     if not _loose.visible:
         return
     var bank := (_loose as MultiMeshInstance3D).multimesh
+    var soft := _loose.name == &"Spindrift"
     for i in _bits.size():
         var bit := _bits[i]
-        var u := clampf((time - float(bit.delay)) / float(bit.span), 0.0, 1.0)
-        var p: Vector3 = bit.from.lerp(bit.end, u)
-        p.y += bit.h * 4.0 * u * (1.0 - u)
-        var scale3: Vector3 = bit.size * maxf(0.0001, smoothstep(0.0, 0.09, u) * (1.0 - smoothstep(0.63, 1.0, u)))
-        var frame := Basis(bit.axis, u * bit.spin) * Basis.from_scale(scale3)
-        bank.set_instance_transform(i, Transform3D(frame, p))
+        var u := maxf(0.0, (time - float(bit.delay)) / float(bit.span))
+        var home: Vector3 = bit.end
+        var from: Vector3 = bit.from
+        var p := from.lerp(home, minf(u, 1.0))
+        var scale3: Vector3 = bit.size * smoothstep(0.0, 0.09, u)
+        var roll := minf(u, 1.0)
+        if u < 1.0:
+            p.y += bit.h * 4.0 * u * (1.0 - u)
+        elif soft:
+            # Icing, juice and jam land with a splat and stay there.
+            var flat := smoothstep(1.0, 1.12, u)
+            var wide: float = scale3.x * lerpf(1.0, 2.1, flat)
+            p.y = lerpf(home.y, 0.012, flat)
+            bank.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(wide, scale3.x * lerpf(1.0, 0.3, flat), wide)), p))
+            continue
+        else:
+            # Hard pieces skip twice more, each hop shorter than the last, then lie still.
+            var out := (home - from).slide(Vector3.UP)
+            var hop := _hop(u, 1.0, 1.55) * 0.3 + _hop(u, 1.55, 1.85) * 0.08
+            var rest := clampf((u - 1.0) / 0.85, 0.0, 1.0)
+            p = home + out * 0.42 * (1.0 - (1.0 - rest) * (1.0 - rest)) + Vector3.UP * hop * float(bit.h)
+            roll += 0.7 * rest
+        bank.set_instance_transform(i, Transform3D(Basis(bit.axis, roll * bit.spin) * Basis.from_scale(scale3), p))
 
 ## Sample in either order. No physics, scene tree tweens or one-shot timers.
 func sample(seconds: float) -> void:

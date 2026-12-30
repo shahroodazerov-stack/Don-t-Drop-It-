@@ -13,6 +13,9 @@ const ESCORT := 3
 const TRAINING := 0
 const CLASSIC := 1
 const MANUAL := 2
+## Dips in each kind of road: metres apart and how hard they knock the springs. They
+## rock the body, make the load hop and buzz the phone, but never tip or damage a load.
+const RUTS := {&"gravel":[7.,.26], &"cobbles":[4.2,.2], &"planks":[3.4,.16], &"blacktop":[13.,.13], &"ice":[17.,.1]}
 var route: Course
 var world: Encounter
 var load_state: Balance
@@ -47,6 +50,10 @@ var lean := .0
 var slope := .0
 var camber := .0
 var bounce := .0
+var pitch_rate := .0
+var lean_rate := .0
+var skidding := false
+var thump := .0
 var tractor_angle := .0
 var trailer_pitch := .0
 var yaw_goal := .0
@@ -202,6 +209,8 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     if state != RUNNING: return
     var arc := load_state
     var before := arc.health
+    arc.thump = thump
+    arc.helm = input_axis
     arc.update(dt,lateral,longitudinal,impact,absf(v),terrain,grip,camber,slope,wind)
     total_damage += before-arc.health
     for e in arc.events: requests.append(e)
@@ -311,14 +320,16 @@ func _turn(dt:float,grip:bool) -> void:
     var softness := clampf((.52-speed*.019),.225,.52)
     var max_turn := minf(softness*2.66/wheelbase,.46)
     var command := input_axis*response
-    if handmade:
+    # The lowboy does too.
+    if not route.wide and setup.truck!=22:
         # The wheel takes a moment to turn, eases out of centre and gives less lock
         # at speed. A tap nudges, a hold commits, and neither can jerk the load.
+        # Wide freight swings across two lanes and needs its full lock at once.
         assist = float([.80,.55,.0][steering_assist])
-        var rate := 5.2 if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 3.4
+        var rate := 9. if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 4.6
         wheel = move_toward(wheel,input_axis,dt*rate)
         command = wheel*(.55+.45*absf(wheel))
-        max_turn = minf(max_turn,atan(wheelbase*6.2/maxf(9.,speed*speed)))
+        max_turn = minf(max_turn,atan(wheelbase*7.4/maxf(9.,speed*speed)))
     if steering_assist == TRAINING:
         max_turn *= .86
     var desired := atan(road_turn*wheelbase)*assist + max_turn*command
@@ -408,6 +419,8 @@ func _pose(dt: float, reset: bool) -> void:
         bounce = 0.
         lean = 0.
         pitch = 0.
+        lean_rate = 0.
+        pitch_rate = 0.
         airborne = false
         air_time = 0.
         old_y = center
@@ -442,12 +455,23 @@ func _pose(dt: float, reset: bool) -> void:
     if sid in [643,1238,1242,1254]: rough = .021
     var ripple := rough*(sin(s*6.37)+sin(s*10.1)*.36)*minf(1.,absf(v)/11.)
     if sid==643 and int(s*2.)!=int((s-v*dt)*2.): impact += absf(v)*.0046
+    thump = 0.
+    if not airborne and not reset:
+        # Front wheels drop in first and lift the nose, then the back follows.
+        thump += _rut(a,v*dt,1.)+_rut(b,v*dt,-1.)
     var neutral := ripple-(impact*.082)
     var stiff := 184./maxf(.58,float(tune.cushion))
-    spring += (stiff*(neutral-bounce)-spring*16.)*dt
+    spring += (stiff*(neutral-bounce)-spring*9.5)*dt-minf(impact,.7)*1.3-thump*2.
     bounce = clampf(bounce+spring*dt,-.12,.105)
-    pitch = lerpf(pitch,clampf(-longitudinal*.0083+sin(s*.69)*rough,-.067,.072),1.-exp(-dt*7.))
-    lean = lerpf(lean,clampf(-lateral*.0114/float(tune.balance)-camber*.23,-.166,.166),1.-exp(-dt*6.7))
+    # The body squats, dives and rolls on soft springs, then rocks back past level.
+    # Long trucks hold the same height at the bumpers with a smaller angle.
+    var reach := clampf(3./maxf(.9,axles.x-axles.y),.4,1.)
+    var dive := clampf((-longitudinal*.0135-impact*.05)*reach+sin(s*.69)*rough,-.085,.085)
+    pitch_rate += ((dive-pitch)*74.-pitch_rate*6.8)*dt
+    pitch = clampf(pitch+pitch_rate*dt,-.1*reach,.1*reach)
+    var heel := clampf(-lateral*.0142/float(tune.balance)-camber*.23,-.15,.15)
+    lean_rate += ((heel-lean)*62.-lean_rate*6.2)*dt
+    lean = clampf(lean+lean_rate*dt,-.17,.17)
     var pos := route.at(s,x)
     pos.y = ride_y+.003
     var nose_axis := route.tangent(s,maxf(.92,minf(2.45,absf(axles.x-axles.y)*.59)))
@@ -463,6 +487,18 @@ func _pose(dt: float, reset: bool) -> void:
     if impact>.08 and time-scrape_at>.23:
         emit("bump",impact)
         scrape_at=time
+
+func _rut(at:float,step:float,end:float) -> float:
+    var row:Array=RUTS.get(surface,RUTS[&"gravel"])
+    var gap:=float(row[0])
+    if floori(at/gap)==floori((at-step)/gap): return 0.
+    # The same hole is always the same depth, on the same side.
+    var dice:=fposmod(sin(floorf(at/gap)*12.9898+float(job.key))*43758.5453,1.)
+    var knock:=float(row[1])*(.35+.65*dice)*clampf(absf(v)/11.,0.,1.25)*sqrt(float(tune.cushion))
+    pitch_rate -= end*knock*2.6*clampf(3./maxf(.9,axles.x-axles.y),.4,1.)
+    if knock>.12: emit("rut",knock)
+    lean_rate += (1. if int(dice*97.)%2 else -1.)*knock*2.2
+    return knock
 
 func _encounters(dt:float,previous:float) -> void:
     var head := s+nose
@@ -590,8 +626,25 @@ func fail(reason: String, cliff := false) -> void:
     load_state.fail(reason)
     emit("failure",reason)
 
+## The load is already lost. The driver stands on the brakes while it topples.
+func slide(dt: float) -> void:
+    var room := minf(danger_at-.5,route.finish-s-.5)
+    danger_at -= v*dt
+    var before := v
+    v = clampf(minf(v,sqrt(30.*maxf(0.,room))),0.,maxf(0.,v-17.*tire_slip*dt))
+    s += v*cos(yaw)*dt
+    trip += v*dt
+    x = clampf(x+v*sin(yaw)*dt,left_bound,right_bound)
+    longitudinal = lerpf(longitudinal,clampf((v-before)/dt,-9.,9.),1.-exp(-14.*dt))
+    lateral *= exp(-5.*dt)
+    braking = true
+    skidding = v>1.
+    _pose(dt,false)
+    load_state.topple(dt)
+
 func rescue() -> void:
     if state==ARRIVED: return
+    skidding=false
     s=checkpoint
     x=0.
     v=0.

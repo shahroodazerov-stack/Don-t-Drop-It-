@@ -260,7 +260,7 @@ func test_one(id:int) -> void:
             d.fail("Unsecured load")
             resumed=true
             sim.advance(dt,1.)
-            for t in 132:
+            for t in 170: # the skid, the fall and the settle
                 sim.advance(dt)
                 sim.present(dt)
                 if t==39:await capture("spill")

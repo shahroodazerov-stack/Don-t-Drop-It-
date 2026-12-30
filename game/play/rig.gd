@@ -31,6 +31,10 @@ const Actor := preload("res://play/actor.gd")
 var handmade := false
 var toppers: Array[Node3D] = []
 var scared := 0.
+## Secondary motion from the balance: the trailing top, the hop and the squash.
+var whip := Vector2.ZERO
+var hop := 0.
+var squash := 0.
 var setup: Dictionary
 var vehicle: Node3D
 var cargo: Node3D
@@ -558,8 +562,9 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
 ## 'sway' is normalized. Positive X tips the payload toward local +X.
 func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := false) -> void:
     if not is_instance_valid(cargo): return
-    var a := clampf(sway.x,-1.12,1.12)
-    var b := clampf(sway.y,-1.,1.)
+    var a := clampf(sway.x,-2.1,2.1)
+    var b := clampf(sway.y,-2.1,2.1)
+    var top := clampf(whip.x,-2.4,2.4) if whip!=Vector2.ZERO else a
     if id == 1150: return
     if id == 1021:
         wildlife.sleep_cycle(cargo,clock*(.25+.21*stress))
@@ -569,7 +574,7 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
         wildlife.blink(cargo, maxf(.0,1.-absf(fmod(clock,3.75)-2.6)*9.))
         return
     var heft := clampf(1.41/float(item.size[1]),.48,1.42)
-    var axis := Basis(Vector3.BACK, -a*.133*heft)*Basis(Vector3.RIGHT,b*.12*heft)
+    var axis := Basis(Vector3.BACK, -lerpf(a,top,.35)*.15*heft)*Basis(Vector3.RIGHT,b*.13*heft)
     if id == 210:
         var dir := signf(cargo_home.basis.x.x)
         var pulse := sin(clock*12.) * minf(1.,absf(a)+stress*.1)
@@ -581,10 +586,11 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
         if handmade:
             # Each tier lags the one below, so the lean travels up the cake.
             var flex := -rad_to_deg(a)*dir
+            var late := -rad_to_deg(top)*dir
             Motion.pose(cargo,item,"Tier_1",flex*.035)
-            Motion.pose(cargo,item,"Tier_2",flex*.065+pulse*.6*dir)
-            Motion.pose(cargo,item,"Tier_3",flex*.09+pulse*1.2*dir)
-            Motion.pose(cargo,item,"Topper",flex*.05)
+            Motion.pose(cargo,item,"Tier_2",lerpf(flex,late,.6)*.065+pulse*.6*dir)
+            Motion.pose(cargo,item,"Tier_3",late*.09+pulse*1.2*dir)
+            Motion.pose(cargo,item,"Topper",(late*1.8-flex*.8)*.06)
             axis = Basis(Vector3.BACK,-a*.115)*Basis(Vector3.RIGHT,b*.10)
     elif id == 214:
         Motion.pose(cargo,item,"Pudding",a*4.)
@@ -608,7 +614,12 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
     var orient := axis*cargo_home.basis
     var lift := minf(.075,(absf(a)+absf(b))*.058)
     if item.get("travel_part","") == "Harness": lift *= .21
-    cargo.transform = Transform3D(orient,shift-orient*cargo_center+Vector3.UP*lift)
+    cargo.transform = Transform3D(orient,shift-orient*cargo_center+Vector3.UP*(lift+hop))
+    if absf(squash)>.001:
+        # Squash from the deck up and keep the volume.
+        var size := Vector3(1.+squash*.5,1.-squash,1.+squash*.5)
+        var foot := Vector3(cargo_center.x,float(item.minimum[1]),cargo_center.z)
+        cargo.transform *= Transform3D(Basis.from_scale(size),foot-foot*size)
 
 func metal(count: int) -> void:
     for i in plates.size(): plates[i].visible = i < count

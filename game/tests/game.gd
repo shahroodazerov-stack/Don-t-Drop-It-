@@ -228,7 +228,7 @@ func check_inputs() -> void:
     game.journey.d.fail("Broken cake")
     advance(.74)
     await capture("spill")
-    advance(1.68)
+    advance(2.7)
     await capture("rescue")
     expect(game.view=="crash","breakdown")
     await draw()
@@ -236,7 +236,7 @@ func check_inputs() -> void:
     expect(game.view=="drive" and game.journey.d.recovered>0,"roadside")
     game.journey.advance(1./60.,1.)
     d.fail("Try again")
-    advance(2.4)
+    advance(3.5)
     await draw()
     expect(game.view=="crash","second breakdown")
     var rescues:=d.recovered
