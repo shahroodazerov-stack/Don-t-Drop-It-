@@ -163,14 +163,14 @@ def drop(t):
     palm = keys(t, (1.30, 0), (1.62, 1, back), (2.9, 1))
     gasp = ((.92, -.10, .55), (-.30, .95, .34))
     limp = ((.24, -1, .16), (.10, -1, .28))
-    face = ((.62, -.06, .86), (-.60, .80, .02))
+    face = ((.50, .30, .80), (-.46, .74, .50))
     left = tuple(mix(mix(d, g, max(0, shock)), l, sag) for d, g, l in zip(DOWN, gasp, limp))
     right = tuple(mix(a, f, palm) for a, f in zip(left, face))
     shake = wave(t, .78) * smooth((t - 1.75) / .2) * smooth((2.85 - t) / .25)
     air = keys(t, (.09, 0), (.18, 1), (.30, 0, lambda u: u * u))
     return stand(hips=(0, keys(t, (0, 0), (.09, -.07), (.18, .02), (.32, -.05), (.6, -.01), (1.35, -.055), (1.6, -.045)) + .05 * air, -.03 * max(0, shock)),
-                 hipr=(-4 * shock + 6 * sag, 0, 0), chest=(-13 * shock + 17 * sag, 0, 3 * shake), curl=.12 + .4 * sag,
-                 head=(-9 * shock + 19 * sag + 6 * palm, 0, 13 * shake), L=left, R=right,
+                 hipr=(-4 * shock + 6 * sag, 0, 0), chest=(-13 * shock + 11 * sag, 0, 3 * shake), curl=.12 + .4 * sag,
+                 head=(-9 * shock + 9 * sag + 3 * palm, 0, 13 * shake), L=left, R=right,
                  footL=(.03 * max(0, shock), .06 * air, 0, 14 * air), footR=(.03 * max(0, shock), .06 * air, 0, 14 * air))
 
 

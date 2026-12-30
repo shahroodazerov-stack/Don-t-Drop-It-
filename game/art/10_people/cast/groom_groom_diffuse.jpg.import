@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bn6rmyg80yy60"
-path="res://.godot/imported/groom_courier_palette.png-38428ccb0c945c8d8ca5dae3551e4ea5.ctex"
+uid="uid://d1wvpnq68gr7h"
+path="res://.godot/imported/groom_groom_diffuse.jpg-e543fbf450af7fa43b376bfe31205bbf.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "f2c95651116456e19ee791d952d73f78"
+"md5": "91cf5a80986bd64d93546f899bcc6786"
 }
 
 [deps]
 
-source_file="res://art/10_people/cast/groom_courier_palette.png"
-dest_files=["res://.godot/imported/groom_courier_palette.png-38428ccb0c945c8d8ca5dae3551e4ea5.ctex"]
+source_file="res://art/10_people/cast/groom_groom_diffuse.jpg"
+dest_files=["res://.godot/imported/groom_groom_diffuse.jpg-e543fbf450af7fa43b376bfe31205bbf.ctex"]
 
 [params]
 

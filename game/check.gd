@@ -53,7 +53,7 @@ func verify(path: String) -> void:
             var arrays := mesh.surface_get_arrays(i)
             for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
                 var paint := mesh.surface_get_material(i) as BaseMaterial3D
-                if channel==Mesh.ARRAY_COLOR and paint and paint.albedo_texture: continue # painted by texture instead
+                if channel==Mesh.ARRAY_COLOR and paint and (paint.albedo_texture or paint.albedo_color!=Color.WHITE): continue # painted by its material instead
                 if arrays[channel] == null or arrays[channel].is_empty():
                     fail(path, "missing channel %d" % channel)
             var count = arrays[Mesh.ARRAY_INDEX].size() if arrays[Mesh.ARRAY_INDEX] != null else arrays[Mesh.ARRAY_VERTEX].size()

@@ -100,7 +100,7 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
             var together:=smoothstep(.69,1.,t)
             target=target.lerp(stop.reception.portrait(together),together)
             radius=lerpf(radius,(8.9 if stop.porter else 6.16)*maxf(1.,1.58/aspect),together)
-            aperture=lerpf(aperture,37.,together)
+            aperture=lerpf(aperture,41. if stop.porter else 37.,together)
         if stop.final_pad and stop.final_pad.connected and t>=1.:
             _launch(camera,stop,aspect,center,bounds,dir,time,sway)
             return

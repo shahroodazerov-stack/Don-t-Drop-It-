@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xr1qgcrqvuc1"
-path="res://.godot/imported/gran_courier_palette.png-3abcc37785b96fa562008b6748999e75.ctex"
+uid="uid://0r245o0qjcor"
+path="res://.godot/imported/courier_courier_diffuse.jpg-577180431f73cd893327067a1efeacc3.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9fc8eef130ff61d2d81a0028ac3d6120"
+"md5": "bc634c79aafb59e22717ff335436b3ca"
 }
 
 [deps]
 
-source_file="res://art/10_people/cast/gran_courier_palette.png"
-dest_files=["res://.godot/imported/gran_courier_palette.png-3abcc37785b96fa562008b6748999e75.ctex"]
+source_file="res://art/10_people/cast/courier_courier_diffuse.jpg"
+dest_files=["res://.godot/imported/courier_courier_diffuse.jpg-577180431f73cd893327067a1efeacc3.ctex"]
 
 [params]
 

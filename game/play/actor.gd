@@ -5,7 +5,7 @@ const CLIPS:=preload("res://art/10_people/cast/courier.glb")
 const WHO:={"courier":CLIPS,"bride":preload("res://art/10_people/cast/bride.glb"),"groom":preload("res://art/10_people/cast/groom.glb"),
     "gran":preload("res://art/10_people/cast/gran.glb"),"guest":preload("res://art/10_people/cast/guest.glb")}
 const LOOPS:=["idle","walk","carry","hold","worry","cheer","clap","sway","cling","drive"]
-const STRIDE:=.84 ## metres per walk cycle, from authoring/courier_motion.py
+const STRIDE:=.84 ## metres per walk cycle, from authoring/puppet_motion.py
 const HEIGHT:=1.85
 static var library:AnimationLibrary
 var body:Skeleton3D

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dk0ok48ww0kgf"
-path="res://.godot/imported/courier_courier_palette.png-f73fc1dbbd84bdd93b2ef19f05be4830.ctex"
+uid="uid://e2sg2o4djcey"
+path="res://.godot/imported/bride_bride_normal.jpg-c8b7def9798fde9e5494fb4dc30e92ef.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9862c16faa0005b60a412d17194d80aa"
+"md5": "29280a632ac1da5f5dda400a9f3fe2a3"
 }
 
 [deps]
 
-source_file="res://art/10_people/cast/courier_courier_palette.png"
-dest_files=["res://.godot/imported/courier_courier_palette.png-f73fc1dbbd84bdd93b2ef19f05be4830.ctex"]
+source_file="res://art/10_people/cast/bride_bride_normal.jpg"
+dest_files=["res://.godot/imported/bride_bride_normal.jpg-c8b7def9798fde9e5494fb4dc30e92ef.ctex"]
 
 [params]
 

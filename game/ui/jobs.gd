@@ -3,6 +3,7 @@
 extends "res://ui/paper.gd"
 const Station:=preload("res://play/barn.gd")
 const Road:=preload("res://play/course.gd")
+const BRIDE:=preload("res://stamps/bride.png")
 const MARKS:=["I","II","III","IV","V","VI","VII"]
 const POST:=["BC","PW","PL","FC","RM","RT","RR"]
 const WEATHER_NAMES:=["Daylight","Rain","After dark","Night rain","Snow"]
@@ -286,7 +287,10 @@ func _ticket() -> void:
     text_at(job.title,center+Vector2(0,88.),43,IVORY,.5,449.,false,4,hue.darkened(.31))
     var cut_y:=p.y+253.
     dot(p+Vector2(64.,192.),39.,BISCUIT)
-    stamp(job.npc,p+Vector2(65.,192.),Vector2(93.,104.))
+    if job.get("handmade",false):
+        draw_texture_rect(BRIDE,Rect2(p+Vector2(25.,153.),Vector2(78.,78.)),false)
+    else:
+        stamp(job.npc,p+Vector2(65.,192.),Vector2(93.,104.))
     paragraph("“"+job.note+"”",p+Vector2(120.,164.),357.,20,COCOA,0.,1.16,true)
     dash(Vector2(p.x+22.,cut_y),Vector2(p.x+485.,cut_y),CRUST,1.9,7.)
     for k in 2:

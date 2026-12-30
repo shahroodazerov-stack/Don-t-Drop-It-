@@ -7,7 +7,7 @@ const Library := preload("res://inspection/library.gd")
 const Wardrobe := preload("res://inspection/wardrobe.gd")
 const Motion := preload("res://inspection/motion.gd")
 const Actor := preload("res://play/actor.gd")
-## The skinned courier's joints, from BONES in authoring/courier.py.
+## The skinned courier's joints, from BONES in authoring/puppets.py.
 const SKIN := {"avatar_scale":1.,"anchors":{"Seat":[0.,.505,-.02]}}
 const PICKUP := [.592, -.005, .033, Vector3(-.008,.289,.313), .188, -.7258, .05]
 const LORRY := [.584, -.023, .453, Vector3(-.017,.095,.82), .23, -.7498, .902]

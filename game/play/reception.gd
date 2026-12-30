@@ -51,4 +51,4 @@ func advance(dt:float) -> void:
     for guest in couple:guest.advance(dt)
 
 func portrait(fraction:float) ->Vector3:
-    return site.global_transform*Vector3(.18*fraction,2.055-.32*fraction,-1.79)
+    return site.global_transform*Vector3(.30*fraction,2.055-.32*fraction,-1.79)
