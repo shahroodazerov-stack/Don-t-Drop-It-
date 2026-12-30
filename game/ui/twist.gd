@@ -106,6 +106,8 @@ func _driving() -> void:
         text_at(tip_note,purse+Vector2(-2.,54.-10.*(1.5-tip_time)),22,SUN,.0,260.,false,5,COCOA)
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
+    # On a wildlife trail the animal is the errand, so its button stays.
+    if host.loan:_wild_shot(j,d)
     if host.touch():_pads(t)
     _nudge(d,t)
 
