@@ -1,6 +1,7 @@
 ## The seven delivery districts and their pinned orders.
 ## A job number is permanent save data. Add new orders at the end of a district.
 extends RefCounted
+const Twist := preload("res://play/twist.gd")
 
 const REGIONS := ["Buttercup Valley", "Pinewood", "Port Limone", "Frostcap", "Red Mesa", "Riverton", "Rocket Ridge", "House Specials"]
 const ORIGINS := [517, 575, 548, 554, 542, 547, 585]
@@ -129,20 +130,16 @@ func _init(library, garage) -> void:
         var district := floori(i/8.)
         var job := _new(i, district, line[0], line[1], line[2], line[3], line[4], line[5], line[6], line[7])
         job.reward = PRIZES[district][i%8]
-        # Jobs move to the handmade rules one at a time, as each gets its own pass.
-        if i==0: job.twist = "cake"
-        job.handmade = i==0
         orders.append(job)
     for i in SPECIALS.size():
         var row: Array = SPECIALS[i]
         var job := _new(3000+i,row[4],row[0],row[1],row[2],row[3],1,row[5],row[6],row[7])
-        job.handmade = true
         job.twist = row[8]
         job.night = false
         job.rain = false
+        if job.twist=="eggs": job.pest = 1029
         job.song = [&"brine",&"lanterns",&"fete",&"hairpins",&"arroyo"][i]
-        # Melting and tuning are the job here, so these two only have to stay upright.
-        if job.twist in ["ice","piano"]: job.kind = "heavy"
+        _settle(job)
         specials.append(job)
     # A separate, repeatable freight list covers every regular cargo and the animal stalls.
     for id: int in range(210,390) + [1021] + LIVESTOCK:
@@ -171,7 +168,7 @@ func _init(library, garage) -> void:
         var dispatch := _new(1000+id, zone, id, vehicle, receiver, person, rank, label(id), "", "freight")
         if dispatch.origin == receiver:
             dispatch.origin = 547 if receiver != 547 else 550
-        dispatch.note = tip(dispatch.kind)
+        dispatch.note = Twist.words(dispatch,"how")+"."
         extra.append(dispatch)
 
 func label(id: int) -> String:
@@ -211,10 +208,24 @@ func _new(key: int, district: int, cargo: int, cab: int, receiver: int, npc: int
     var job := {"key":key, "zone":district, "cargo":cargo, "vehicle":cab, "end":receiver, "npc":npc,
         "rank":rank, "title":title, "note":note, "event":event, "origin":origin, "kind":kind,
         "trailer":int(TRAILERS.get(cargo,0)), "night":dark, "rain":rainy, "song":song,
-        "reward":0, "handmade":false, "pay":(100+rank*60+district*15 if key<1000 else 105 + rank*50),
+        "reward":0, "handmade":true, "family":family, "load_name":label(cargo).to_lower(), "pay":(100+rank*60+district*15 if key<1000 else 105 + rank*50),
         "seed":(key+3)*15731 + cargo*7421, "frost":district==3}
+    var rule := Twist.rule(job)
+    job.twist = rule[0]
+    if rule.size()>1: job.pest = rule[1]
+    _settle(job)
     all[key] = job
     return job
+
+## One rule per job. The load only has to stay upright when something else is the point.
+func _settle(job: Dictionary) -> void:
+    if job.twist=="eggs":
+        job.pest = job.get("pest",1029)
+        job.pest_name = label(job.pest).get_slice(" ",label(job.pest).get_slice_count(" ")-1).to_lower()
+    job.kind = behaviour(job.cargo)
+    if job.twist in ["bear","fish"]: return
+    if job.twist in ["ice","piano"]: job.kind = "heavy"
+    elif job.kind in ["quiet","live","bear","fish","liquid","cold"]: job.kind = "cargo"
 
 static func behaviour(id: int) -> String:
     if id == 210: return "cake"

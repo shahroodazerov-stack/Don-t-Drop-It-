@@ -30,6 +30,7 @@ var fleet: Traffic
 var courier: Cab
 const Actor := preload("res://play/actor.gd")
 var handmade := false
+const WINDOWS := [1,4,6,7]
 var toppers: Array[Node3D] = []
 var scared := 0.
 ## Secondary motion from the balance: the trailing top, the hop and the squash.
@@ -338,7 +339,14 @@ func animate(dt: float, risk: float) -> void:
         var pilot := courier.actor
         pilot.mood = "Gasp" if scared>.8 else ("Grit" if scared>.5 else "Basis")
         # Check the mirror, then the load, as it starts to go.
-        pilot.turn = Vector2(-1.15*smoothstep(.45,.75,scared),0.)
+        var out := smoothstep(.45,.75,scared)
+        pilot.turn = Vector2(-1.15*out,0.)
+        if vehicle_id in WINDOWS:
+            # Head out of the window to see it go.
+            var side := signf(courier.seat.position.x)
+            if not pilot.has_meta("home"): pilot.set_meta("home",pilot.position)
+            pilot.position = (pilot.get_meta("home") as Vector3)+Vector3(side*.42,.1,-.04)*out
+            pilot.turn.x = side*2.1*out
         pilot.advance(dt)
 
 func unbind() -> Node3D:

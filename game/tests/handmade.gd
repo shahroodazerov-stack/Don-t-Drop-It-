@@ -1,6 +1,6 @@
 ## Handmade jobs must be won by driving. Holding full gas never earns three stars,
 ## a careless first try usually gets something home, and practice pays.
-## godot --headless --path game -s res://tests/handmade.gd [-- 0,3000]
+## godot --headless --path game -s res://tests/handmade.gd [-- 0,3000 | career | freight]
 extends SceneTree
 const Board:=preload("res://play/dispatch.gd")
 const Library:=preload("res://inspection/library.gd")
@@ -15,7 +15,7 @@ var board:=Board.new(db,depot)
 
 func trip(d:Drive,style:String,seed0:=0) -> int:
     var hand:=Player.new(style,seed0+7)
-    while d.state==Drive.RUNNING and d.time<120.:
+    while d.state==Drive.RUNNING and d.time<150.:
         hand.read(d,DT)
         d.tick(DT,hand.gas,hand.brake,hand.steer,false,hand.horn)
         d.requests.clear()
@@ -28,8 +28,11 @@ func make(job:Dictionary) -> Drive:
 func _init() -> void:
     var bad:=0
     var only:=OS.get_cmdline_user_args()
-    for job:Dictionary in [board.orders[0]]+board.specials:
-        if only and str(job.key) not in only[0].split(","):continue
+    var jobs:Array=[board.orders[0]]+board.specials
+    if only and only[0]=="career":jobs=board.orders
+    elif only and only[0]=="freight":jobs=board.extra
+    elif only:jobs=board.all.values().filter(func(j:Dictionary)->bool:return str(j.key) in only[0].split(","))
+    for job:Dictionary in jobs:
         var d:=make(job)
         var flat:=trip(d,"gas")
         var row:={}

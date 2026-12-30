@@ -392,6 +392,9 @@ func _turn(dt:float,grip:bool) -> void:
     var limit = safe+(.14 if abyss else .67)
     var barrier = section.id in Course.TUNNELS or (abyss and section.id not in [644,645,1254,651,653,657])
     if barrier: limit = safe+.064
+    elif not route.wide:
+        # Fences stand .97 m off the road. The bumper corners must stay inside them.
+        limit = minf(limit,route.width(s)+.9-width*.5-absf(sin(yaw))*nose)
     if rim > .0: edge_time+=dt
     else: edge_time = .0
     if absf(x)>limit:

@@ -1,6 +1,8 @@
 ## Route notation uses existing road IDs. A negative number means enter via
 ## the far port. Names mark events, units are metres after assembly.
 extends RefCounted
+const SCENERY := ["pasture","garland","apple","den","mill","gulls","fair","orchard","glasshouse","yeti","bones","comms"]
+const STOPS := [694,1216,1217,1218,1219]
 const BASE := [626,626,627,629,630,625,625]
 const CROSSES := [
     [650,651,654,660],[651,653,654,660],[650,659,1216,1217,1219],
@@ -81,6 +83,7 @@ const RUNS := {
 static func route(job: Dictionary, specs: Dictionary) -> Array:
     var b := int(BASE[job.zone])
     var route_parts := [b,b,b]
+    var calm: bool = job.twist!="strap"
     var road: Array
     if job.event=="wide" or int(specs.get("trailer",0))==90:
         var mid := ["pasture","mill","gulls","goat","dust","fair","comms"][job.zone] as String
@@ -101,6 +104,9 @@ static func route(job: Dictionary, specs: Dictionary) -> Array:
                 road.append(CROSSES[job.zone][rng.randi_range(0,CROSSES[job.zone].size()-1)])
                 road.append(b)
             if options.is_empty(): options = SECTIONS[job.zone].duplicate(true)
+    if calm:
+        # One rule at a time: nothing to stop for when the job is not about stopping.
+        road = road.filter(func(p) -> bool: return not p is String or p in SCENERY).map(func(p): return b if p is int and p in STOPS else p)
     route_parts.append_array(road)
     route_parts.append_array([b,b,b,b,b,b])
     return route_parts

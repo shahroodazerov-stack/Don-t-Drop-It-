@@ -3,11 +3,15 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 varying flat vec4 dye;
 varying flat float shape;
+varying flat float roll;
+varying flat vec2 up;
 
 void vertex() {
     // Each plume is a camera-facing, independently rolling tile. Snow, rain
     // and ribbons keep their orientation so that they can be seen edge-on.
     shape = INSTANCE_CUSTOM.x;
+    roll = INSTANCE_CUSTOM.y;
+    up = vec2(sin(roll),cos(roll));
     dye = COLOR;
     if (shape < 1.5) {
         MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
@@ -25,9 +29,12 @@ void fragment() {
     float strength = dye.a;
     vec3 tint = dye.rgb;
     if (shape < 0.5) {
-        float dust = r + .11 * sin(8.2*p.x + 3.0*p.y) * cos(6.*p.y - p.x);
-        strength *= pow(max(0.,1.0 - smoothstep(.06,1.,dust)), 1.4);
-        tint *= 1.085 - p.y*.28;
+        // A tuft of wool: five lobes, a lit side and curls.
+        float a = atan(p.y,p.x);
+        float lump = length(p) / (.8 + .11*sin(5.*a+roll) + .05*sin(9.*a));
+        strength *= 1. - smoothstep(.78,1.,lump);
+        float curl = sin(a*7. + lump*11.) * smoothstep(.1,.5,lump);
+        tint *= 1.02 - .16*lump*lump + .05*curl - .16*dot(p,vec2(-up.x,up.y));
     } else if (shape < 1.5) {
         float star = pow(abs(p.x),.56)+pow(abs(p.y),.56);
         strength *= 1.-smoothstep(.76,1.,star);

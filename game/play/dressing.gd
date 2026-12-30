@@ -241,7 +241,7 @@ func _post() -> void:
     var arch_pos := r.at(last-8.5)
     var tall := float(db.assets[job.cargo].size[1])
     var scale_arch := maxf(1.,(tall+2.6)/5.3)
-    if job.handmade:
+    if job.cargo==210:
         _stamp(1008,Transform3D(_face(last-8.5).scaled_local(Vector3(1.42,1.16,1.2)),arch_pos),176.)
         # The lane ends at a garden gate behind the reception.
         var far := r.finish+19.
@@ -261,7 +261,7 @@ func _post() -> void:
             if j==0:
                 _single(1014,pt,heading)
                 continue
-            if job.handmade:
+            if job.cargo==210:
                 _guest(["gran","guest","guest","gran"][j-1+int(side+1.)],pt,heading,j)
                 continue
             var pid := int([1066,1070,1080,1087,1091,1106,1111][(j+job.zone*2+int(side*.5+.5)*3)%7])

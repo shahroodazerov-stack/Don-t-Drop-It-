@@ -293,6 +293,7 @@ func _balance(dt: float, lateral: float, forward: float, impact: float, speed: f
         emit("sway",lean)
     last_peak = lean
     tilt_peak = maxf(tilt_peak,lean)
+    if load_id in [304,310]: wave = whip*.8
     risk = tip
     if kind=="hot":
         heat = clampf(heat+dt*(maxf(0.,lean-.42)*.55-.105+.042*maxf(speed-13.,0.))+jolt*.143,0.,1.)

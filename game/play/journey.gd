@@ -121,6 +121,7 @@ func pace(dt:float) -> void:
         _freeze-=dt
         tempo=.03
     if is_instance_valid(camera):camera.tension=1.-maxf(tempo,.45)
+    if mixer:mixer.muffle(1.-tempo if phase in [DRIVING,SPILL] else 0.)
     AudioServer.playback_speed_scale=clampf(tempo,.55,1.)
 
 func _attach(item:Node3D) -> Node3D:
@@ -333,6 +334,7 @@ func _park() -> void:
     rig.roll(d.trip,.0,d.time)
     _flourish(.0)
     rig.pose(Vector2.ZERO,Vector2.ZERO,d.time,.0)
+    if twist: end.joy=clampi(d.twist.left,1,3)
     end.show()
     end.sample(.0)
     _change(HANDOFF)
@@ -480,6 +482,7 @@ func _events() -> void:
                 camera.shake(.5)
                 camera.punch=4.
             "catch":camera.punch=4.
+            "tip":camera.punch=maxf(camera.punch,1.2+value[2]*.7)
             "hay":
                 camera.shake(.42)
                 _freeze=.035
@@ -639,7 +642,7 @@ func _draw(dt:float) -> void:
     if rig.courier and is_instance_valid(rig.courier.actor):
         # One courier. Never in the cab and on foot at once.
         var stop:=start if phase==LOADING else end
-        var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and stop.porter!=null
+        var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and (stop.porter!=null or stop.greeters!=null)
         rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero)) and not (twist and is_instance_valid(twist.hero))
     houses.scenery.focus(camera.position)
     contact.place(d.s,d.lift,not job.night)
@@ -657,4 +660,6 @@ func veil() -> float:
 
 func _exit_tree() -> void:
     AudioServer.playback_speed_scale=1.
-    if mixer: mixer.park()
+    if mixer:
+        mixer.muffle(0.)
+        mixer.park()

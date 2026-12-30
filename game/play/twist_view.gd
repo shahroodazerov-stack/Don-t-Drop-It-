@@ -10,6 +10,7 @@ const Mixer := preload("res://audio/mixer.gd")
 const Actor := preload("res://play/actor.gd")
 const Animals := preload("res://inspection/animals.gd")
 const GRAVITY := 13.
+const CLOSED := [5,9,14,18,83,91]
 const ICING := [Color("fff5e4"),Color("f79bb0"),Color("fff5e4"),Color("f3d293")]
 const YOLKS := [Color("ffc93c"),Color("fff3d6"),Color("ffb52e")]
 var d:Drive
@@ -26,6 +27,7 @@ var mess:Array[Node3D]=[]
 var homes_fish:Array[Node3D]=[]
 var goose:Node3D
 var goose_x:=0.
+var bulk:=1.
 var goose_run:=0.
 var cloud:Node3D
 var shade:Node3D
@@ -36,6 +38,8 @@ var hero:Node3D
 var eyes:Array[Node3D]=[] ## Maple opens one, then the other
 var awake:=0. ## and then lifts her head
 var focus:=Vector3.ZERO
+var hero_home:=Transform3D()
+var hero_time:=0.
 var clock:=0.
 var rng:=RandomNumberGenerator.new()
 
@@ -51,11 +55,13 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
     rng.seed=77
     match t.kind:
         "eggs":
-            goose=wildlife.animal(1029)
+            goose=wildlife.animal(d.job.pest)
             add_child(goose)
-            goose.scale=Vector3.ONE*1.25
+            # Everyone in a chase is about as big as an angry goose.
+            bulk=clampf(1.35/float(d.route.db.assets[d.job.pest].size[1]),.8,2.2)
+            goose.scale=Vector3.ONE*bulk
             goose.hide()
-        "bear":
+        "bear" when d.job.cargo==1021:
             for lid:Transform3D in [Transform3D(Basis(Vector3.UP,.42),Vector3(.309,.078,.45)),Transform3D(Basis(Vector3.UP,-.12),Vector3(-.036,.145,.525))]:
                 eyes.append(_eye(lid))
         "ice":
@@ -107,6 +113,38 @@ func _disc(radius:float,hue:Color,height:=.012) -> MeshInstance3D:
     disc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(disc)
     return disc
+
+## A dollop: a low dome with a ragged edge and a few drops thrown clear of it.
+func _splat(radius:float,hue:Color) -> MeshInstance3D:
+    var st:=SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for drop in 1+rng.randi_range(2,4):
+        var a:=rng.randf()*TAU
+        var size:=radius if drop==0 else radius*rng.randf_range(.12,.28)
+        var at:=Vector3.ZERO if drop==0 else Vector3(cos(a),0.,sin(a))*radius*rng.randf_range(1.25,1.8)
+        var wave:=rng.randf()*TAU
+        var rows:=[]
+        for ring_at:Vector2 in [Vector2(0.,1.),Vector2(.5,.86),Vector2(.85,.45),Vector2(1.,0.)]:
+            var row:=PackedVector3Array()
+            for k in 25:
+                var turn:=TAU*k/24.
+                var rag:=1.+(.2*sin(turn*3.+wave)+.12*sin(turn*7.+wave*2.))*ring_at.x
+                row.append(at+Vector3(cos(turn)*ring_at.x*rag*size,ring_at.y*size*.2+.012,sin(turn)*ring_at.x*rag*size))
+            rows.append(row)
+        for r0 in 3:
+            for k in 24:
+                for corner:Vector2i in [Vector2i(r0,k),Vector2i(r0,k+1),Vector2i(r0+1,k),Vector2i(r0,k+1),Vector2i(r0+1,k+1),Vector2i(r0+1,k)]:
+                    st.add_vertex(rows[corner.x][corner.y])
+    st.index()
+    st.generate_normals()
+    var item:=MeshInstance3D.new()
+    item.mesh=st.commit()
+    var clay:=_flat(hue)
+    clay.roughness=.45
+    clay.cull_mode=BaseMaterial3D.CULL_DISABLED
+    item.material_override=clay
+    add_child(item)
+    return item
 
 func _ring(radius:float,thick:float,hue:Color) -> MeshInstance3D:
     var item:=MeshInstance3D.new()
@@ -168,7 +206,7 @@ func event(key:String,data) -> void:
             homes_fish.append(fish)
             _throw(fish,Vector3.UP*2.,Vector3(3.,2.,6.),"fish")
             _sound(&"splat",-4.)
-        "goose":_sound(&"growl",-6.,1.7)
+        "goose":_sound(&"growl",-6.,1.7 if d.job.pest==1029 else 1.35)
         "shoo":_sound(&"gust",-6.,1.4)
         "peck":
             _sound(&"growl",-3.,1.9)
@@ -203,21 +241,51 @@ func _lose(gone:int) -> void:
             _sound(&"cake",-4.)
         "eggs":
             var back:=d.frame.basis.z*-1.5
-            for i in range(1,gone+1):
-                _throw(_part("Tray_%d"%(Twist.FULL+1-i)),out*2.2+back+Vector3.UP*2.4,_tumble(out,4.),"egg")
+            if d.job.cargo==264:
+                for i in range(1,gone+1):
+                    _throw(_part("Tray_%d"%(Twist.FULL+1-i)),out*2.2+back+Vector3.UP*2.4,_tumble(out,4.),"egg")
+            else:
+                _crumbs(_tank(),back,26)
+                if gone>=Twist.FULL:_tip(out)
             _sound(&"splinter",-6.)
+        "strap":
+            _sound(&"twang",-2.,.85+.2*gone)
+            _sound(&"snap",-5.)
+            _crumbs(_tank(),Vector3.UP,10,Color("f78521"))
+            if gone>=Twist.FULL:_tip(out)
         "piano":
             if gone>=Twist.FULL:
-                _throw(rig.cargo,out*3.2+Vector3.UP*2.2,_tumble(out,2.1),"piano")
-                _chord()
+                _tip(out)
+                if d.job.cargo==230:_chord()
+            elif d.job.cargo!=230:
+                _sound(&"buckle",-3.)
+                _crumbs(_tank(),Vector3.UP,14)
             else:
                 _sound(&"twang",-1.,.8+.3*gone)
                 _sound(&"ping%d"%(gone+1),-3.,.7)
         "bear":
-            _sound(&"growl",-1.+gone,1.15-.12*gone)
+            if d.job.cargo==1021:_sound(&"growl",-1.+gone,1.15-.12*gone)
+            elif d.job.kind=="live":_sound({1022:&"cow",1020:&"sheep",1025:&"lamb"}.get(d.job.cargo,&"sniff"),-1.)
+            else:_sound(&"clack",-2.,.6+.2*gone)
         "ice":
             _sound(&"slosh%d"%(gone+1),-3.)
             effects.fling(rig.cargo.global_position+Vector3.UP,true,20)
+
+## The whole load goes over the side. A closed van keeps the mess to itself.
+func _tip(out:Vector3) -> void:
+    if rig.carrier_id in CLOSED:
+        _crumbs(d.frame*Vector3(0.,1.,rig.rear),d.frame.basis.z*-3.,40)
+        _sound(&"smash",-3.)
+        return
+    var lift:=clampf(6./maxf(1.,rig.item.size[1]),1.6,3.2)
+    _throw(rig.cargo,out*(2.2+rig.width*.45)+Vector3.UP*lift,_tumble(out,clampf(4./float(rig.item.size[1]),.7,3.)),
+        "piano" if d.job.cargo==230 else "load")
+
+func _crumbs(at:Vector3,way:Vector3,many:int,hue:=Color("e9c48b")) -> void:
+    for i in many:
+        effects._bit(at+Vector3(rng.randf_range(-.6,.6),rng.randf_range(-.2,.5),rng.randf_range(-.6,.6)),
+            way+Vector3(rng.randf_range(-2.4,2.4),rng.randf_range(1.2,4.6),rng.randf_range(-2.,2.))+d.frame.basis.z*d.v*.6,
+            rng.randf_range(.05,.15),hue.lightened(rng.randf_range(-.2,.35)),2,rng.randf_range(.6,1.3),12.,d.frame.origin.y+.02)
 
 func _chord() -> void:
     for note in 4:_sound(&"ping%d"%(note+1),-2.,[.5,.53,.42,.47][note])
@@ -245,7 +313,7 @@ func _throw(node:Node3D,kick:Vector3,spin:Vector3,stuff:String) -> void:
     if stuff in ["icing","couple"]:half*=.94
     loose.append({"node":node,"p":middle,"b":pose.basis.orthonormalized(),"scale":pose.basis.get_scale(),
         "center":box.get_center(),"half":half,"v":d.frame.basis.z*d.v*.86+kick,"w":spin,
-        "s":d.s,"stuff":stuff,"still":0.,"age":0.,"hit":false})
+        "s":d.s,"stuff":stuff,"still":0.,"age":0.,"hit":false,"give":0.,"rate":0.,"slump":0.})
 
 func _box(node:Node3D) -> AABB:
     var out:=AABB()
@@ -306,11 +374,23 @@ func _bounce(b:Dictionary,dt:float) -> void:
     b.p.y+=deep
     if deep>0.:
         b.w*=exp(-2.2*dt)
-        if hardest>2.4:_land(b,hardest,level)
+        if hardest>2.4:
+            _land(b,hardest,level)
+            if soft:
+                b.rate=minf(hardest*1.5,9.)
+                b.slump=minf(b.slump+hardest*.035,.38)
         if b.v.length()<.45 and b.w.length()<.7:b.still+=dt
         else:b.still=0.
     var basis0:=(b.b as Basis)*Basis.from_scale(b.scale)
-    (b.node as Node3D).global_transform=Transform3D(basis0,b.p-basis0*b.center)
+    var pose:=Transform3D(basis0,b.p-basis0*b.center)
+    if soft:
+        # Cake gives where it lands and never quite gets its shape back.
+        b.rate+=((b.slump-b.give)*210.-b.rate*11.)*dt
+        b.give=clampf(b.give+b.rate*dt,-.18,.55)
+        var squash:=Basis.from_scale(Vector3(1.+b.give*.55,1.-b.give,1.+b.give*.55))
+        var foot:=Vector3(b.p.x,level,b.p.z)
+        pose=Transform3D(squash,foot-squash*foot)*pose
+    (b.node as Node3D).global_transform=pose
 
 func _land(b:Dictionary,speed:float,level:float) -> void:
     var spot:=Vector3(b.p.x,level,b.p.z)
@@ -324,6 +404,13 @@ func _land(b:Dictionary,speed:float,level:float) -> void:
                 _sound(&"ping%d"%rng.randi_range(1,4),-5.,rng.randf_range(.4,.7))
                 _sound(&"crumple",-6.,.8)
                 effects.thud(spot,1.,12)
+        "load":
+            if b.age-float(b.get("rang",-1.))>.22:
+                b.rang=b.age
+                var kind:String=d.job.kind
+                _sound({"glass":&"shards","stack":&"crumple","heavy":&"bust","magnet":&"scrap","hot":&"scrap"}.get(kind,&"smash"),-4.,rng.randf_range(.8,1.1))
+                effects.thud(spot,1.,14)
+                _crumbs(spot+Vector3.UP*.3,Vector3.ZERO,int(clampf(speed*3.,6.,22.)),Color("bfe9f2") if kind=="glass" else Color("c99a62"))
         "couple","fish":
             if not b.hit:_sound(&"splat" if b.stuff=="fish" else &"clack",-8.,1.3)
     if hues:
@@ -333,9 +420,9 @@ func _land(b:Dictionary,speed:float,level:float) -> void:
             effects._bit(spot+Vector3.UP*.08,Vector3(cos(a),0.,sin(a))*rng.randf_range(.8,speed*.6)+Vector3.UP*rng.randf_range(1.,speed*.7)+b.v*.3,
                 rng.randf_range(.05,.15),hues[rng.randi()%hues.size()],2,rng.randf_range(.5,1.1),12.,level+.02)
         if mess.size()<40:
-            var blot:=_disc(rng.randf_range(.16,.34)*(1.+speed*.05),hues[rng.randi()%hues.size()],.02)
+            var blot:=_splat(rng.randf_range(.2,.4)*(1.+speed*.05),hues[rng.randi()%hues.size()])
             var way:=d.route.frame(b.s,0.)
-            blot.transform=Transform3D(way.basis*Basis(Vector3.UP,rng.randf()*TAU)*Basis.from_scale(Vector3(1.,1.,rng.randf_range(1.1,1.9))),spot+Vector3.UP*.012)
+            blot.transform=Transform3D(way.basis*Basis(Vector3.UP,rng.randf()*TAU),spot)
             mess.append(blot)
         if not b.hit or speed>4.5:_sound(&"splat",-6.,rng.randf_range(.85,1.15))
     b.hit=true
@@ -388,6 +475,14 @@ func draw(dt:float,driving:bool) -> void:
         flag.transform=d.route.frame(t.best_s,d.route.width(t.best_s)-.25)
         flag.rotate_object_local(Vector3.UP,sin(clock*3.)*.12)
     if hero:
+        hero_time+=dt
+        # Out of the cab in one hop.
+        var u:=clampf(hero_time/.42,0.,1.)
+        hero.transform=hero_home
+        hero.position=(d.frame*Vector3(signf((d.frame.affine_inverse()*hero_home.origin).x)*rig.width*.36,.55,rig.front*.3)).lerp(hero_home.origin,u)+Vector3.UP*sin(u*PI)*.75
+        var land:=clampf((hero_time-.42)/.3,0.,1.)
+        var dip:=sin(land*PI)*(1.-land)*.34
+        hero.scale=Vector3(1.+dip*.5,1.-dip,1.+dip*.5)
         hero.advance(dt)
         if loose and hero.position.distance_to(loose[-1].p)<9.:
             focus=focus.lerp(hero.position.lerp(loose[-1].p,.5)+Vector3.UP*.9,1.-exp(-4.*dt))
@@ -444,7 +539,7 @@ func _goose(dt:float) -> void:
     var way:=d.route.frame(t.goose-.7,goose_x)
     var angry:=clampf(1.4-gap/9.,.25,1.)
     var hop:=absf(sin(clock*(9.+5.*angry)))*.13
-    goose.global_transform=way.translated_local(Vector3.UP*hop).scaled_local(Vector3.ONE*1.25)
+    goose.global_transform=way.translated_local(Vector3.UP*hop).scaled_local(Vector3.ONE*bulk)
     goose.rotate_object_local(Vector3.BACK,sin(clock*(9.+5.*angry))*.12)
     if t.fright>0.:goose.rotate_object_local(Vector3.RIGHT,-.35)
     goose_run+=dt*(4.+7.*angry)
@@ -471,6 +566,8 @@ func mourn() -> void:
     var look:=(far-at).slide(Vector3.UP)
     if look.length()<.3:look=-d.frame.basis.z
     hero.global_transform=Transform3D(Basis.looking_at(look.normalized(),Vector3.UP,true),at)
+    hero_home=hero.transform
+    hero_time=0.
     hero.mood="Gasp"
     hero.play("drop",0.)
     focus=at.lerp(far,.5) if at.distance_to(far)<9. else at
