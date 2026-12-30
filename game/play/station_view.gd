@@ -23,15 +23,15 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
     if not stop or not is_instance_valid(stop.item):
         return
     var t := clampf(progress,.0,1.)
-    if stop.porter:
-        if _porter(camera,stop,t):return
-        if t<1.: t = lerpf(.86,1.,smoothstep(Porter.CUT/Porter.DROP,.97,t))
     var bounds := get_box(stop)
+    var viewport := camera.get_viewport().get_visible_rect().size
+    var aspect := clampf(viewport.x/maxf(1.,viewport.y),.9,3.)
+    if stop.porter:
+        if _porter(camera,stop,t,aspect):return
+        if t<1.: t = lerpf(.86,1.,smoothstep(Porter.CUT/Porter.DROP,.97,t))
     var center := bounds.get_center()
     var size := bounds.size
     var sway := clampf(comfort,.0,1.)
-    var viewport := camera.get_viewport().get_visible_rect().size
-    var aspect := clampf(viewport.x/maxf(1.,viewport.y),.9,3.)
     var frame := stop.global_basis
     var phase := (smoothstep(.0,1.,t)-.5)*sway
     var arrive := stop.inbound
@@ -99,7 +99,7 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
         if stop.reception:
             var together:=smoothstep(.69,1.,t)
             target=target.lerp(stop.reception.portrait(together),together)
-            radius=lerpf(radius,(7.7 if stop.porter else 6.16)*maxf(1.,1.58/aspect),together)
+            radius=lerpf(radius,(8.9 if stop.porter else 6.16)*maxf(1.,1.58/aspect),together)
             aperture=lerpf(aperture,37.,together)
         if stop.final_pad and stop.final_pad.connected and t>=1.:
             _launch(camera,stop,aspect,center,bounds,dir,time,sway)
@@ -110,19 +110,25 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
     _place(camera,axes,target,back,aperture,aspect,offset)
 
 ## Watch the courier work. The camera drifts, the action does the moving.
-func _porter(camera: Lens, stop: Dock, t: float) -> bool:
+func _porter(camera: Lens, stop: Dock, t: float, aspect: float) -> bool:
     var frame := stop.global_transform
     if not stop.inbound:
         var u := smoothstep(.12,.86,t)
         var eye := Vector3(5.6,2.05,-1.9).lerp(Vector3(5.3,2.35,-4.3),u)
         var aim := Vector3(.2,1.42,-3.6).lerp(Vector3(-.1,1.5,-1.9),u)
-        camera.set_shot(frame*eye,frame*aim,42.)
+        _hold(camera,stop,frame*eye,frame*aim,aspect)
         return true
     if t>=Porter.CUT/Porter.DROP: return false
     var k := t*Porter.DROP/Porter.CUT
     var side := stop.side()
-    camera.set_shot(frame*Vector3(side*(4.3+.35*k),1.9,-4.6),frame*Vector3(-side*.35,1.25,-2.1-.15*k),42.)
+    _hold(camera,stop,frame*Vector3(side*(4.3+.35*k),1.9,-4.6),frame*Vector3(-side*.35,1.35,-2.1-.15*k),aspect)
     return true
+
+## The chosen angle, pulled back as far as it takes to keep the whole load in.
+func _hold(camera: Lens, stop: Dock, eye: Vector3, aim: Vector3, aspect: float) -> void:
+    var axes := Basis.looking_at(aim-eye,Vector3.UP)
+    var back := maxf(eye.distance_to(aim),_distance(axes,get_box(stop),aim,42.,aspect,0.))
+    _place(camera,axes,aim,back,42.,aspect,0.)
 
 ## The turn of the lens is independent of screen size. A horizontal offset
 ## of .407 puts the subject 70.35% across the frame, clear of the receipt.

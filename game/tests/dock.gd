@@ -178,7 +178,9 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
         poses.append(body)
         _framing(dock,d,rig,t,.0)
         check(body.is_finite() and absf(body.basis.determinant()-1.)<.001,"shape changed")
-        if k:
+        # The walk across the lawn is a cut in the picture, not travel.
+        var cut := dock.porter!=null and dock.inbound and float(k-1)/count<Dock.Porter.CUT/Dock.Porter.DROP and t>=Dock.Porter.CUT/Dock.Porter.DROP
+        if k and not cut:
             peak = maxf(peak,poses[k-1].origin.distance_to(body.origin))
         if trace:
             saved.append([_arr(body),_arr(inv*rig.global_transform)])

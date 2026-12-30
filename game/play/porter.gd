@@ -121,7 +121,7 @@ func inside(t:float,side:float) -> Transform3D:
 func _step_aside(t:float) -> void:
     var table:=stage.affine_inverse()*shelf
     var a:=Vector3(table.origin.x,ground,table.origin.z+ARM)
-    var b:=Vector3(table.origin.x+2.42,ground,table.origin.z+.95)
+    var b:=Vector3(table.origin.x+2.25,ground,table.origin.z+.40)
     var u:=over(t,.0,1.5)
     var yaw:=lerp_angle(PI,PI*.5,over(t,0.,.3))
     yaw=lerp_angle(yaw,-.22,over(t,1.2,1.6))

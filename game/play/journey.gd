@@ -446,8 +446,13 @@ func _failure_view() -> void:
     eye.y=maxf(eye.y,d.frame.origin.y+1.33)
     var aim:=look_at_home.lerp(destination,smoothstep(.0,.69,t))
     aim.y=maxf(aim.y,d.frame.origin.y+.48)
+    var wide:=40.
+    if is_instance_valid(crash.hero):
+        # Keep the courier's face between the headline and the buttons.
+        aim=aim.lerp(crash.hero.position+Vector3.UP*1.15,.5*smoothstep(.35,1.,t))+Vector3.UP*.34*amt
+        wide=47.
     var push:=_impact*camera.comfort
-    camera.set_shot(eye+Vector3.UP*push*sin(64.*seconds)*.26,aim,lerpf(aperture,40.,amt),sin(76.*seconds)*push*.044)
+    camera.set_shot(eye+Vector3.UP*push*sin(64.*seconds)*.26,aim,lerpf(aperture,wide,amt),sin(76.*seconds)*push*.044)
 
 ## Visual work runs once per presented frame even if the player machine had
 ## to run several simulation ticks to catch up.
@@ -491,12 +496,12 @@ func present(dt:float) -> void:
     for stop in [start,end]:
         if is_instance_valid(stop) and stop.visible:stop.animate(dt)
     rig.animate(dt,d.load_state.risk if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.))
-    crash.animate(dt)
+    if is_instance_valid(crash):crash.animate(dt)
     if rig.courier and is_instance_valid(rig.courier.actor):
         # One courier. Never in the cab and on foot at once.
         var stop:=start if phase==LOADING else end
         var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and stop.porter!=null
-        rig.courier.actor.visible=not walking and not is_instance_valid(crash.hero)
+        rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero))
     houses.scenery.focus(camera.position)
     contact.place(d.s,d.lift,not job.night)
     effects.tick(dt)

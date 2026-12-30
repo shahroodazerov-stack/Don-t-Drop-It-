@@ -29,7 +29,7 @@ func pose(t:float,elapsed:float,comfort:float)->void:
         var guest:=couple[index]
         var side:=1. if index else -1.
         var dance:=smoothstep(4.4,5.6,till)
-        guest.position=Vector3(side*lerpf(1.62,1.34,dance),floor_y,-1.60)
+        guest.position=Vector3(side*lerpf(1.62,1.50,dance),floor_y,-1.60)
         guest.rotation.y=-side*lerpf(.42,.86,dance)
         # They look up at the cake, then at each other.
         guest.turn=Vector2(-side*lerpf(.5,.18,dance),-.18*(1.-dance))

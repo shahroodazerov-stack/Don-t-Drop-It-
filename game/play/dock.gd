@@ -114,7 +114,7 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
         model.transform = _bays.park_transform(model,rig.vehicle_id).affine_inverse()
         _slot = Bays.marker(model,"Cargo")
         _view = (model.transform*Library.vector(row.anchors.Cargo)).lerp(stage,.5)+Vector3.UP*(_size.y*.46+.23)
-        if site_id==1480 and d.job.handmade:
+        if site_id==1480 and d.job.get("handmade",false):
             model.position.z -= Porter.SETBACK
             porter = Porter.new(self)
             Porter.lamp(self,Vector3(2.6,2.9,-2.7),1.1)
@@ -127,7 +127,7 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
     if inbound and _kind=="fitted" and site_id==1271 and rig.id==210:
         reception=Reception.new()
         reception.install(model,_db,_side)
-        if d.job.handmade:
+        if d.job.get("handmade",false):
             porter = Porter.new(self)
             Porter.lamp(model,Vector3(.4,3.5,2.1),1.9)
     if inbound and d.job.key==55:
