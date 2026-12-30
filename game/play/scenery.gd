@@ -26,7 +26,7 @@ func get_shape(id:int) -> ArrayMesh:
     var sheet:=resource.instantiate()
     for view:MeshInstance3D in sheet.find_children("Distant*","MeshInstance3D",true,false):
         var index:=int(view.name.trim_prefix("Distant"))
-        meshes[index]=db.pigment.display_copy(view.mesh) if db.match_colors else view.mesh
+        meshes[index]=db.pigment.display_copy(view.mesh,db.grain(db.assets[index])) if db.match_colors else view.mesh
     sheet.free()
     return meshes.get(id)
 

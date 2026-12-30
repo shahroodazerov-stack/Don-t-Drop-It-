@@ -23,7 +23,13 @@ func _init(use_imported := true) -> void:
 
 func instance(id: int) -> Node3D:
     var model := _read(id)
-    return pigment.apply(model) if match_colors else model
+    return pigment.apply(model, grain(assets[id])) if model and match_colors else model
+
+## Fingerprints and stitches keep their real size, so a small thing or a person
+## shows a finer grain than a house does.
+static func grain(entry: Dictionary) -> float:
+    if entry.has("avatar_scale") or entry.has("mount"): return 4.0
+    return clampf(1.8/maxf(.1,float(entry.size.max())),1.,4.)
 
 func _read(id: int) -> Node3D:
     if not assets.has(id):

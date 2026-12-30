@@ -16,9 +16,20 @@ WIDTH, HEIGHT, N = 224, 192, 8
 CELL = N * N
 
 
-def place(page, index, stamp):
+RESIDENTS = range(1065, 1115)  # shown as head and shoulders
+
+
+def place(page, index, stamp, bust=False):
     mask = stamp.getchannel("A").point(lambda level: 255 if level > 8 else 0)
     left, top, right, bottom = mask.getbbox()
+    if bust:
+        # Centre on the head, wherever the arms are.
+        rows = mask.crop((left, top, right, top + (bottom - top) // 4))
+        a, _, b, _ = rows.getbbox()
+        tall = round((bottom - top) * 0.47)
+        half = round(tall * WIDTH / HEIGHT / 2)
+        mid = left + (a + b) // 2
+        left, right, bottom = max(0, mid - half), min(stamp.width, mid + half), top + tall
     tile = stamp.crop((left, top, right, bottom))
     tile.thumbnail((WIDTH - 12, HEIGHT - 14), Image.Resampling.LANCZOS)
     assert tile.width > 0 and tile.height > 0
@@ -51,7 +62,7 @@ def pack(opts):
             if path:
                 with Image.open(path) as im:
                     assert im.mode == "RGBA", path
-                    place(sheet, i, im)
+                    place(sheet, i, im, number * CELL + i + 1 in RESIDENTS)
                 count += 1
         file = PAGES / f"page_{number:02}.png"
         sheet.save(file, optimize=False, compress_level=3)
