@@ -210,7 +210,7 @@ func _bindings(p:Vector2) -> void:
         var key_name:String=host.key_name(key,true)
         text_at(Controls[key],at,21,COCOA,0.,191.,true)
         chip("bind."+key,at+Vector2(284.,0.),Vector2(177.,45.),key_name,"",PAGE,COCOA,21)
-        text_at(host.bindings.PAD[key],at+Vector2(338.,26.),13,UMBER,1.,126.,true)
+        text_at(host.bindings.PAD[key],at+Vector2(338.,34.),14,UMBER,1.,126.,true)
     chip("defaults",p+Vector2(0.,193.),Vector2(213.,48.),"Reset keys","undo",PAGE,COCOA,20)
     text_at("Select a key to change it. The controller binding sits below.",p+Vector2(0.,258.),20,UMBER,.5,743.,true)
     var active:String=host.capture_key
@@ -272,7 +272,7 @@ func _credits() -> void:
         text_at(totals[k][1],at+Vector2(327.,0.),25,COCOA,1.,131.)
     dash(p+Vector2(-346.,88.),p+Vector2(346.,88.),NUT,2.1,7.)
     text_at("Sazeri02   •   Made with Godot and Blender",p+Vector2(0.,131.),25,COCOA)
-    text_at("Lilita One and Nunito   /   SIL Open Font License",p+Vector2(0.,171.),18,UMBER,.5,715.,true)
+    text_at("Londrina Solid and Grandstander   /   SIL Open Font License",p+Vector2(0.,171.),18,UMBER,.5,715.,true)
     text_at("Listen to the score",p+Vector2(0.,220.),18,UMBER,.5,640.,true)
     var track:=host.mix.song as StringName
     var track_title:String=SENSE.SONGS.get(track,"First Light")

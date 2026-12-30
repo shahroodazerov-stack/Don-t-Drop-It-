@@ -164,4 +164,7 @@ if __name__ == "__main__":
             name = "%s_%s.png" % (make.__name__, tag)
             Image.fromarray((image * 255).round().astype(np.uint8)).save(OUT / name, optimize=True)
             (OUT / (name + ".import")).write_text(SIDECAR % (name, tag == "normal"))
+        if make is felt:  # the menus are cut from a thinner, evenly dyed cloth
+            flat = np.clip(.965 + .34 * (shade - shade.mean()), 0, 1)
+            Image.fromarray((np.dstack([flat] * 3) * 255).round().astype(np.uint8)).save(OUT.parent / "lettering/felt.png")
         print(make.__name__, "shade %.2f..%.2f" % (shade.min(), shade.max()), "slope %.2f" % np.abs(dx).mean())

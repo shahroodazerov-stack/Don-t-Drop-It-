@@ -164,7 +164,7 @@ func _ratings(spec:Dictionary) -> void:
     if simple and view!="fleet":return
     var data:=[["Speed",float(basic.speed)/22.4],["Balance",float(basic.balance)*.54],["Grip",float(basic.grip)*.67]]
     var box:=Rect2(upper,Vector2(210.,182.))
-    soft(box,19.,trim(Color("39251e"),.79))
+    board(box,16.,INK,BLACK,3.)
     text_at(str(host.depot.name_of(spec.truck)),upper+Vector2(105.,24.),21,IVORY,.5,188.)
     for i in data.size():
         var p:=upper+Vector2(19.,55.+41.*i)
