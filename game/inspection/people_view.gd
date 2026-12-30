@@ -146,7 +146,7 @@ func sample(t: float) -> void:
     for i in residents.size():
         cast.gesture(residents[i],t+.379*i)
         if residents[i].has_meta("visor"):
-            Motion.pose(residents[i],cast.record(residents[i]),"Goggles",22.0+22.0*cos(t*TAU))
+            Motion.pose(residents[i],cast.record(residents[i]),"Goggles",12.0+12.0*cos(t*TAU))
     for helper: Node3D in helpers:
         animals.cycle(helper,t)
         animals.blink(helper,maxf(0.0,1.0-absf(fposmod(t+.138,.881)-.21)*63.0))

@@ -28,7 +28,7 @@ static func shade(stuff: String) -> Texture2D:
 static func normal(stuff: String) -> Texture2D:
     return load("res://materials/%s_normal.png"%stuff)
 
-static func dress(source: Material) -> Material:
+static func dress(source: Material, grain := 1.) -> Material:
     var row := finish(source as BaseMaterial3D)
     if row.is_empty():
         return source
@@ -47,7 +47,7 @@ static func dress(source: Material) -> Material:
     mat.detail_albedo=shade(row[0])
     mat.detail_normal=normal(row[0])
     mat.uv2_triplanar=true
-    mat.uv2_scale=Vector3.ONE*float(row[1])
+    mat.uv2_scale=Vector3.ONE*float(row[1])*grain
     made[id]=weakref(mat)
     return mat
 

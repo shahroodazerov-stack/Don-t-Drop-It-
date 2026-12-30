@@ -3,6 +3,7 @@ The face is eased from the neck to an oval fitting block. Design the chin,
 temples, brows and smile in the lower half. The top seats every loose hat.
 """
 
+import random
 from dataclasses import dataclass
 from packs import *
 
@@ -53,27 +54,41 @@ class Face:
     cheek_color: str = "d64d33"
     scar: bool = False
 
+    def __post_init__(self):
+        # Hair is yarn. The character's own numbers pick the lump of clay.
+        self.hair = "w" + self.hair[-6:]
+        self.rnd = random.Random(repr((self.skin, self.hair, self.cut, self.iris, self.look)))
+        self.kind = self.rnd.choice(("pear", "long", "square", "button"))
+        self.snout = self.rnd.choice(("bulb", "droop", "hook", "button"))
+        self.teeth = self.rnd.choice(("gap", "buck", "row", "row"))
+
     def blush(self, f):
         return tint(self.skin, self.cheek_color, f)
 
 
 def foundation(d):
-    s = d.skin
-    # Shoulder of the cheek sits just beneath the eyes. A small forward
-    # bias of the lower sections keeps a readable profile under a brim.
-    chin = d.jaw
+    """A lump of clay with a round scalp for the hats and any chin it likes."""
+    jowl, chin, drop, out = {
+        "pear": (1.20, 1.16, 1.03, 0.010),
+        "long": (0.95, 1.02, 1.17, 0.018),
+        "square": (1.08, 1.34, 1.04, 0.004),
+        "button": (1.06, 0.86, 0.95, 0.0),
+    }[d.kind]
+    chin *= d.jaw
+    jowl *= d.cheek
+    if d.facial in ("full", "round", "braided"):
+        jowl = min(jowl, 1.0)  # the beard does the jowls
     rows = [
-        (-0.21, 0.044 * chin, 0.046, -0.049),
-        (-0.203, 0.083 * chin, 0.088, -0.042),
-        (-0.179, 0.136 * chin, 0.134, -0.023),
-        (-0.145, 0.167 * chin, 0.16, -0.014),
-        (-0.11, 0.187 * d.cheek, 0.173, -0.009),
-        (-0.078, 0.203 * d.cheek, 0.182, -0.006),
-        (-0.051, 0.206 * d.cheek, 0.185, -0.004),
-        (-0.016, 0.205, 0.183),
-        (0.023, 0.205, 0.182),
-        (0.057, 0.205 * d.forehead, 0.184),
-        (0.089, 0.201 * d.forehead, 0.181),
+        (-0.212, 0.050 * chin, 0.052, -0.052 - out),
+        (-0.204, 0.096 * chin, 0.097, -0.047 - out),
+        (-0.180, 0.140 * chin, 0.138, -0.030 - out),
+        (-0.145, 0.176 * (chin + 2 * jowl) / 3, 0.166, -0.020 - out * 0.6),
+        (-0.108, 0.189 * min(jowl, 1.12), 0.180, -0.012),
+        (-0.070, 0.203 * min(jowl, 1.04), 0.187, -0.008),
+        (-0.035, 0.204, 0.185, -0.003),
+        (0.004, 0.203, 0.181),
+        (0.040, 0.203 * d.forehead, 0.182),
+        (0.080, 0.201 * d.forehead, 0.181),
         (0.111, 0.193, 0.173),
         (0.127, 0.184, 0.167),
         (0.149, 0.17, 0.15),
@@ -81,84 +96,74 @@ def foundation(d):
         (0.215, 0.1, 0.089),
         (0.229, 0.039, 0.036),
     ]
+    lean = d.rnd.uniform(-0.05, 0.05)
+    wave = d.rnd.uniform(0, T)
 
     def heat(p, i, a):
-        z = p.z
         x = abs(p.x)
-        tint0 = (
-            (1.187 + x * 0.8)
-            * exp(-(((x - 0.118) / 0.06) ** 2) - ((z + 0.061) / 0.041) ** 2)
-            * max(0.0, -sin(a))
-        )
-        skin = tint(d.skin, d.cheek_color, 0.562 * tint0)
-        return tint(
-            tint(skin, ivory, 0.062 * max(0, cos(2 * a + P))),
-            "7c301f",
-            0.086 * (p.z < -0.172),
-        )
+        glow = exp(-(((x - 0.125) / 0.055) ** 2) - ((p.z + 0.075) / 0.042) ** 2)
+        c = tint(d.skin, d.cheek_color, 0.5 * glow * max(0.0, -sin(a)))
+        return tint(c, "7c301f", 0.09 * (p.z < -0.172) + 0.05 * max(0, sin(5 * a + 31 * p.z)))
 
-    def form(p, i, a):
-        return (
-            p.x,
-            p.y
-            - 0.0024
-            * max(0, -sin(a)) ** 2
-            * exp(-(((abs(p.x) - 0.109) / 0.036) ** 2) - ((p.z + 0.072) / 0.03) ** 2),
-            p.z * (d.length if p.z < 0 else 1.0),
-        )
+    def press(p, i, a):
+        # Thumbed into shape, so never quite level or even.
+        low = max(0.0, -p.z)
+        k = 1 + 0.011 * sin(3 * a + wave + 17 * p.z) if p.z < 0.07 else 1
+        return (p.x * k + lean * low, p.y * k, p.z * (d.length * drop if p.z < 0 else 1))
 
     start = len(source.model.active.f)
-    sections(rows, s, 40, 0.908, shade=heat, warp=form)
+    sections(rows, d.skin, 36, 0.96, shade=heat, warp=press)
+    for s in sides if d.facial not in ("full", "round", "braided") else ():  # one always a little fatter
+        r = (0.052 if d.kind == "long" else 0.062) + 0.005 * s * (1 if lean > 0 else -1)
+        oval_form(
+            (s * 0.122 * jowl, -0.128, -0.078 * d.length),
+            (r, r * 0.86, r * 0.80),
+            d.blush(0.30),
+            (0, 0.2 * s, 0.35 * s),
+            n=18,
+            m=12,
+        )
     return probe(first=start)
 
 
 def nose_shape(d, f):
-    p = decal(f, 0, -0.046, -0.004)
-    with at(p, scale=d.nose):
+    k = 0.45 + 0.55 * d.nose / 0.032
+    c = d.blush(0.36)
 
-        def rosy(v, i, a):
-            return tint(
-                tint(d.skin, d.cheek_color, 0.139 + 0.188 * max(0, -v.y)),
-                d.shine,
-                0.087 * max(0, v.z),
-            )
+    def warm(v):
+        return tint(d.blush(0.26), d.cheek_color, 0.24 * max(0, -v.y) + 0.12 * max(0, -v.z))
 
-        sections(
-            [
-                (-0.696, 0.277, 0.235, -0.511),
-                (-0.566, 0.762, 0.487, -0.571),
-                (-0.39, 1.002, 0.647, -0.627),
-                (-0.09, 1.067, 0.762, -0.641),
-                (0.182, 0.957, 0.772, -0.566),
-                (0.442, 0.721, 0.609, -0.364),
-                (0.636, 0.514, 0.491, -0.127),
-                (0.891 * d.bridge, 0.415, 0.372, 0.033),
-                (1.281 * d.bridge, 0.337, 0.234, 0.207),
-            ],
-            d.skin,
-            n=20,
-            shade=rosy,
+    p = decal(f, 0, -0.040)
+    if d.snout == "button":
+        oval_form(p + V((0.003, -0.016, 0)) * k, V((0.036, 0.034, 0.032)) * k, c, n=18, m=12, shade=warm)
+        return
+    r, at0 = {
+        "bulb": ((0.053, 0.052, 0.047), (0.004, -0.032, -0.002)),
+        "droop": ((0.040, 0.045, 0.054), (-0.004, -0.034, -0.012)),
+        "hook": ((0.038, 0.040, 0.036), (0.004, -0.050, -0.014)),
+    }[d.snout]
+    oval_form(p + V(at0) * k, V(r) * k, c, (-0.16, 0, 0.1), n=20, m=14, shade=warm)
+    if d.snout != "bulb":
+        flute(
+            [p + V((0, 0.012, 0.062)), p + V((0, -0.006, 0.040)), p + V((0.002, -0.026 * k, 0.012)), p + V(at0) * k],
+            [0.014, 0.021, 0.027 * k, 0.026 * k],
+            d.blush(0.2),
+            n=12,
         )
-        for s in sides:
-            oval_form(
-                (s * 0.552, -0.882, -0.539),
-                (0.134, 0.135, 0.067),
-                tint(d.skin, "5f251d", 0.629),
-                (0.413, -0.245 * s, 0),
-                n=8,
-            )
+    for s in sides:
+        oval_form(p + V((s * r[0] * 0.86, at0[1] * 0.42, at0[2] - r[2] * 0.36)) * k, V((0.017, 0.020, 0.014)) * k, c, n=12)
 
 
 def pinna(d):
     with part("Ears", (0, 0.014, -0.03)):
         for s in sides:
             with at(
-                (s * (0.202 * d.cheek + 0.006), 0.008, -0.034),
+                (s * (0.202 * d.cheek + 0.004), 0.008, -0.034 + 0.006 * s),
                 (-0.097, 0.368 * s, 0.467 * s),
             ):
                 round_ear(
                     O,
-                    (0.049, 0.052, 0.064),
+                    (0.050, 0.056, 0.078),
                     d.blush(0.143),
                     tint(d.skin, "ab3931", 0.648),
                     n=16,
@@ -179,176 +184,72 @@ def pinna(d):
 
 
 def brow_line(d, f, s, closed):
-    col = tint(d.hair, "35212e", 0.427)
-    x = d.set_apart
-    start = d.level + 0.052
-    if d.mood == "wow":
-        start += 0.019
-    if closed:
-        start += 0.009
-    if d.mood == "stern":
-        slope = 0.019
-    else:
-        slope = -0.003 - s * d.smirk
-    pts = [
-        (s * (x - 0.046), start - slope),
-        (s * (x - 0.038), start + 0.018),
-        (s * (x + 0.006), start + 0.024),
-        (s * (x + 0.029), start + 0.019),
-        (s * (x + 0.047), start - 0.002 + slope),
-    ]
-    stroke(f, pts, d.brow, col, tips=(0.574, 0.133), k=9, n=8, rise=0.331)
-    if d.age > 0.6:
-        for j in range(2):
-            stroke(
-                f,
-                [
-                    (s * (x + 0.038), d.level - 0.012 - 0.012 * j),
-                    (s * (x + 0.058), d.level - 0.017 - 0.012 * j),
-                    (s * (x + 0.078), d.level - 0.004 - 0.019 * j),
-                ],
-                0.00247,
-                tint(d.skin, "863922", 0.433),
-                k=5,
-                n=5,
-            )
-    if d.scar and s == 1:
-        stroke(
-            f,
-            [(x + 0.021, 0.099), (x + 0.016, 0.068), (x + 0.013, 0.043)],
-            0.0033,
-            tint(d.skin, ivory, 0.4),
-            k=5,
+    """Snipped yarn pushed into the clay."""
+    c = tint(d.hair, "35212e", 0.3)
+    bush = d.brow / 0.011 * (1.25 if d.age > 0.5 else 1)
+    lift = d.level + 0.055 + 0.004 * s
+    lift += {"wow": 0.022, "laugh": 0.010, "joy": 0.012, "stern": -0.012}.get(d.mood, 0) + (0.008 if closed else 0)
+    tilt = {"stern": -0.38, "wow": 0.12, "laugh": 0.10}.get(d.mood, 0.04) + 5 * s * d.smirk
+    for k in range(7):
+        x = (k / 6 - 0.5) * 0.074
+        z = lift - x * tilt - abs(x) * 0.16
+        p = decal(f, s * (d.set_apart + 0.004 + x), z, 0.002)
+        b = d.rnd.uniform(-0.007, 0.007) + x * 0.2
+        flute(
+            [p + V((0, 0.007, -0.013)), p + V((s * b, -0.011, 0.003)), p + V((s * (2 * b + 0.005), -0.010, 0.015 + d.rnd.uniform(0, 0.007)))],
+            [0.0095 * bush, 0.0090 * bush, 0.0035],
+            c,
+            n=6,
         )
+    if d.scar and s == 1:
+        x = d.set_apart
+        stroke(f, [(x + 0.021, 0.099), (x + 0.016, 0.068), (x + 0.013, 0.043)], 0.0045, tint(d.skin, ivory, 0.4), k=5)
 
 
 def gaze_at(d, f):
-    pts = {s: decal(f, d.set_apart * s, d.level, -0.002) for s in sides}
+    """Black beads under heavy clay lids, the same eyes as the rest of the cast."""
+    ink = "J17120f"
+    pts = {s: decal(f, d.set_apart * s, d.level + 0.004 * s, 0.002) for s in sides}
+    lid = {"stern": 0.26, "wow": 0.86, "laugh": 0.60, "smile": 0.52}.get(d.mood, 0.60) - 0.28 * d.age
     open_s = []
-    shadow = tint(d.skin, "582121", 0.33)
     for s in sides:
         closed = d.mood == "joy" or (d.mood == "wink" and s == d.part)
         brow_line(d, f, s, closed)
-        if closed:
-            x = d.set_apart
-            z = d.level - 0.008
-            stroke(
-                f,
-                [
-                    (s * (x - 0.032), z),
-                    (s * (x - 0.013), z + 0.034),
-                    (s * (x + 0.018), z + 0.024),
-                    (s * (x + 0.039), z - 0.002),
-                ],
-                0.0071,
-                COCOA,
-                n=7,
-                rise=0.389,
-                tips=(0.293, 0.257),
-            )
-            stroke(
-                f,
-                [
-                    (s * (x - 0.03), z - 0.012),
-                    (s * x, z + 0.002),
-                    (s * (x + 0.028), z - 0.011),
-                ],
-                0.004,
-                d.blush(0.391),
-            )
-        else:
-            open_s.append(s)
+        r = d.eyes * (1.22 if s < 0 else 1.13)
+        cut = -0.36 if closed else lid + 0.05 * s
+
+        def shell(size, low, high, c):
+            # The part of a ball between two heights, closed where it is cut.
+            e0, e1 = asin(max(-0.97, low)), asin(min(0.97, high))
+            rings = []
+            for j in range(9):
+                e = e0 + (e1 - e0) * j / 8
+                rings.append([(size * cos(e) * cos(a), size * cos(e) * sin(a), size * sin(e)) for a in (T * i / 18 for i in range(18))])
+            skin(rings, c)
+
+        with at(pts[s], (0, 0.10 * s, 0.32 * s), scale=r):
+            shell(1.24, cut, 1, d.blush(0.06))
+            shell(1.20, -1, cut - 0.07 if closed else -0.62, d.blush(0.20))
+            if closed:
+                oval_form((0, 0, cut * 1.22), (1.16, 1.16, 0.10), "2b1a18", n=16, m=6)
+            if d.lash:
+                for a in (0.35, 0.75, 1.15):
+                    q = V((s * sin(a), -cos(a), 0)) * 1.18 + V((0, 0, cut))
+                    flute([q, q + V((s * 0.30 * sin(a) + s * 0.1, -0.20, 0.16)), q + V((s * 0.55 * sin(a) + s * 0.2, -0.24, 0.44))], [0.11, 0.09, 0.03], "35202b", n=5)
+        if not closed:
+            open_s.append((s, r))
         for j in range(d.freckles):
-            u, l, r = [
-                (0.039, -0.059, 0.0048),
-                (0.015, -0.07, 0.0037),
-                (0.048, -0.081, 0.0038),
-                (-0.029, -0.053, 0.0025),
-                (-0.054, -0.046, 0.0029),
-                (-0.01, -0.083, 0.0034),
-                (-0.019, -0.062, 0.0037),
-                (0.076, -0.05, 0.0036),
+            u, l, r0 = [
+                (0.039, -0.050, 0.0062), (0.012, -0.056, 0.0050), (0.050, -0.074, 0.0050), (-0.029, -0.053, 0.0042),
+                (0.070, -0.052, 0.0048), (0.022, -0.082, 0.0046), (-0.019, -0.066, 0.0042), (0.066, -0.080, 0.0044),
             ][j]
-            p = decal(f, s * (d.set_apart + u), l + 0.0042 * s * sin(j * 2.72), -0.0009)
-            ell(
-                p,
-                (r, 0.68 * r, r * 0.861),
-                tint(d.skin, "64221c", 0.61),
-                (0, 0, 0.514 * s),
-                n=7,
-                m=4,
-            )
+            ell(decal(f, s * (d.set_apart + u), l), (r0, 0.6 * r0, r0), tint(d.skin, "64221c", 0.5), n=7, m=4)
     if not open_s:
         return
     source.model.info.setdefault("blinks", {})["Eyes"] = wink_axis(Z)
     with part("Eyes", (pts[1] + pts[-1]) * 0.5):
-        for s in open_s:
-            high = 0.918 if d.mood == "stern" else 1.124 if d.age > 0.51 else 1.241
-            r = d.eyes
-            with at(pts[s], (0.019, s * d.tilt, 0.348 * s), scale=(r, r, r * high)):
-                oval_form(
-                    O,
-                    (1.021, 0.469, 1),
-                    "fff2cd",
-                    n=18,
-                    m=8,
-                    shade=lambda v: tint(
-                        "fffaea", "ebaa80", 0.311 * max(0, v.z + 0.098)
-                    ),
-                )
-                with at((d.gaze - 0.113 * s, -0.296, 0.027)):
-                    oval_form(
-                        O,
-                        (0.791, 0.414, 0.887),
-                        "J" + d.iris,
-                        n=16,
-                        m=10,
-                        shade=lambda v: tint(
-                            d.iris, "1e1822", 0.149 + 0.396 * (1 + v.z)
-                        ),
-                    )
-                    ell(
-                        (-0.016, -0.269, 0.048),
-                        (0.603, 0.213, 0.691),
-                        "J211827",
-                        n=16,
-                        m=8,
-                    )
-                    ell(
-                        (-0.231, -0.456, 0.382),
-                        (0.196, 0.071, 0.16),
-                        "fffde7",
-                        n=9,
-                        m=6,
-                    )
-                    ell(
-                        (0.219, -0.451, -0.161),
-                        (0.073, 0.049, 0.057),
-                        "fed99a",
-                        n=7,
-                        m=4,
-                    )
-                path = [
-                    (-s * 0.96, -0.161, 0.222),
-                    (-s * 0.714, -0.218, 1.127),
-                    (s * 0.514, -0.222, 1.35),
-                    (s * 1.068, -0.092, 0.748),
-                    (s * 0.977, -0.033, 0.024),
-                ]
-                brush(path, 0.117 if d.lash else 0.081, "35202b", k=8, n=6)
-                if d.lash:
-                    for j in range(2):
-                        brush(
-                            [
-                                (s * (0.801 - j * 0.176), -0.173, 0.551 + j * 0.173),
-                                (s * (1.132 - j * 0.218), -0.161, 0.65 + j * 0.162),
-                                (s * (1.245 - j * 0.156), -0.151, 0.862 + j * 0.2),
-                            ],
-                            0.071,
-                            "392031",
-                            k=4,
-                            n=5,
-                        )
+        for s, r in open_s:
+            ell(pts[s] + V((0, -0.002, 0)), r, ink, n=18, m=12)
 
 
 def curved_patch(f, x0, z0, w, h, c, power=0.0, depth=0.003, k=13):
@@ -377,103 +278,41 @@ def curved_patch(f, x0, z0, w, h, c, power=0.0, depth=0.003, k=13):
 
 
 def smile_line(d, f):
-    w = d.lips
-    col = tint(d.skin, "852427", 0.718)
+    """A cut in the clay with a rolled lower lip and whatever teeth are left."""
+    dark, bone = "43191c", "f1e6cc"
+    lip = d.blush(0.42)
+    w = d.lips * 1.22
+    z0 = -0.120 * d.length - (0.010 if d.snout == "droop" else 0)
+    # corner height, gap at the middle, taller at one side
+    corner, gap = {
+        "stern": (-0.014, 0.006), "smile": (0.022, 0.008), "wink": (0.024, 0.009), "wow": (-0.004, 0.048),
+        "laugh": (0.030, 0.050), "joy": (0.026, 0.030), "grin": (0.026, 0.026),
+    }.get(d.mood, (0.022, 0.012))
     if d.mood == "wow":
-        ctr = decal(f, 0, -0.117 * d.length)
-        ell(ctr, (0.027, 0.014, 0.033), "6b2c2c", (0.084, 0, 0), n=14, m=8)
-        ell(ctr + V((0, -0.011, -0.014)), (0.017, 0.004, 0.01), "de7264", n=9, m=6)
-        return
-    if d.mood in ("stern", "smile", "wink"):
-        z = -0.108 * d.length
-        frown = d.mood == "stern"
-        arc0 = -0.008 if frown else 0.026
-        pts = [
-            (-w, z + arc0 - d.smirk),
-            (-w * 0.298, z - 0.01),
-            (0.394 * w, z - 0.006),
-            (w, z + arc0 + d.smirk),
-        ]
-        stroke(f, pts, 0.0054, tint(col, "582428", 0.611), k=12, n=6, rise=0.316)
-        stroke(
-            f,
-            [(-w * 0.49, z - 0.01), (0, z - 0.02), (0.43 * w, z - 0.009)],
-            0.0032,
-            d.blush(0.347),
-            k=6,
-        )
-        if not frown:
-            stroke(
-                f,
-                [
-                    (w * 0.874, z + 0.025 + d.smirk),
-                    (w, z + 0.031 + d.smirk),
-                    (w * 1.067, z + 0.016 + d.smirk),
-                ],
-                0.0036,
-                col,
-                k=4,
-            )
-        return
-    z = (-0.111 if d.mood != "laugh" else -0.116) * d.length
-    rise = 0.021 if d.mood != "laugh" else 0.028
-    high = (0.034 if d.mood == "laugh" else 0.024) * d.open
+        w *= 0.52
 
     def centre(u):
-        return z + d.smirk * u + rise * u * u
+        return z0 + corner * u * u + d.smirk * u
 
     def half(u):
-        return high * (0.095 + 0.905 * max(0, 1 - u * u) ** 0.71)
+        return 0.0022 + gap * 0.5 * d.open * max(0, 1 - u * u) ** 0.6
 
-    curved_patch(f, 0, centre, w, half, "5c2226", depth=0.0041)
-
-    def teeth(u):
-        return centre(0.924 * u) + 0.646 * half(0.924 * u)
-
-    curved_patch(
-        f,
-        0,
-        teeth,
-        w * 0.924,
-        lambda u: 0.265 * half(0.924 * u),
-        "fff6df",
-        depth=0.0056,
-    )
-
-    def tongue(u):
-        return centre(0.653 * u) - 0.569 * half(0.653 * u)
-
-    curved_patch(
-        f,
-        0,
-        tongue,
-        w * 0.653,
-        lambda u: 0.0004 + 0.282 * half(0.653 * u) * (1 - u * u) ** 0.622,
-        "f0796c",
-        depth=0.0058,
-    )
-    stroke(
-        f,
-        [(w * u, centre(u) - half(u) - 0.0007) for u in [-0.88, -0.5, 0, 0.5, 0.88]],
-        0.0043,
-        col,
-        k=13,
-        rise=0.376,
-    )
-    for s in sides:
-        x = s * w
-        h = centre(s)
-        stroke(
-            f,
-            [
-                (x - s * 0.006, h + 0.005),
-                (x + 0.007 * s, h + 0.008),
-                (x + 0.009 * s, h - 0.004),
-            ],
-            0.0036,
-            col,
-            k=4,
-        )
+    curved_patch(f, 0, centre, w, half, dark, depth=0.004)
+    if gap > 0.02:
+        curved_patch(f, 0, lambda u: centre(u * 0.6) - 0.55 * half(u * 0.6), w * 0.6, lambda u: 0.0005 + 0.30 * half(u * 0.6) * (1 - u * u) ** 0.6, "c65e5c", depth=0.0062)
+    spots = {"gap": ((-0.42, 0.020), (0.30, 0.024)), "buck": ((-0.15, 0.021), (0.15, 0.019)), "row": ((-0.58, 0.014), (-0.30, 0.017), (0.02, 0.016), (0.33, 0.018), (0.60, 0.013))}[d.teeth]
+    if gap < 0.02:
+        spots = spots[:1] if d.teeth == "gap" else spots if d.teeth == "buck" and d.mood != "stern" else ()
+    for u, wide in spots:
+        tall = max(0.012, min(0.020, half(u) * 1.15)) * d.rnd.uniform(0.85, 1.15)
+        p = decal(f, u * w, centre(u) + half(u) - tall * 0.42, 0.004)
+        box(p, (wide, 0.010, tall), bone, 0.004, (0, d.rnd.uniform(-0.12, 0.12), u * 0.5))
+    line = (-1.05, -0.6, 0, 0.6, 1.05)
+    c1 = lambda u: max(-1, min(1, u))
+    stroke(f, [(w * u, centre(c1(u)) + half(c1(u)) + 0.003) for u in line], 0.0062, d.blush(0.12), k=12, n=7)
+    stroke(f, [(w * u * 0.92, centre(c1(u)) - half(c1(u)) - 0.005) for u in line], 0.0105, lip, k=12, n=8, tips=(0.3, 0.3))
+    for s in sides:  # a thumbnail dent at each corner
+        ell(decal(f, s * w * 1.06, centre(s) + 0.002), (0.007, 0.005, 0.010), d.blush(0.5), n=8, m=5)
 
 
 def hairline(d, f):
@@ -1045,7 +884,7 @@ def beard(d, f):
             ]:
                 if d.facial == "chin":
                     rx *= 0.56
-                rows.append((h, rx, ry, -0.022))
+                rows.append((h, rx, ry, -0.024))
 
             def contour(p, i, a):
                 beard0 = max(0, -sin(a)) ** 10
@@ -1126,9 +965,9 @@ def beard(d, f):
                             root=0.551,
                         )
         if d.facial != "chin":
-            h = -0.077 * d.length
+            h = -0.086 * d.length
             for s in sides:
-                with at(scale=(s, 1, 1)):
+                with at((0, -0.016, 0), scale=(s, 1.04, 1)):
                     if d.facial == "handlebar":
                         path = [
                             (-0.003, -0.193, h),
