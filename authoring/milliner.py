@@ -15,6 +15,8 @@ MAIZE = "f0a329"
 
 
 def weave(c):
+    if len(c) == 7 and c[0] in "kf":  # already knitted or felted
+        return c[0] + tone(c, 1.083)[-6:]
     return "F" + tone(c, 1.083)[-6:]
 
 
@@ -894,7 +896,7 @@ def flight_helmet(c="773923", edge="49252a", rim0=brass):
     box((0, 0.217, 0.034), (0.132, 0.017, 0.069), edge, 0.007)
     gasket((0, 0.23, 0.032), 0.078, 0.061, 0.009, 0.0058, rim0, Y, n=3, k=6)
     with part("Goggles", (0, 0.014, -0.064)):
-        oblique("Goggles", X, [0, 44])
+        oblique("Goggles", X, [0, 24])
         for s in sides:
             with at(scale=(s, 1, 1)):
                 # The band leaves the two hinge caps and slides over the brow.

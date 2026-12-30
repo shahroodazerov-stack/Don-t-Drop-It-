@@ -19,7 +19,7 @@ func _init() -> void:
 static func needed() -> bool:
     return DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
-func display_copy(mesh: ArrayMesh) -> ArrayMesh:
+func display_copy(mesh: ArrayMesh, grain := 1.) -> ArrayMesh:
     if mesh.has_meta("ddi_srgb"):
         return mesh
     var id := mesh.get_instance_id()
@@ -38,7 +38,7 @@ func display_copy(mesh: ArrayMesh) -> ArrayMesh:
     cache[id] = weakref(target)
     for i in mesh.get_surface_count():
         var mat := mesh.surface_get_material(i) as BaseMaterial3D
-        target.surface_set_material(i, Handmade.dress(mat))
+        target.surface_set_material(i, Handmade.dress(mat, grain))
         if not mat or not mat.vertex_color_use_as_albedo:
             continue
         var fmt := mesh.surface_get_format(i)
@@ -59,11 +59,11 @@ func display_copy(mesh: ArrayMesh) -> ArrayMesh:
         target.surface_update_attribute_region(i, 0, attributes)
     return target
 
-func apply(model: Node3D) -> Node3D:
+func apply(model: Node3D, grain := 1.) -> Node3D:
     if not model:
         return null
     for instance in model.find_children("*", "MeshInstance3D", true, false):
         if instance.mesh is ArrayMesh:
-            instance.mesh = display_copy(instance.mesh)
+            instance.mesh = display_copy(instance.mesh, grain)
     return model
 

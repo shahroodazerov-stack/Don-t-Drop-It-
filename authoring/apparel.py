@@ -43,6 +43,13 @@ class Outfit:
     boot: float = 1.0
     length: float = 1.0
 
+    def __post_init__(self):
+        """Working clothes are knitted, tailoring and trousers are felt."""
+        if self.extra != "plaid":
+            stuff = "k" if self.coat in ("shirt", "vest", "coveralls", "apron", "dungarees") else "f"
+            self.top = stuff + self.top[-6:]
+        self.pants = "f" + self.pants[-6:]
+
     @property
     def seat(self):
         return 0.201 * self.leg

@@ -8,6 +8,8 @@ Open [people_view.tscn](../game/inspection/people_view.tscn), select the root an
 
 ## Handmade cast
 
+All fifty residents share the look of the cast: a lump of clay for a head, bead eyes under heavy lids, yarn hair, three fat fingers, knitted and felt clothes. `Face` in [portrait.py](../authoring/portrait.py) picks each skull, nose and set of teeth from the character's own numbers. [people_check.py](../authoring/people_check.py) proves that every hat still fits. The far-off versions come from `authoring/roadside.cjs` and the portraits from `authoring/stamps.py`; run both after a change.
+
 Job 1 uses the first five handmade residents: courier, groom, bride, gran and guest, in `game/art/10_people/cast/`. They are skinned, with nine face shapes and 14 shared clips, and are played by [actor.gd](../game/play/actor.gd). Rebuild one with `blender -b -P authoring/puppets.py -- courier`; the clips live in [puppet_motion.py](../authoring/puppet_motion.py). [Job 1 before and after](comparison/job1_before_after.jpg).
 
 ## Put Bluebell in the cab

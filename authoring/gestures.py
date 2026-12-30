@@ -106,22 +106,23 @@ def positions(s, o, pose):
 
 
 def digits(s, palm, gesture, c, gloved=False):
-    """Four fingers in two groups. The index can point independently."""
+    """A clay mitt: three fat fingers in two groups. The index can point alone."""
     sign0 = sign(s)
     up = gesture in ("wave", "point", "show", "toss")
     free = gesture in ("waist", "down", "rest", "touch", "stride")
-    r = 0.0157 if not gloved else 0.016
+    r = 0.0225 if not gloved else 0.0230
+    out = (0.0183 + r) / 0.0340  # keep the grip clear of a tool
     oval_form(
-        (0.0425 * s, 0.031, 0.0),
-        (0.026, 0.054, 0.066),
+        (0.052 * s, 0.031, 0.0),
+        (0.034, 0.060, 0.072),
         c,
         (0.024, 0.019 * s, 0.091 * s),
         q=0.757,
         n=16,
     )
     oval_form(
-        (0.024 * s, 0.061, 0.0),
-        (0.036, 0.033, 0.058),
+        (0.030 * s, 0.068, 0.0),
+        (0.042, 0.038, 0.062),
         c,
         (0, 0.017 * s, 0.146 * s),
         q=0.827,
@@ -150,17 +151,17 @@ def digits(s, palm, gesture, c, gloved=False):
         return on()
 
     # Each contact arc passes outside a polished 18.3 mm radius spindle.
-    for part0, ids in [("Index", [3]), ("Fingers", [0, 1, 2])]:
+    for part0, ids in [("Index", [2]), ("Fingers", [0, 1])]:
         open0 = (
-            1 if (up and (gesture != "point" or ids == [3])) else 0.582 if free else 0
+            1 if (up and (gesture != "point" or ids == [2])) else 0.582 if free else 0
         )
         a1 = 0.819 * s * open0
         a2 = 1.613 * s * open0
-        root = (0.042 * s, -0.011, 0)
-        joint = (0.0075 * s, -0.0341, 0)
+        root = (0.042 * out * s, -0.011 * out, 0)
+        joint = (0.0075 * out * s, -0.0341 * out, 0)
         with hinge(part0, root, a1, palm, [-65, 65]) as first:
             for i in ids:
-                z = (i - 1.5) * 0.0301
+                z = (i - 1) * 0.0415
                 w = r * (0.911 if i == 0 else 1)
                 a = [
                     (0.044 * s, 0.001, z),
@@ -169,15 +170,16 @@ def digits(s, palm, gesture, c, gloved=False):
                     (0.018 * s, -0.032, z),
                     (0.007 * s, -0.0341, z),
                 ]
+                a = [(x * out, y * out, h) for x, y, h in a]
                 flute(a, [w * 0.81, w, w, w, 0.97 * w], c, right=Z, n=9, q=0.884)
                 ell((joint[0], joint[1], z), w * 0.99, c, n=9, m=6)
             with hinge(part0 + "Tip", joint, a2, first, [-95, 95]):
                 for i in ids:
-                    z = (i - 1.5) * 0.0301
+                    z = (i - 1) * 0.0415
                     w = r * (0.911 if i == 0 else 1)
                     top = (
                         -0.0338 * s,
-                        0.001 if i in [1, 2] else -0.009 if i == 0 else -0.004,
+                        0.001 if i == 1 else -0.006,
                         z,
                     )
                     p = [
@@ -187,27 +189,29 @@ def digits(s, palm, gesture, c, gloved=False):
                         (-0.0335 * s, -0.014, z),
                         top,
                     ]
+                    p = [(x * out, y * out, h) for x, y, h in p]
+                    top = p[-1]
                     flute(
                         p,
-                        [0.94 * w, w, 0.966 * w, 0.932 * w, 0.857 * w],
+                        [0.96 * w, w, 0.99 * w, 0.97 * w, 0.93 * w],
                         c,
                         right=Z,
                         n=8,
                         q=0.885,
                     )
-                    ell(top, 0.857 * w, c, n=9, m=6)
+                    ell(top, 0.93 * w, c, n=9, m=6)
     # Thumb rolls back from the index on a greeting or a presenting hand.
     omega = -s * (0.566 if up else 0.312 if free else 0)
     with hinge("Thumb", (0.011 * s, 0.065, 0.031), omega, palm, [-61, 61]):
         line = [
             (0.023 * s, 0.061, 0.016),
             (0.003 * s, 0.055, 0.033),
-            (-0.015 * s, 0.046, 0.05),
-            (-0.032 * s, 0.027, 0.052),
-            (-0.04 * s, 0.006, 0.036),
+            (-0.018 * s, 0.050, 0.054),
+            (-0.038 * s, 0.030, 0.056),
+            (-0.047 * s, 0.006, 0.040),
         ]
-        flute(line, [0.027, 0.026, 0.023, 0.021, 0.019], c, right=Z, n=10)
-        ell(line[-1], 0.019, c, n=10, m=6)
+        flute(line, [0.031, 0.031, 0.029, 0.027, 0.026], c, right=Z, n=10)
+        ell(line[-1], 0.026, c, n=10, m=6)
 
 
 def sleeve_top(o, d, s):
