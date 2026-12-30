@@ -103,6 +103,11 @@ func _jerk(mode:int) -> void:
         expect(d.frame.is_finite(),"Lost steering control")
         expect(d.load_state.health>=0. and d.load_state.brace<=1.,"Meter exceeds bounds")
         if d.state==Drive.FAILED: break
-    expect(d.load_state.tilt_peak>.37 and not d.clean,"Swerve or scrape not detected")
+    expect(d.load_state.tilt_peak>.37,"Swerve not detected")
+    # Training's wheel recentres before a quick flick reaches the edge, so lean on it.
+    for n in 240:
+        if not d.clean or d.state==Drive.FAILED: break
+        d.tick(1./60.,1.,0.,1.,false)
+    expect(not d.clean,"Scrape not detected")
     d.rescue()
     expect(d.state==Drive.RUNNING and not d.load_state.lost and d.load_state.sway.length()<.001, "Bad reset")

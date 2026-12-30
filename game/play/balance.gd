@@ -39,20 +39,38 @@ var strain := .0
 var next_wobble := .0
 var left_lean := .0
 var rank := 1
-## Handmade jobs balance the load like a broom on a palm: it leans slowly, tips
+## Tippable loads balance like a broom on a palm: it leans slowly, tips
 ## by itself past TIP, and comes back when the truck is steered under it.
 const TIP := .62
 const FALL := 1.2
-var handmade := false
+## How each load answers the road: [pace, drag, jolt, give, hold]. Pace is how quickly
+## it leans, drag how soon it stops rocking, jolt how much a bump matters, give how far
+## it squashes and hold how firmly it sits. Loads that spill, wake or splash keep their
+## own rules below.
+const FEEL := {"cake":[7.4,2.7,1.,1.,1.], "stack":[6.4,2.,1.1,.45,1.6], "glass":[9.4,3.4,1.5,.08,1.5],
+    "roll":[7.,1.7,.8,.2,1.75], "gust":[6.2,2.5,.8,.35,1.4], "heavy":[5.,2.3,.55,.16,1.55], "cargo":[8.2,2.9,1.,.3,1.35],
+    "tow":[5.,2.2,.5,.1,1.5], "magnet":[8.,2.6,.9,.1,1.4], "hot":[8.6,3.,1.,.16,1.3], "cold":[8.2,2.9,1.,.2,1.4],
+    "haunt":[7.6,2.3,1.,.5,1.45]}
+var feel: Array = []
 var scare := 0.
 var saves := 0
+## Secondary motion, for show only. The top trails the base, the load hops when the
+## truck drops away, and lands with a squash.
+var whip := Vector2.ZERO
+var whip_rate := Vector2.ZERO
+var hop := 0.
+var hop_rate := 0.
+var squash := 0.
+var squash_rate := 0.
+var thump := 0.
+var helm := 0.
 
 func _init(order: Dictionary, stats: Dictionary, par: float, ease: int) -> void:
     kind = order.kind
     load_id = order.cargo
     tune = stats
     rank = order.rank
-    handmade = order.get("handmade",false)
+    feel = FEEL.get(kind,[])
     assist = ease
     deadline = par*1.66 + 9.
     next_wobble = 7.4
@@ -79,6 +97,12 @@ func restart() -> void:
     strain = 0.
     scare = 0.
     stretch = 0.
+    whip = Vector2.ZERO
+    whip_rate = Vector2.ZERO
+    hop = 0.
+    hop_rate = 0.
+    squash = 0.
+    squash_rate = 0.
     next_wobble = timer+7.
     events.clear()
 
@@ -128,7 +152,8 @@ func hit(severity: float, side: float, why := "impact") -> void:
     if lost or severity<.014: return
     var amount := severity*float([.57,.86,1.][assist])
     shock = maxf(shock,amount)
-    spin += Vector2(side,-.52)*amount*5.3
+    # A crash throws a balanced load wide, but a quick driver can still catch it.
+    spin += Vector2(side,-.52)*amount*(3.1 if feel else 5.3)
     flow += Vector2(side,-.39)*amount*4.4
     if kind in ["bear","quiet","hot","live"]:
         heat += amount*.46
@@ -155,28 +180,17 @@ func update(dt: float, lateral: float, forward: float, impact: float, speed: flo
     else:
         holding = false
         if not grip: brace = minf(1.,brace+dt*.196*float(tune.rewind))
-    if handmade:
+    secondary(dt,impact+thump)
+    if feel:
         _balance(dt,lateral,forward,impact,speed,bank,pitch,gust)
         return
     var protection := (1.65 if holding else 1.)*float(tune.balance)*float([1.42,1.09,.96][assist])
     var impulse := impact*float(tune.cushion)/(1.59 if holding else 1.)
-    var is_tall := kind in ["cake","stack","roll","gust","heavy"]
-    var softness := 1.18 if is_tall else .95
-    if kind in ["fish","liquid"]: softness = .65
-    var omega := 5.3 if is_tall else 6.23
-    if kind=="tow": omega = 4.
+    var softness := .65 if kind in ["fish","liquid"] else .95
+    var omega := 6.23
     var effective := Vector2(lateral*.076+gust*.057+bank*.81+polarity*.29, -forward*.078-pitch*.61)
-    if kind=="gust": effective.x += gust*.112
-    if kind=="roll": effective.y *= 1.5
-    if kind=="haunt":
-        if timer>=next_wobble and hush<=0.:
-            shiver = 1.
-            next_wobble = timer+7.8
-            emit("haunt")
-        effective.x += shiver*(sin(timer*5.)*.66)
-        shiver = maxf(.0,shiver-.28*dt)
     var target := effective * softness/protection
-    var damping := float(tune.damping)*(.48 if is_tall else .56)
+    var damping := float(tune.damping)*.56
     if holding: damping += .23
     spin += ((target-sway)*omega*omega-spin*2.*damping*omega)*dt
     if impulse>.001:
@@ -216,30 +230,15 @@ func update(dt: float, lateral: float, forward: float, impact: float, speed: flo
             emit("noise",heat)
         if heat>=1.: fail(reason())
         risk = maxf(heat,noise*.52)
-    elif kind=="hot":
-        heat = clampf(heat+dt*(maxf(.0,tip-.38)*.62-.105+.042*maxf(speed-13.,0.))+impulse*.143,0.,1.)
-        if heat>=1.: fail(reason())
-        risk = maxf(heat,tip*.75)
-    elif kind=="cold":
-        heat += dt/deadline*float(tune.cold)*(1. if assist else .65)
-        if heat>=1.: fail(reason())
-        risk = maxf(tip*.84,heat)
-    else:
-        risk = tip
-        if kind=="magnet": heat = maxf(0.,heat-.119*dt)
-    if kind in ["hot","glass","quiet","live","bear"] and impulse>.31:
+    if kind in ["quiet","live","bear"] and impulse>.31:
         damage((impulse-.31)*.32,"hurt")
-    var cutoff := .92 if kind in ["cake","stack","glass"] else 1.02
-    if tip>cutoff: damage(dt*(tip-cutoff)*.94,"hurt")
+    if tip>1.02: damage(dt*(tip-1.02)*.94,"hurt")
     if tip>1.13:
         excess += dt*(1.+(tip-1.13)*2.)
     else:
         excess = maxf(0.,excess-dt*1.9)
     if excess > .39: fail(reason())
     tilt_peak = maxf(tilt_peak,tip)
-    if tip > .66 and last_peak<.66 and timer-last_event>.58 and kind not in ["fish","liquid","bear","quiet","live"]:
-        last_event = timer
-        emit("sway",tip)
     last_peak = tip
     risk = clampf(maxf(risk,shock*.85),.0,1.14)
     steady = steady+dt if risk<.59 and speed>4. else 0.
@@ -248,15 +247,32 @@ func update(dt: float, lateral: float, forward: float, impact: float, speed: flo
 
 ## One lean, one rule. The player reads it on the cargo and answers with the wheel.
 func _balance(dt: float, lateral: float, forward: float, impact: float, speed: float, bank: float, pitch: float, gust: float) -> void:
-    var ease := float([1.3,1.,.88][assist])*float(tune.balance)*(1.5 if holding else 1.)
+    var ease := float([1.3,1.,.88][assist])*float(tune.balance)*float(feel[4])*(1.5 if holding else 1.)
     var push := Vector2(lateral*.076+gust*.057+bank*.7,(-forward*.06-pitch*.5)*.8)/ease
+    if kind=="gust": push.x += gust*.112/ease
+    push.x += polarity*.29/ease
+    if kind=="haunt":
+        if timer>=next_wobble and hush<=0.:
+            shiver = 1.
+            next_wobble = timer+7.8
+            emit("haunt")
+        push.x += shiver*sin(timer*5.)*.5
+        shiver = maxf(.0,shiver-.28*dt)
+    # Steering under a falling load bites harder the further it has gone, and holds it
+    # up while it does. That is the window for a save.
+    var brink := smoothstep(TIP*.8,TIP*1.5,sway.length())
+    # Turning the wheel the right way counts at once, before the truck has come round.
+    var under := push.dot(sway)<0.
+    var catching := under or helm*sway.x< -.05
+    if under: push *= 1.+2.2*brink
     # Inside TIP the load settles by itself. Past it, gravity slowly wins.
     var lean := sway.length()
     var grip_on := 1.-smoothstep(TIP*.7,FALL,lean)*(1.45 if not holding else 1.05)
-    var pace := 7.4
-    var drag := 2.7*float(tune.damping)*(1.7 if holding else 1.)
+    var pace := float(feel[0])
+    var drag := float(feel[1])*float(tune.damping)*(1.7 if holding else 1.)
+    if catching and spin.dot(sway)>0.: drag *= 1.+2.5*brink
     spin += ((push-sway*grip_on)*pace-spin*drag)*dt
-    var jolt := impact*float(tune.cushion)/ease
+    var jolt := impact*float(tune.cushion)*float(feel[2])/ease
     if jolt>.001:
         # A bump makes the present lean worse. It never picks a random side.
         spin.x += (signf(sway.x) if absf(sway.x)>.06 else signf(lateral))*jolt*1.5
@@ -277,8 +293,48 @@ func _balance(dt: float, lateral: float, forward: float, impact: float, speed: f
         emit("sway",lean)
     last_peak = lean
     tilt_peak = maxf(tilt_peak,lean)
-    risk = clampf(tip,0.,1.14)
+    risk = tip
+    if kind=="hot":
+        heat = clampf(heat+dt*(maxf(0.,lean-.42)*.55-.105+.042*maxf(speed-13.,0.))+jolt*.143,0.,1.)
+        risk = maxf(risk,heat)
+    elif kind=="cold":
+        heat += dt/deadline*float(tune.cold)*(1. if assist else .65)
+        risk = maxf(risk,heat)
+    elif kind=="magnet": heat = maxf(0.,heat-.119*dt)
+    if kind in ["hot","glass"] and jolt>.31: damage((jolt-.31)*.32,"hurt")
+    if kind in ["hot","cold"] and heat>=1.: fail(reason())
+    risk = clampf(risk,0.,1.14)
     steady = steady+dt if risk<.5 and speed>4. else 0.
     strain = clampf((risk-.15)*1.27,0.,1.)
     stretch = move_toward(stretch,strain,dt*3.)
     if lean>=FALL: fail(reason())
+
+func give() -> float:
+    return float(feel[3]) if feel else .25
+
+func secondary(dt: float, impact: float) -> void:
+    whip_rate += ((sway-whip)*130.-whip_rate*6.6)*dt
+    whip += whip_rate*dt
+    if impact>.05:
+        # The bed kicks the load up. A second kick in the air does nothing.
+        if hop<=0.: hop_rate = maxf(hop_rate,minf(impact*3.4,1.9))
+        whip_rate += (sway.normalized() if sway.length()>.05 else Vector2(0.,-1.))*impact*5.
+    if hop>0. or hop_rate>0.:
+        hop_rate -= 13.*dt
+        hop += hop_rate*dt
+        if hop<=0.:
+            squash_rate -= hop_rate*1.9
+            hop_rate = -hop_rate*.28 if hop_rate< -.6 else 0.
+            hop = 0.
+    squash_rate -= (squash*300.+squash_rate*8.5)*dt
+    squash = clampf(squash+squash_rate*dt,-.16,.2)
+
+## Past saving. Gravity speeds the lean up until the load leaves the bed.
+func topple(dt: float) -> void:
+    timer += dt
+    secondary(dt,0.)
+    if feel:
+        # A load that was knocked off while upright goes the way it was moving.
+        if sway.length()<.3: sway += (spin if spin.length()>.1 else Vector2(1.,0.)).normalized()*dt*2.
+        spin += sway*11.*dt
+        sway = (sway+spin*dt).limit_length(2.1)

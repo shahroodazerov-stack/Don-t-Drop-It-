@@ -393,6 +393,8 @@ func _event(key:String,data) -> void:
     ui.delivery_notice(key,data)
     match key:
         "impact","collision","gate":bindings.rumble(.71,.226)
+        "rut":
+            if data>.2:bindings.rumble(.12,.045)
         "sway":bindings.rumble(.16,.11)
         "saved":bindings.rumble(.3,.09)
         "stamp":bindings.rumble(.18,.041)
@@ -410,6 +412,7 @@ func _state(state:int) -> void:
 
 func pause_game() -> void:
     if view not in ["drive","loading"]:return
+    AudioServer.playback_speed_scale=1.
     resume_screen=view
     mix.play(&"back",-8.)
     screen("pause","resume")
@@ -432,7 +435,8 @@ func deny(message:String) -> void:
 
 func _flight(dt:float) -> void:
     var j:=journey
-    hold_step+=minf(.17,dt)
+    j.pace(minf(.17,dt))
+    hold_step+=minf(.17,dt)*j.tempo
     var gas:=bindings.strength("gas")
     var foot:=bindings.strength("brake")
     var steer:=bindings.steer()
@@ -450,7 +454,8 @@ func _flight(dt:float) -> void:
             j.advance(STEP,pilot.gas,pilot.brake,pilot.steer,pilot.grip,pilot.horn)
         else:
             j.advance(STEP,gas,foot,steer,grip,honk,park,back)
-    j.present(clampf(dt,.0004,.15))
+    # Draw between the last two ticks, so motion stays even at any refresh rate.
+    j.present(clampf(dt*j.tempo,.0004,.15),clampf(hold_step/STEP,.0,1.))
     if view=="paid":
         if stars_given<j.stats.stars and ui.age>.29+stars_given*.21:
             mix.play(&"award",-10.,1.+float(stars_given)*.123)

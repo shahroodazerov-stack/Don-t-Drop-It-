@@ -28,6 +28,10 @@ var tunnel := .0
 var glance := .0
 var overhead := .0
 var phase := .0
+var kick := .0
+var kick_rate := .0
+var punch := .0
+var tension := .0
 
 func _init() -> void:
     name="Camera"
@@ -48,6 +52,10 @@ func set_shot(eye:Vector3, aim:Vector3, aperture:float, tilt:=0.) -> void:
 func shake(amount:float) -> void:
     trauma=maxf(amount,trauma)
 
+## The operator's knees. A landing drops the view and it springs back.
+func jolt(amount:float) -> void:
+    kick_rate-=amount
+
 func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     var route := d.route
     var x := d.x
@@ -65,7 +73,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         back-=.709*(1.-long)*compact
     var elevation := height*.643+.755+.339*speed+1.21*long
     var aim := height*.481+.117+.066*speed
-    var aperture := 40.4+3.7*speed+long*5.5
+    var aperture := 40.4+(3.7+2.6*comfort)*speed+long*5.5-3.4*tension
     var side := .97
     var low := mode==2
     if mode==1:
@@ -110,7 +118,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     var forward := d.frame.basis.z
     forward.y=0.
     forward=forward.normalized()
-    var pull := f.slerp(forward,.29).normalized()
+    var pull := f.lerp(forward,.29).normalized()
     var turn := route.bend(s+2.,6.)
     var rear_pt := route.at(s-back,x*.56)
     var center := d.frame.origin
@@ -133,6 +141,10 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         focus=center-pull*1.5
         focus.y+=aim
         aperture=44.
+    if force or snap:
+        kick=.0
+        kick_rate=.0
+        punch=.0
     if force or snap or reverse!=(glance>0.):
         pivot=follow
         facing=focus
@@ -149,7 +161,10 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     phase+=dt*72.
     var shake_amount := comfort*trauma*trauma
     var bump := Vector3(sin(phase*1.14),cos(phase*.83),sin(phase*.533))*.168*shake_amount
-    set_shot(pivot+bump,facing,lens,roll+sin(phase)*.034*shake_amount)
+    kick_rate-=(kick*170.+kick_rate*13.)*dt
+    kick=clampf(kick+kick_rate*dt,-.3,.3)
+    punch*=exp(-7.*dt)
+    set_shot(pivot+bump+Vector3.UP*kick*comfort,facing,lens-punch*comfort,roll+sin(phase)*.034*shake_amount)
 
 func swivel(at:Vector3, eye:Vector3) -> void:
     tripod=at

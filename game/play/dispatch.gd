@@ -183,7 +183,7 @@ func _new(key: int, district: int, cargo: int, cab: int, receiver: int, npc: int
     var job := {"key":key, "zone":district, "cargo":cargo, "vehicle":cab, "end":receiver, "npc":npc,
         "rank":rank, "title":title, "note":note, "event":event, "origin":origin, "kind":kind,
         "trailer":int(TRAILERS.get(cargo,0)), "night":dark, "rain":rainy, "song":song,
-        "reward":0, "pay":(100+rank*60+district*15 if key<1000 else 105 + rank*50),
+        "reward":0, "handmade":false, "pay":(100+rank*60+district*15 if key<1000 else 105 + rank*50),
         "seed":(key+3)*15731 + cargo*7421, "frost":district==3}
     all[key] = job
     return job
