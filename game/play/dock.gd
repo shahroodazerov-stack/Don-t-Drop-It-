@@ -448,6 +448,7 @@ func complete() -> void:
         _rig.roll(_drive.trip,0.,_drive.time)
     _complete = true
     if porter and not inbound: porter.hero.hide()
+    if greeters and not inbound: greeters.leave()
     if final_pad: final_pad.arm_stage(item)
 
 func settled(time:float,comfort:float) ->void:

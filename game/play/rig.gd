@@ -627,6 +627,8 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
         return
     if vehicle_id == 20 or setup.trailer == 87 or vehicle_id in [5,9,14,18] or setup.trailer in [83,86,91]:
         axis = Basis.IDENTITY.slerp(axis,.17)
+        # Nobody can see inside, so the whole truck shows how the load is leaning.
+        if handmade: vehicle.basis = Basis(Vector3.BACK,-a*.085)*Basis(Vector3.RIGHT,b*.04)*vehicle.basis
     if held: axis = Basis.IDENTITY.slerp(axis,.73)
     var shift := cargo_home*cargo_center
     var orient := axis*cargo_home.basis

@@ -73,6 +73,13 @@ func pose(load:Vector3,height:float,q:float,till:float,joy:int) -> void:
         host.play("idle",.25)
         host.mood="Happy"
 
+## The courier is behind the wheel now. Whoever sent the load waves it off.
+func leave() -> void:
+    hero.hide()
+    if host:
+        host.play("cheer",.3)
+        host.mood="Happy"
+
 func advance(dt:float) -> void:
     hero.advance(dt)
     if host:host.advance(dt)
