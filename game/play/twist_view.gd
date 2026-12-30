@@ -33,6 +33,8 @@ var ring:Node3D
 var bales:Array[Node3D]=[]
 var flag:Node3D
 var hero:Node3D
+var eyes:Array[Node3D]=[] ## Maple opens one, then the other
+var awake:=0. ## and then lifts her head
 var focus:=Vector3.ZERO
 var clock:=0.
 var rng:=RandomNumberGenerator.new()
@@ -53,6 +55,9 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
             add_child(goose)
             goose.scale=Vector3.ONE*1.25
             goose.hide()
+        "bear":
+            for lid:Transform3D in [Transform3D(Basis(Vector3.UP,.42),Vector3(.309,.078,.45)),Transform3D(Basis(Vector3.UP,-.12),Vector3(-.036,.145,.525))]:
+                eyes.append(_eye(lid))
         "ice":
             cloud=_cloud()
             shade=_disc(1.,Color(.13,.13,.27,.46))
@@ -61,6 +66,7 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
             ring=_ring(.78,.12,Color("ffe04d"))
             ring.hide()
         "piano":
+            ring=_ring(1.05,.1,Color("ffe04d"))
             for bale in t.hay:
                 var model:=d.route.db.instance(262)
                 add_child(model)
@@ -261,6 +267,10 @@ func _floor(b:Dictionary) -> float:
         b.s=clampf(b.s+(spot-route.at(b.s)).dot(route.tangent(b.s)),1.,route.total-1.)
     var x:=(spot-route.at(b.s)).dot((route.at(b.s,1.)-route.at(b.s)).normalized())
     if absf(x)<route.width(b.s):return route.height(b.s,x)
+    # Nothing rolls out of the picture: the verge pushes it back.
+    var aside:Vector3=(route.at(b.s,1.)-route.at(b.s)).normalized()*signf(x)
+    var off:float=(b.v as Vector3).dot(aside)
+    if off>0.:b.v-=aside*off*1.35
     var land:=earth.elevation(spot)
     return land if land>-90. else route.at(b.s).y
 
@@ -351,6 +361,7 @@ func draw(dt:float,driving:bool) -> void:
                 doll.mood="Gasp"
                 doll.play("worry",.1,1.6)
     if goose:_goose(dt)
+    if eyes and is_instance_valid(rig.cargo):_waking(dt)
     if cloud:
         var over:=d.route.frame(t.cloud.x,t.cloud.y)
         shade.transform=over.translated_local(Vector3.UP*.03)*Transform3D(Basis.from_scale(shade.scale))
@@ -363,12 +374,23 @@ func draw(dt:float,driving:bool) -> void:
                 effects._bit(rig.cargo.global_transform*Vector3(rng.randf_range(-.8,.8),rng.randf_range(.3,1.7),rng.randf_range(-.9,.9)),
                     d.frame.basis.z*d.v*.8,rng.randf_range(.06,.13),Color("bdeeff"),2,.7,12.,d.frame.origin.y+.02)
     for i in bales.size():bales[i].visible=not t.hay[i].hit
-    if ring:_fish()
+    if ring and t.kind=="fish":_fish()
+    elif ring:
+        # Straw on a dirt road is hard to see, so the next bale is ringed.
+        ring.visible=false
+        for bale in t.hay:
+            if bale.hit or bale.s<d.s+d.nose:continue
+            ring.visible=true
+            ring.transform=d.route.frame(bale.s,bale.x).translated_local(Vector3.UP*.1)
+            break
     flag.visible=t.tries>0 and t.best_s>d.route.start+12.
     if flag.visible:
         flag.transform=d.route.frame(t.best_s,d.route.width(t.best_s)-.25)
         flag.rotate_object_local(Vector3.UP,sin(clock*3.)*.12)
-    if hero:hero.advance(dt)
+    if hero:
+        hero.advance(dt)
+        if loose and hero.position.distance_to(loose[-1].p)<9.:
+            focus=focus.lerp(hero.position.lerp(loose[-1].p,.5)+Vector3.UP*.9,1.-exp(-4.*dt))
 
 func _tank() -> Vector3:
     return rig.cargo.global_transform*(rig.cargo_center+Vector3.UP*1.1) if is_instance_valid(rig.cargo) else d.frame.origin
@@ -387,6 +409,32 @@ func _fish() -> void:
     spot.y=lerpf(from.origin.y,land.origin.y,u)+1.9+3.6*4.*u*(1.-u)*.62
     fish.global_transform=Transform3D(land.basis*Basis(Vector3.RIGHT,lerpf(-1.1,1.2,u))*Basis(Vector3.BACK,sin(u*22.)*.4)*Basis.from_scale(Vector3.ONE*1.9),spot)
     wildlife.cycle(fish,u*5.)
+
+func _eye(at:Transform3D) -> Node3D:
+    var eye:=Node3D.new()
+    _part("Head").add_child(eye)
+    eye.transform=at
+    for spec:Array in [[.088,Vector3.ZERO,Color("fff8e6")],[.05,Vector3(0.,0.,.052),Color("2a1a16")]]:
+        var ball:=MeshInstance3D.new()
+        var mesh:=SphereMesh.new()
+        mesh.radius=spec[0]
+        mesh.height=spec[0]*2.
+        mesh.material=_flat(spec[2])
+        ball.mesh=mesh
+        ball.position=spec[1]
+        eye.add_child(ball)
+    eye.hide()
+    return eye
+
+func _waking(dt:float) -> void:
+    var up:bool=t.left<=0
+    awake=move_toward(awake,1.,dt*2.4) if up else 0.
+    for i in eyes.size():eyes[i].visible=up or (Twist.FULL-t.left>i and (d.grace>0. or d.load_state.heat>.4))
+    if not up:return
+    var head:=_part("Head")
+    var rest:Transform3D=head.get_meta("library_rest",head.transform)
+    var u:=1.-pow(1.-awake,3.)*cos(awake*7.)
+    head.transform=rest.translated(Vector3(0.,.24,.05)*u).rotated_local(Vector3.RIGHT,-.3*u)
 
 func _goose(dt:float) -> void:
     goose.visible=t.goose>-INF
@@ -415,18 +463,18 @@ func mourn() -> void:
     if is_instance_valid(hero):hero.free()
     hero=Actor.make("courier",3)
     add_child(hero)
-    var far:=d.frame.origin
-    if loose:far=loose[-1].p
-    # On the other side of the truck from the mess, looking across at it.
-    var side:=-1. if (d.frame.affine_inverse()*far).x>0. else 1.
-    var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,-.6)
+    var far:Vector3=loose[-1].p if loose else rig.cargo.global_position
+    # Beyond the mess as the camera sees it, so neither hides the other.
+    var spot:Vector3=d.frame.affine_inverse()*far
+    var side:=1. if spot.x>0. else -1.
+    var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,clampf(spot.z+1.9,-3.,d.nose))
     var look:=(far-at).slide(Vector3.UP)
     if look.length()<.3:look=-d.frame.basis.z
     hero.global_transform=Transform3D(Basis.looking_at(look.normalized(),Vector3.UP,true),at)
     hero.mood="Gasp"
     hero.play("drop",0.)
     focus=at.lerp(far,.5) if at.distance_to(far)<9. else at
-    focus.y=d.frame.origin.y+.9
+    focus.y=d.frame.origin.y+(.9 if loose else 1.3)
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:

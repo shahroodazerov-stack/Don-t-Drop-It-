@@ -220,7 +220,8 @@ func _ice(dt:float) -> void:
         # It drifts at its own speed, but waits for a slow truck.
         var ahead:float=cloud.x-d.s
         var pace:float=9.6+2.6*sin(cloud.x*.043)-clampf(ahead-2.,-6.,9.)*.75
-        cloud.x+=maxf(0.,pace)*dt
+        # and it does not run off while the truck is still getting going.
+        cloud.x+=clampf(pace,0.,d.v+1.5)*dt
         cloud.y=LANE*.8*sin((cloud.x-d.route.start)*.062)
     var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/SHADE
     shaded=off.length()<1. or d.route.road(d.s).id in d.Course.TUNNELS

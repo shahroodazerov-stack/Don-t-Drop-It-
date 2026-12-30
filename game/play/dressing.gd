@@ -625,7 +625,7 @@ func _forest() -> void:
                 var radius := clampf(float(db.assets[id].size[0])*.22*scale_factor,.57,2.38)
                 if not space(p, radius): continue
                 # The camera rides low behind the truck, so leaves may not reach over the lane.
-                if valley.from_path(p)<float(db.assets[id].size[0])*.5*scale_factor+2.7*span: continue
+                if valley.from_path(p)<float(db.assets[id].size[0])*.5*scale_factor+3.6*span: continue
                 var posture := Basis(Vector3.UP,rng.randf()*TAU)
                 var taper := rng.randf_range(.86,1.13)
                 posture=posture.scaled_local(Vector3(taper,rng.randf_range(.95,1.17),taper)*scale_factor)

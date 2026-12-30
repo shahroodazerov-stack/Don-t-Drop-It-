@@ -166,7 +166,7 @@ func _nudge(d:Drive,t:Rules) -> void:
         text=pass_message
         tone=pass_color
         icon="warning" if tone==RUST else "check"
-    elif t.tries==0 and d.time<6.:
+    elif t.tries==0 and d.time>2.2 and d.time<6.:
         text=t.text("how")
         tone=SEA
         icon="info"
@@ -200,7 +200,7 @@ func _crash() -> void:
     var said:=d.load_state.broken
     if not said:said=Rules.TEXT[t.kind].lost[2]
     var pop:=1.+.12*(1.-smoothstep(.0,.22,age))
-    ribbon(Vector2(mid,88.),minf(820.,measure(said,42)*pop+130.),said,RUST,roundi(42.*pop))
+    ribbon(Vector2(mid,124.),minf(820.,measure(said,42)*pop+130.),said,RUST,roundi(42.*pop))
     var short:=maxi(1,roundi(d.route.finish-d.lost_at))
     var record:=t.tries==0 or d.lost_at>t.best_s+1.
     var line1:="%d m from the door"%short
