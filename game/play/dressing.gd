@@ -55,7 +55,7 @@ const PROPS := [
 const HERD := [[1020,1020,1022,1023,1024,1026,1030],[1031,1032,1034,1037,1038,1039],[1029,1054,1059,1061],[1042,1025,1031,1036],[1048,1047,1049,1027],[1059,1060,1058],[1030,1058,1044,1033]]
 const FLY := [1060,1062,1061,1060,1063,1060,1064]
 const RAILS := [680,680,684,686,683,681,682]
-const BOULDERS := [831,831,828,831,827,831,826]
+const BOULDERS := [0,831,828,831,827,831,826]
 var valley: Valley
 var db: Library
 var r: Course
@@ -77,6 +77,9 @@ var birds: Array = []
 var animated: Array = []
 var lamps: Array[Dictionary] = []
 var clients: Array[Dictionary] = []
+const Actor := preload("res://play/actor.gd")
+var guests: Array[Node3D] = []
+var guest_time := 0.
 var count := 0
 var amount := 0
 var buildings := 0
@@ -238,7 +241,16 @@ func _post() -> void:
     var arch_pos := r.at(last-8.5)
     var tall := float(db.assets[job.cargo].size[1])
     var scale_arch := maxf(1.,(tall+2.6)/5.3)
-    _stamp(1019,Transform3D(_face(last-8.5).scaled_local(Vector3(doorway,scale_arch,1.)),arch_pos),176.)
+    if job.handmade:
+        _stamp(1008,Transform3D(_face(last-8.5).scaled_local(Vector3(1.42,1.16,1.2)),arch_pos),176.)
+        # The lane ends at a garden gate behind the reception.
+        var far := r.finish+19.
+        _stamp(685,Transform3D(_face(far,PI*.5),r.at(far)),176.)
+        for side in [-1.,1.]:
+            _stamp(760,Transform3D(_face(far),valley.ground(far,side*5.4)),176.)
+            _stamp(934,Transform3D(_face(far-1.6,side*.5),valley.ground(far-1.6,side*4.6)),120.)
+    else:
+        _stamp(1019,Transform3D(_face(last-8.5).scaled_local(Vector3(doorway,scale_arch,1.)),arch_pos),176.)
     for n in [-1.,1.]:
         var side := float(n)
         for j in 3:
@@ -248,6 +260,9 @@ func _post() -> void:
             var heading := _face(stop,-side*.91)
             if j==0:
                 _single(1014,pt,heading)
+                continue
+            if job.handmade:
+                _guest(["gran","guest","guest","gran"][j-1+int(side+1.)],pt,heading,j)
                 continue
             var pid := int([1066,1070,1080,1087,1091,1106,1111][(j+job.zone*2+int(side*.5+.5)*3)%7])
             _person(pid,pt,heading)
@@ -272,6 +287,16 @@ func _post() -> void:
                 var model := _single(id,point,_face(s,-signf(x)*PI*.5))
                 used(point,.45)
                 lamps.append({"body":model,"s":s})
+
+func _guest(who:String,p:Vector3,b:Basis,n:int) -> void:
+    var actor := Actor.make(who,guests.size()+21)
+    add_child(actor)
+    actor.transform=Transform3D(b*Basis(Vector3.UP,PI),p)
+    actor.mood="Cheer"
+    actor.play("cheer" if n%2 else "clap",0.)
+    _cull(actor,64.)
+    guests.append(actor)
+    used(p,.45)
 
 func _person(id:int,p:Vector3,b:Basis) -> void:
     var actor := citizens.person(id)
@@ -383,7 +408,7 @@ func _falls() -> void:
         used(spring.position,12.5)
         used(spring.transform*Vector3(0.,5.,-4.),14.)
         for n in spring.sprouts.size():
-            var id:=int([750,751,750][n%3]) if zone==2 else int([730,732,733,732][n%4])
+            var id:=int([750,751,750][n%3]) if zone==2 else int([730,732,730 if zone==0 else 733,732][n%4])
             _stamp(id,spring.transform*spring.sprouts[n],138.)
         break
 
@@ -675,6 +700,7 @@ func _grass() -> void:
 
 func _peaks() -> void:
     var id := int(BOULDERS[zone])
+    if not id: return
     for k in ceili(r.total/27.):
         var s := k*27.
         var side := -1. if zone in [0,2,4] else _coin()
@@ -773,6 +799,9 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
         if bird.visible:
             if job.night:wildlife.cycle(bird,seconds*1.17+entry[2])
             else:wildlife.flight(bird,.92,seconds*2.415+entry[2])
+    for actor in guests:
+        if origin.distance_squared_to(actor.position)<3600.: actor.advance(clampf(seconds-guest_time,0.,.1))
+    guest_time=seconds
     if absf(seconds-last_tick)<.041: return
     last_tick=seconds
     valley.turnout.animate(self,seconds,origin)

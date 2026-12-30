@@ -42,6 +42,7 @@ func delivery_notice(what:String,details) -> void:
         "checkpoint":say("Checkpoint",SEA,1.5)
         "magnet":say("Heavy scrap!" if details.type=="iron" else "Tool collected",RED if details.type=="iron" else SEA,1.1)
         "near":say("Give them room",RUST)
+        "saved":say("Nice save!",PINE,1.3)
         "clear":say("All clear",PINE,1.2)
         "haunt":say("Honk to calm it",RUST,2.71)
         "calm":say("All quiet",PINE,1.)
@@ -188,7 +189,7 @@ func _race(d:Drive,at:Vector2) -> void:
     if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2.:
         var gain:=j.split<.0
         badge(at+Vector2(121.,96.),("%+.1f s"%j.split)+"  best","clock",196.,PINE if gain else RUST,IVORY,19)
-    if d.load_state.health<.995 or host.profile.prefs.guide or d.load_state.holding:
+    if d.load_state.health<.995:
         var next:=at+Vector2(0.,151. if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2. else 81.)
         var life:=d.load_state.health
         var ink:=MINT if life>=.84 else (YOLK if life>.38 else RED)
@@ -234,6 +235,11 @@ func _hint(d:Drive) -> void:
         t="Honk   "+host.key_name("horn")
         tone=RUST
         icon="sound"
+    elif d.job.handmade and payload.risk>.5:
+        # The save: drive back under the load.
+        t="Steer right to catch it" if payload.sway.x>0. else "Steer left to catch it"
+        icon="right" if payload.sway.x>0. else "back"
+        tone=RUST
     elif payload.risk>.74:
         if d.job.kind=="cold": t="Ice melting"
         elif d.job.kind in ["bear","quiet","live"]: t="Coast to quiet the load"
@@ -257,18 +263,19 @@ func _hint(d:Drive) -> void:
         icon="sound"
         tone=SEA
         low=true
-    elif host.profile.prefs.guide and host.profile.medals(0)==0 and d.job.key==0 and not host.touch():
+    elif host.profile.prefs.guide and host.profile.medals(0)==0 and d.job.key==0:
         var left:String=host.key_name("left")
         var right:String=host.key_name("right")
         var foot:String=host.key_name("brake")
         var protect:String=host.key_name("brace")
         if d.time<3.72:
-            t="Steer with %s and %s  •  Catch the stamps"%[left,right]
+            t="Catch the stamps" if host.touch() else "Steer with %s and %s  •  Catch the stamps"%[left,right]
             icon="mail"
-        elif d.time<7.3:t="Tap %s before a turn"%foot
+        elif d.time<7.3:t="Brake before a turn" if host.touch() else "Tap %s before a turn"%foot
+        elif d.time<10.5:t="Cake leaning? Steer the same way"
         elif d.time<13.24:
             icon="shield"
-            t="Hold %s to steady the cake"%protect
+            t="Hold Brace to steady the cake" if host.touch() else "Hold %s to steady the cake"%protect
         elif d.time<17.:
             icon="clock"
             t="Let go to recharge"
@@ -346,7 +353,7 @@ func _driving() -> void:
         _corner("view",Vector2(w-128.,57.),1)
         _corner("photo",Vector2(w-196.,57.),2)
         var animal:int=host.profile.safari.closest(j.houses.shore.exhibits,d.s)
-        if animal:
+        if animal and host.profile.medals(0)>0: # not while learning to drive
             var label0:String=host.board.label(animal)
             chip("wild_shot",Vector2(w-140.,124.),Vector2(230.,49.),label0,"photo",YOLK,COCOA,21,"Photograph "+label0)
     _control_hints(d)

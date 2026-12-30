@@ -31,6 +31,8 @@ const ROLL_IN := .154
 
 const Reception:=preload("res://play/reception.gd")
 var reception:Reception
+const Porter:=preload("res://play/porter.gd")
+var porter:Porter
 var fish:Array[Node3D]=[]
 var final_pad: LaunchPad
 var model: Node3D
@@ -112,6 +114,10 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
         model.transform = _bays.park_transform(model,rig.vehicle_id).affine_inverse()
         _slot = Bays.marker(model,"Cargo")
         _view = (model.transform*Library.vector(row.anchors.Cargo)).lerp(stage,.5)+Vector3.UP*(_size.y*.46+.23)
+        if site_id==1480 and d.job.handmade:
+            model.position.z -= Porter.SETBACK
+            porter = Porter.new(self)
+            Porter.lamp(self,Vector3(2.6,2.9,-2.7),1.1)
     elif _places and _places.accepts(model,rig.id):
         _landmark(stage)
     else:
@@ -121,6 +127,9 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
     if inbound and _kind=="fitted" and site_id==1271 and rig.id==210:
         reception=Reception.new()
         reception.install(model,_db,_side)
+        if d.job.handmade:
+            porter = Porter.new(self)
+            Porter.lamp(model,Vector3(.4,3.5,2.1),1.9)
     if inbound and d.job.key==55:
         final_pad=LaunchPad.new()
         final_pad.install(model,_db,d.job.npc)
@@ -338,6 +347,11 @@ func _prepare() -> bool:
     elif _kind=="recovery":
         _unloaded = Transform3D(Basis(Vector3.UP,PI),Vector3.UP*.002)
     _shelf = global_transform.affine_inverse()*_slot.global_transform*_unloaded
+    if porter:
+        porter.home = _aboard
+        porter.shelf = _shelf
+        porter.stage = model.transform
+        porter.ground = float(_row.anchors.get("Dance",[0,0,0])[1])
     _at_stop = true
     return true
 
@@ -356,7 +370,12 @@ func sample(fraction: float) -> void:
         return
     var t := clampf(fraction,0.,1.)
     var q := t if inbound else 1.-t
-    if _kind=="station":
+    if porter:
+        var pose := porter.inside(t*Porter.DROP,_side) if inbound else porter.out(t*Porter.PICKUP)
+        if q<=0.: _attach(_bed,_home)
+        elif q>=1.: _attach(_slot,_unloaded)
+        else: _attach(self,pose)
+    elif _kind=="station":
         _station(q)
     elif _kind=="recovery":
         _recovery(q)
@@ -396,10 +415,12 @@ func complete() -> void:
         _attach(_bed,_home)
         _rig.roll(_drive.trip,0.,_drive.time)
     _complete = true
+    if porter and not inbound: porter.hero.hide()
     if final_pad: final_pad.arm_stage(item)
 
 func settled(time:float,comfort:float) ->void:
     if not _complete or not inbound:return
+    if porter: porter.settle(time)
     if reception:
         reception.pose(1.,time,comfort)
     elif _rig.id==1021:
@@ -409,6 +430,11 @@ func settled(time:float,comfort:float) ->void:
             _rig.wildlife.tank_pose(fish[i],9.*sin(time*1.83+i),2.19+.33*i+time*.863)
     elif _kind=="pasture":
         _rig.wildlife.cycle(item,time*.18)
+
+## People move with presented time. Their marks on the floor stay absolute.
+func animate(dt: float) -> void:
+    if porter and porter.hero.visible: porter.hero.advance(dt)
+    if reception: reception.advance(dt)
 
 func _secure(q: float) -> void:
     var aboard := q<.081

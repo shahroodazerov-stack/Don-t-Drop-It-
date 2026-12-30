@@ -1,10 +1,10 @@
-"""Build the Bluebell courier: one skinned mesh, a palette texture and face shapes.
+"""Build job 1's cast: one skinned mesh each, a palette texture and face shapes.
 
-    blender -b -P authoring/courier.py -- [--blend out.blend] [--glb out.glb]
+    blender -b -P authoring/courier.py -- [courier|bride|groom|gran|guest] [--blend out.blend] [--glb out.glb]
 
 Blender axes: Z up, the courier faces -Y. `_L` is negative X, the same naming the
-older residents and the cab fitter use. People share this kit: change PALETTE, the
-hair and the cap for another resident and keep the skeleton and clips.
+older residents and the cab fitter use. Everyone shares the head, hands, face shapes,
+skeleton and clips. A new resident is a palette, an outfit and hair in WHO.
 """
 import math
 import os
@@ -24,6 +24,20 @@ PALETTE = {
     "mitt": "F8E8C9", "cap": "4C5BB5", "cap_dark": "343E86", "brass": "F6BC46",
     "bag": "A65F3B", "bag_dark": "7F442D", "paper": "FFF6E6", "glint": "FFFFFF",
 }
+WHO = {
+    "courier": {},
+    "groom": {"skin": "A8683F", "blush": "B9543C", "nose": "985A35", "hair": "2C2029", "coat": "35406F",
+              "coat_dark": "28305A", "trim": "FFF6E6", "scarf": "F2694C", "trousers": "35406F",
+              "boot": "2C2029", "sole": "4A3440", "mitt": "A8683F", "brass": "F6BC46"},
+    "bride": {"skin": "D08A5C", "blush": "D9694F", "nose": "C07A4F", "hair": "6B2E24", "coat": "FFF6E6",
+              "coat_dark": "F4DCCB", "trim": "F9C9BD", "scarf": "F2694C", "mitt": "D08A5C", "brass": "F6BC46",
+              "bag": "5D9A6B"},
+    "gran": {"skin": "8E5636", "blush": "A84E3C", "nose": "7F4A2E", "hair": "D9D2D0", "coat": "7F6BB0",
+             "coat_dark": "6A579A", "trim": "F8E8C9", "scarf": "F6BC46", "mitt": "8E5636"},
+    "guest": {"hair": "C8602E", "coat": "4E8F7A", "coat_dark": "3C7463", "trim": "FFF6E6", "scarf": "F6BC46",
+              "trousers": "4E8F7A", "boot": "5A3428", "sole": "4A3440", "mitt": "EFB088"},
+}
+who = "courier"
 NAMES = list(PALETTE)
 GRID = 8
 
@@ -160,13 +174,13 @@ def fuse(bm, voxel, smooth, faces):
 
 # ---------------------------------------------------------------- body
 def body():
+    if who != "courier":
+        formal()
+        return
     coat = upright([(.47, .315, .275), (.475, .334, .292), (.52, .328, .286), (.62, .286, .250),
                     (.74, .240, .212), (.88, .206, .180), (1.0, .186, .158), (1.08, .155, .134),
                     (1.14, .105, .100), (1.17, .06, .06)], 28, 2.15)
-    for s in (-1, 1):
-        tube(coat, [(s * .06, 0, 1.03), (s * .165, 0, 1.040), (s * .27, 0, .960), (s * .375, 0, .865),
-                    (s * .46, -.007, .778), (s * .528, -.013, .710)],
-             [.070, .080, .077, .082, .096, .110], 16)
+    sleeves(coat, [.070, .080, .077, .082, .096, .110])
     coat = fuse(coat, .013, 7, 2600)
     finish(coat, "Coat", "coat", None)
 
@@ -190,6 +204,101 @@ def body():
         leg(s, tag)
     scarf()
     satchel()
+
+
+def sleeves(bm, radii):
+    for s in (-1, 1):
+        tube(bm, [(s * .06, 0, 1.03), (s * .165, 0, 1.040), (s * .27, 0, .960), (s * .375, 0, .865),
+                  (s * .46, -.007, .778), (s * .528, -.013, .710)], radii, 16)
+
+
+def formal():
+    """Wedding clothes: a tailcoat with a bold shirt front, or one big bell of a dress."""
+    bride = who in ("bride", "gran")
+    if bride:
+        rows = [(.035, .40, .37), (.045, .425, .395), (.10, .42, .39), (.28, .355, .325), (.48, .275, .245),
+                (.66, .190, .165), (.78, .158, .138), (.90, .172, .148), (1.0, .172, .146), (1.08, .140, .120),
+                (1.13, .085, .08), (1.15, .05, .05)]
+    else:
+        rows = [(.53, .215, .180), (.535, .232, .196), (.60, .235, .198), (.74, .218, .185), (.88, .208, .176),
+                (1.0, .200, .162), (1.08, .160, .134), (1.13, .095, .09), (1.15, .05, .05)]
+    coat = upright(rows, 28, 2.1)
+    sleeves(coat, [.075, .108, .110, .070, .056, .058] if bride else [.070, .080, .074, .070, .070, .074])
+    finish(fuse(coat, .013, 6, 2400), "Coat", "coat", None)
+    t = tree("Coat")
+    neck = upright([(1.08, .074, .070), (1.16, .070, .068), (1.25, .082, .08)], 16)
+    finish(neck, "Neck", "skin", "Chest")
+    for s, tag in ((-1, "_L"), (1, "_R")):
+        a, b = Vector((s * .515, -.012, .723)), Vector((s * .552, -.015, .685))
+        bm = bmesh.new()
+        w = .070 if bride else .084
+        tube(bm, [a, a.lerp(b, .1), a.lerp(b, .9), b], [w * .8, w, w, w * .8], 16)
+        finish(bm, "Cuff" + tag, "trim", "Elbow" + tag)
+        mitten(s, tag)
+        if not bride:
+            leg(s, tag)
+
+    def patch(outline, key, lift, name, steps=12):
+        """A flat shape laid on the chest: outline(v) -> half width at height v (0..1)."""
+        bm = bmesh.new()
+        grid = []
+        for i in range(steps + 1):
+            z, half, x0 = outline(i / steps)
+            grid.append([bm.verts.new(hit(t, x0 + half * (j / 6 * 2 - 1), z) + Vector((0, -lift, 0))) for j in range(7)])
+        for a, b in zip(grid, grid[1:]):
+            for j in range(6):
+                bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+        ob = finish(bm, name, key, None)
+        if sum(p.normal.y for p in ob.data.polygons) > 0:
+            ob.data.flip_normals()
+
+    def bow(c, size, key, bone):
+        bm = bmesh.new()
+        for s in (-1, 1):
+            tube(bm, [c + Vector((s * .008, 0, 0)), c + Vector((s * .040 * size, 0, 0)), c + Vector((s * .068 * size, .012, 0))],
+                 [.012 * size, .026 * size, .036 * size], 12, .55, up=(0, 1, 0))
+        ellipsoid(bm, c, (.016 * size, .016 * size, .018 * size), None, 10, 8)
+        finish(bm, "Bow", key, bone)
+    if bride:
+        # sash with a bow at the back, scalloped neckline
+        sash = upright([(.735, .165, .145), (.740, .178, .157), (.800, .172, .152), (.806, .160, .140)], 28, 2.1)
+        finish(sash, "Sash", "scarf", "Chest")
+        bow(Vector((0, .175, .775)), 1.7, "scarf", "Chest")
+        ruff = bmesh.new()
+        for i in range(14):
+            a = math.tau * i / 14
+            ellipsoid(ruff, (math.sin(a) * .108, -math.cos(a) * .102, 1.112), (.034, .034, .024), None, 10, 7)
+        finish(ruff, "Ruff", "trim", "Chest")
+        hem = bmesh.new()
+        for i in range(22):
+            a = math.tau * i / 22
+            ellipsoid(hem, (math.sin(a) * .412, -math.cos(a) * .382, .075), (.062, .062, .048), None, 10, 7)
+        finish(hem, "Hem", "coat_dark", None)
+        if who == "gran":
+            return
+        # The bouquet belongs to the right hand.
+        c = Vector((.668, -.135, .640))
+        bm = bmesh.new()
+        tube(bm, [c + Vector((-.035, .08, -.06)), c + Vector((-.012, .03, -.02)), c], [.020, .022, .055], 10)
+        finish(bm, "Stems", "bag", "Hand_R")
+        for k, (x, y, z) in enumerate(((0, -.045, .01), (.05, -.015, .02), (-.05, -.012, .015), (.02, .0, .06), (-.02, -.03, .052),
+                                       (.03, -.045, -.035), (-.035, -.035, -.035))):
+            bm = bmesh.new()
+            ellipsoid(bm, c + Vector((x, y, z)), (.037, .037, .034), None, 10, 8)
+            finish(bm, "Bloom", ("scarf", "trim", "teeth")[k % 3], "Hand_R")
+    else:
+        patch(lambda v: (.80 + v * .285, .010 + .066 * v, 0), "teeth", .006, "Shirt")
+        for s in (-1, 1):
+            patch(lambda v, s=s: (.775 + v * .30, .012 + .020 * math.sin(math.pi * min(1, v * 1.02)), s * (.022 + .070 * v)),
+                  "coat_dark", .012, "Lapel")
+        bow(Vector((0, hit(t, 0, 1.06).y - .030, 1.085)), 1.15, "scarf", "Chest")
+        for z in (.66, .745):
+            bm = bmesh.new()
+            ellipsoid(bm, (0, hit(t, 0, z).y - .003, z), (.019, .010, .019), None, 12, 8)
+            finish(bm, "Button", "brass", "Hips")
+        bm = bmesh.new()
+        ellipsoid(bm, (.118, hit(t, .118, .955).y - .014, .955), (.026, .018, .026), None, 10, 8)
+        finish(bm, "Boutonniere", "scarf", "Chest")
 
 
 def mitten(s, tag):
@@ -217,7 +326,7 @@ def mitten(s, tag):
 def leg(s, tag):
     bm = bmesh.new()
     tube(bm, [(s * .09, 0, .64), (s * .105, 0, .56), (s * .112, -.010, .36), (s * .118, .006, .20),
-              (s * .118, .01, .13)], [.095, .100, .083, .074, .070], 14)
+              (s * .118, .01, .11)], [.095, .100, .083, .074, .070] if who == "courier" else [.095, .102, .092, .088, .092], 14)
 
     def weight(co):
         k = max(0, min(1, (.41 - co.z) / .10))
@@ -227,7 +336,8 @@ def leg(s, tag):
     turn = Matrix.Rotation(s * .16, 3, "Z")
     o = Vector((s * .118, .01, 0))
     bm = bmesh.new()
-    tube(bm, [(0, .008, .11), (0, .008, .19), (0, .008, .262)], [.084, .088, .096], 18)
+    if who == "courier":
+        tube(bm, [(0, .008, .11), (0, .008, .19), (0, .008, .262)], [.084, .088, .096], 18)
     ellipsoid(bm, (0, -.075, .078), (.092, .138, .083))
     ellipsoid(bm, (0, .028, .078), (.084, .086, .082))
     for v in bm.verts:
@@ -243,6 +353,8 @@ def leg(s, tag):
     for v in bm.verts:
         v.co = turn @ v.co + o
     finish(bm, "Sole" + tag, "sole", "Foot" + tag)
+    if who != "courier":
+        return
     bm = bmesh.new()
     tube(bm, [(0, .008, .232), (0, .008, .238), (0, .008, .262), (0, .008, .286), (0, .008, .292)],
          [.094, .106, .111, .107, .092], 20)
@@ -374,8 +486,9 @@ def head():
     p = hit(t, 0, 1.385)
     ellipsoid(bm, (0, p.y - .010, 1.385), (.034, .030, .026), None, 16, 10)
     finish(bm, "Nose", "nose", "Head")
-    hair()
-    cap()
+    {"courier": hair, "bride": bun, "gran": bun}.get(who, curls)()
+    if who == "courier":
+        cap()
     face(t)
 
 
@@ -400,6 +513,65 @@ def hair():
     for x, z, dx in ((-.2, 1.25, -.05), (-.07, 1.20, -.02), (.07, 1.20, .03), (.2, 1.25, .06)):
         lock(bm, [(x, .20, 1.36), (x * 1.08, .265, z + .03), (x * 1.1 + dx, .315, z + .01)], [.085, .070, .034], .8)
     finish(fuse(bm, .010, 6, 2800), "Hair", "hair", "Head")
+
+
+def curls():
+    """Short springy curls: a cloud of a few big balls, cropped at the sides."""
+    bm = bmesh.new()
+    ellipsoid(bm, (0, .045, 1.500), (.340, .285, .220), None, 24, 14)
+    for v in list(bm.verts):
+        if v.co.y < -.03 and v.co.z < 1.56:
+            v.co.y = -.03
+    for i in range(9):
+        a = math.tau * i / 9
+        ellipsoid(bm, (math.sin(a) * .235, .02 - math.cos(a) * .200, 1.655 + .018 * math.cos(2 * a)), (.110, .105, .095), None, 14, 10)
+    for x, y, z in ((0, -.04, 1.745), (.12, .08, 1.735), (-.12, .08, 1.735), (0, .17, 1.70)):
+        ellipsoid(bm, (x, y, z), (.115, .11, .085), None, 14, 10)
+    finish(fuse(bm, .011, 5, 2200), "Hair", "hair", "Head")
+
+
+def bun():
+    """A swept fringe, a high bun, a flower crown and one sheet of veil."""
+    bm = bmesh.new()
+    ellipsoid(bm, (0, .040, 1.490), (.346, .290, .232), None, 28, 18)
+    for v in list(bm.verts):
+        if v.co.y < -.05 and v.co.z < 1.52:
+            v.co.y = -.05
+    lock(bm, [(.10, -.225, 1.685), (-.04, -.255, 1.655), (-.19, -.212, 1.600), (-.300, -.110, 1.515)], [.060, .078, .072, .040], .75)
+    lock(bm, [(.08, -.225, 1.690), (.19, -.205, 1.635), (.292, -.115, 1.550)], [.055, .066, .042], .75)
+    for s in (-1, 1):
+        lock(bm, [(s * .318, -.035, 1.50), (s * .338, -.050, 1.42), (s * .336, -.062, 1.35), (s * .322, -.075, 1.300)], [.050, .046, .036, .016], .85)
+    ellipsoid(bm, (0, .115, 1.765), (.150, .145, .125), None, 18, 12)
+    finish(fuse(bm, .011, 5, 2600), "Hair", "hair", "Head")
+    if who == "gran":
+        return
+    for i in range(9):
+        a = (i / 8 - .5) * 2.7
+        bm = bmesh.new()
+        ellipsoid(bm, (math.sin(a) * .285, .04 - math.cos(a) * .272, 1.728 - .012 * math.cos(a)), (.046, .046, .042), None, 10, 8)
+        finish(bm, "Crown", ("scarf", "teeth", "trim")[i % 3], "Head")
+    bm = bmesh.new()
+    n, m = 16, 10
+    rows = []
+    for j in range(m + 1):
+        k = j / m
+        row = []
+        for i in range(n + 1):
+            a = (i / n - .5) * (2.5 - .5 * k)
+            r_ = .235 + .165 * k + .018 * math.sin(a * 9) * k
+            row.append((math.sin(a) * r_ * 1.1, .10 + math.cos(a) * r_ * (.80 + .15 * k), 1.735 - .80 * k))
+        rows.append(row)
+    front = [[bm.verts.new(p) for p in row] for row in rows]
+    for a, b in zip(front, front[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=.010)
+
+    def weight(co):
+        k = max(0, min(1, (1.45 - co.z) / .28))
+        j = max(0, min(1, (1.17 - co.z) / .2))
+        return {"Head": 1 - k, "Scarf1": k * (1 - j), "Scarf2": k * j}
+    finish(bm, "Veil", "teeth", weight)
 
 
 def cap():
@@ -562,7 +734,7 @@ def face(t):
             return s * .214 + a * .040, 1.350 + up + b * .023
         drawn(t, "Eye", 10, 10, eye, "ink", .003, ("Blink", "Happy", "Wide", "Cheer", "Gasp", "Grit", "Wink"))
         drawn(t, "Glint", 4, 4, glint, "glint", .0085, ("Blink", "Happy", "Wide", "Cheer", "Gasp", "Grit", "Wink"))
-        drawn(t, "Brow", 3, 10, brow, "ink", .005, FACES[:7])
+        drawn(t, "Brow", 3, 10, brow, "hair" if who in ("groom", "guest") else "ink", .005, FACES[:7])
         drawn(t, "Blush", 5, 5, blush, "blush", .0015, ("Happy", "Cheer"))
 
     # half width, corner height, top arc, bottom depth
@@ -628,7 +800,7 @@ def material():
     for y in range(size):
         for x in range(size):
             i = (GRID - 1 - y // 4) * GRID + x // 4
-            h = PALETTE[NAMES[i]] if i < len(NAMES) else "FF00FF"
+            h = (PALETTE | WHO[who])[NAMES[i]] if i < len(NAMES) else "FF00FF"
             px[(y * size + x) * 4:(y * size + x) * 4 + 4] = [int(h[k:k + 2], 16) / 255 for k in (0, 2, 4)] + [1]
     img.pixels = px
     img.pack()
@@ -718,19 +890,20 @@ def option(flag, default):
 
 
 if __name__ == "__main__":
+    who = next((a for a in sys.argv if a in WHO), "courier")
     rig, skin, features = build()
     for ob in (skin, features):
         ob.data.calc_loop_triangles()
         print("COURIER", ob.name, len(ob.data.loop_triangles), "triangles",
               [k.name for k in ob.data.shape_keys.key_blocks] if ob.data.shape_keys else "")
-    glb = option("--glb", os.path.join(ROOT, "game/art/10_people/courier/courier.glb"))
+    glb = option("--glb", os.path.join(ROOT, "game/art/10_people/cast/%s.glb" % who))
     os.makedirs(os.path.dirname(glb), exist_ok=True)
-    try:
+    if who == "courier":  # the rest of the cast borrows these clips at run time
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import courier_motion
-        courier_motion.animate(rig, features)
-    except ImportError:
-        pass
+        courier_motion.animate(rig)
     bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_animation_mode="ACTIONS",
-                              export_morph_normal=False, export_yup=True)
-    blend = option("--blend", os.path.join(ROOT, "authoring/blends/10_people/courier.blend"))
+                              export_morph_normal=False, export_yup=True,
+                              export_animations=who == "courier", export_optimize_animation_size=True)
+    blend = option("--blend", os.path.join(ROOT, "authoring/blends/10_people/cast_%s.blend" % who))
     bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)

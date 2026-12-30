@@ -53,6 +53,13 @@ var _companions: Array[Node3D] = []
 var _loose: Node3D
 var _start_pose := {}
 var _live_pivots := {}
+const Actor := preload("res://play/actor.gd")
+## The courier climbs down to look at the damage.
+var hero: Node3D
+var _walk: Array[Vector3] = []
+var _regret := Vector3.ZERO
+var _hero_time := 0.0
+var _dolls: Array[Node3D] = []
 
 func begin(d: Drive, rig: Rig) -> void:
     restore()
@@ -102,8 +109,53 @@ func begin(d: Drive, rig: Rig) -> void:
         _locate(d)
         _details(d)
         _particles(d)
+    if rig.handmade and wreck:
+        if _load == 210: _fallen_couple()
+        _climb_down(d)
     _wind(d)
     sample(0.0)
+
+func _fallen_couple() -> void:
+    var stand := wreck.find_child("Topper", true, false) as MeshInstance3D
+    _dolls = Rig.couple(stand)
+    for piece in _cake:
+        if piece.node != stand: continue
+        for doll in _dolls:
+            doll.basis = (piece.neutral as Basis).inverse() * doll.basis
+            doll.mood = "Gasp"
+            doll.play("worry", 0.0)
+
+func _climb_down(d: Drive) -> void:
+    var into := d.frame.affine_inverse()
+    var spot := into * landing.origin
+    # Stand on the far side of the mess. The camera takes the near side.
+    var side := -1.0 if spot.x > 0.0 else 1.0
+    var reach := minf(d.route.width(d.s + spot.z) + 0.4, 2.9)
+    var x := clampf(d.x - spot.x - side * 1.5, -reach, reach)
+    var door := d.x - side * (_rig.width * 0.5 + 0.42)
+    _walk = [_surface(d, d.s + 0.35, door).origin, _surface(d, d.s + spot.z + 0.55, x).origin]
+    _regret = (landing.origin + d.frame.basis * Vector3(-side * 1.1, 0.0, -1.5) - _walk[1]).slide(Vector3.UP)
+    hero = Actor.make("courier", 3)
+    add_child(hero)
+    _hero_time = 0.0
+
+func _run_back(t: float) -> void:
+    var u := clampf((t - 0.14) / 1.28, 0.0, 1.0)
+    var way := _walk[1] - _walk[0]
+    hero.visible = t > 0.1
+    var face := way.slide(Vector3.UP).normalized().slerp(_regret.normalized(), smoothstep(0.86, 1.0, u))
+    hero.global_transform = Transform3D(Basis.looking_at(face, Vector3.UP, true), _walk[0] + way * u)
+    if u < 1.0: hero.play("walk", 0.1, 2.3)
+    else: hero.play("drop", 0.12)
+
+## Runs on presented time, so the courier keeps moving behind the recovery menu.
+func animate(dt: float) -> void:
+    if not is_instance_valid(hero): return
+    _hero_time += dt
+    hero.mood = "Gasp" if _hero_time < 2.7 else "Worry"
+    hero.advance(dt)
+    for doll in _dolls:
+        if is_instance_valid(doll): doll.advance(dt)
 
 func _remember(node: Node3D) -> bool:
     if not is_instance_valid(node):
@@ -472,6 +524,7 @@ func sample(seconds: float) -> void:
         return
     var t := clampf(seconds, 0.0, END)
     _shudder(t)
+    if is_instance_valid(hero): _run_back(t)
     if attached:
         _passenger(t)
         _aim = _rig.cargo.global_transform * _middle
@@ -707,7 +760,7 @@ func restore() -> void:
     _put_back()
     if _wet and is_instance_valid(flight):
         Liquid.reset(flight)
-    for node in [flight, wreck, _hat, _loose]:
+    for node in [flight, wreck, _hat, _loose, hero]:
         if is_instance_valid(node):
             node.free()
     _wheels.clear()
@@ -718,6 +771,8 @@ func restore() -> void:
     _companions.clear()
     _cake.clear()
     _bits.clear()
+    _dolls.clear()
+    hero = null
     _rig = null
     _helper = null
     _cap = null

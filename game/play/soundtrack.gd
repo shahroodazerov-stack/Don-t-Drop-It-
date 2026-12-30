@@ -132,6 +132,9 @@ func event(key:String,data) -> void:
             if level>.34: bus.varied(&"rattle",-13.,.12,.52)
         "sway":
             bus.varied(&"wobble" if kind=="cake" else &"creak",-10.,.091,1.14)
+        "saved":
+            bus.play(&"cheer",-9.,1.12)
+            say("Phew",1)
         "wave":
             bus.varied(SLOSH[slosh%4],-11.,.038,.39)
             slosh+=1

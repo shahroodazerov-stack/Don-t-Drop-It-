@@ -27,6 +27,10 @@ var depot: Depot
 var wildlife: Animals
 var fleet: Traffic
 var courier: Cab
+const Actor := preload("res://play/actor.gd")
+var handmade := false
+var toppers: Array[Node3D] = []
+var scared := 0.
 var setup: Dictionary
 var vehicle: Node3D
 var cargo: Node3D
@@ -291,6 +295,7 @@ func bind_payload(payload: Node3D) -> void:
     var clamp_node := cargo.find_child("Harness",true,false)
     if clamp_node and setup.strap != 114:
         _strap(clamp_node,STRAP_DYE[setup.strap])
+    if id == 210: toppers = couple(cargo.find_child("Topper",true,false))
     fish.clear()
     if id == 303:
         for i in range(1,4):
@@ -302,6 +307,34 @@ func bind_payload(payload: Node3D) -> void:
             if bit:
                 bit.visible = false
                 plates.append(bit)
+
+## The sugar couple are small residents, so they can hold on, panic and dance.
+static func couple(stand: MeshInstance3D) -> Array[Node3D]:
+    var pair: Array[Node3D] = []
+    stand.mesh = null
+    for who in ["groom","bride"]:
+        var doll := Actor.make(who,pair.size()+11)
+        stand.add_child(doll)
+        doll.scale = Vector3.ONE*.285
+        doll.position = Vector3(-.135 if who=="groom" else .135,0.,0.)
+        pair.append(doll)
+    return pair
+
+## Faces and small bodies, once per presented frame. risk 1 is a lost load.
+func animate(dt: float, risk: float) -> void:
+    scared = lerpf(scared,risk,1.-exp(-7.*dt))
+    for i in toppers.size():
+        var doll := toppers[i]
+        if not is_instance_valid(doll): continue
+        doll.play("cling" if scared>.42 else "idle",.22,lerpf(.8,1.5,scared))
+        doll.mood = "Gasp" if scared>.72 else ("Worry" if scared>.42 else "Happy")
+        doll.advance(dt)
+    if courier and is_instance_valid(courier.actor) and courier.row==Cab.SKIN:
+        var pilot := courier.actor
+        pilot.mood = "Gasp" if scared>.8 else ("Grit" if scared>.5 else "Basis")
+        # Check the mirror, then the load, as it starts to go.
+        pilot.turn = Vector2(-1.15*smoothstep(.45,.75,scared),0.)
+        pilot.advance(dt)
 
 func unbind() -> Node3D:
     var old := cargo
@@ -495,8 +528,6 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
         Motion.pose(unit,shock.row,"Stroke",amount)
     if courier:
         courier.steer(steering)
-        if courier.actor:
-            courier.cast.blink(courier.actor, maxf(0.,1.-absf(fmod(clock,4.23)-3.71)/.086))
     match vehicle_id:
         2:
             Motion.pose(vehicle,r,"Steerer",rad_to_deg(angle))
@@ -547,6 +578,14 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
         Motion.pose(cargo,item,"Tier_3",(-a*5.7+pulse)*dir)
         Motion.pose(cargo,item,"Topper",(-a*5.7+pulse*2.)*dir)
         axis = Basis(Vector3.BACK,-a*.076)*Basis(Vector3.RIGHT,b*.059)
+        if handmade:
+            # Each tier lags the one below, so the lean travels up the cake.
+            var flex := -rad_to_deg(a)*dir
+            Motion.pose(cargo,item,"Tier_1",flex*.035)
+            Motion.pose(cargo,item,"Tier_2",flex*.065+pulse*.6*dir)
+            Motion.pose(cargo,item,"Tier_3",flex*.09+pulse*1.2*dir)
+            Motion.pose(cargo,item,"Topper",flex*.05)
+            axis = Basis(Vector3.BACK,-a*.115)*Basis(Vector3.RIGHT,b*.10)
     elif id == 214:
         Motion.pose(cargo,item,"Pudding",a*4.)
     elif id in [303,304,310]:

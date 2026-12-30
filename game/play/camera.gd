@@ -80,6 +80,11 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         aim=height*.473-.058
         aperture=31.+speed*2.
         side=1.084
+    if rig.handmade and mode==0:
+        # See the road over a tall load.
+        elevation+=.82
+        back+=.4
+        aim+=.12
     var tight := .0
     for g in route.stretches:
         if int(g.id) not in Course.TUNNELS and int(g.id) not in [652,661]: continue

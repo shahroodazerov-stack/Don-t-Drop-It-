@@ -6,6 +6,9 @@ const Residents := preload("res://inspection/people.gd")
 const Library := preload("res://inspection/library.gd")
 const Wardrobe := preload("res://inspection/wardrobe.gd")
 const Motion := preload("res://inspection/motion.gd")
+const Actor := preload("res://play/actor.gd")
+## The skinned courier's joints, from BONES in authoring/courier.py.
+const SKIN := {"avatar_scale":1.,"anchors":{"Seat":[0.,.505,-.02]}}
 const PICKUP := [.592, -.005, .033, Vector3(-.008,.289,.313), .188, -.7258, .05]
 const LORRY := [.584, -.023, .453, Vector3(-.017,.095,.82), .23, -.7498, .902]
 ## Uniform fit, seat rise, seat advance, steering centre, rim radius,
@@ -45,16 +48,16 @@ func _init(people: Residents) -> void:
     cast=people
 
 ## Allocate a fresh occupant. The vehicle owns it, including on disposal.
-func board(vehicle:Node3D,id:int,courier:=1065) -> Node3D:
+func board(vehicle:Node3D,id:int,courier:=0) -> Node3D:
     if not CABS.has(id) or not vehicle or is_instance_valid(actor):
         return null
     seat=vehicle.find_child("Mount_Seat",true,false) as Node3D
     if not seat:
         return null
-    actor=cast.person(courier)
+    actor=cast.person(courier) if courier else Actor.make()
     if not actor:
         return null
-    row=cast.record(actor)
+    row=cast.record(actor) if courier else SKIN
     vehicle_id=id
     fit=CABS[id]
     seat.add_child(actor)
@@ -63,6 +66,11 @@ func board(vehicle:Node3D,id:int,courier:=1065) -> Node3D:
     actor.scale=Vector3.ONE*unit
     var offset:={9:-.017,10:-.017,11:-.017,12:-.017,13:-.017,14:-.017,22:-.017,21:.034,23:-.038,24:.039}
     actor.position=Vector3(offset.get(id,0),fit[1],fit[2])-Library.vector(row.anchors.Seat)*unit
+    if not courier:
+        actor.play("drive",0.)
+        actor.advance(0.)
+        steer(0)
+        return actor
     for key in ["Backpack","Tool_L","Tool_R","Tray","Cascade","Mantle","Veil","Snare"]:
         var item:=actor.find_child(key,true,false) as Node3D
         if item:
@@ -124,6 +132,9 @@ func steer(value:float) -> void:
     var center:Vector3=fit[3]
     var rim:=Basis(Vector3.RIGHT,float(fit[5]))
     largest_error=0
+    if row==SKIN:
+        _wheel(center,rim,theta)
+        return
     for arm:Dictionary in arms:
         var s:=float(arm.side)
         var a:=float(fit[6])*s+theta*(.133 if vehicle_id in [2,8,16,20] else .211)
@@ -139,6 +150,14 @@ func steer(value:float) -> void:
         arm["target"]=target
         reach(arm,target,hand)
     Motion.pose(actor,row,"Head",theta*7.5)
+
+## The clip poses the body. Only the mittens have to find this vehicle's wheel.
+func _wheel(center:Vector3,rim:Basis,theta:float) -> void:
+    for s:float in [-1.,1.]:
+        var a:=float(fit[6])*s+theta*(.133 if vehicle_id in [2,8,16,20] else .211)
+        var target:=center+(rim*Basis(Vector3.BACK,a)).x*(s*float(fit[4]))
+        if vehicle_id==24:target=center+Vector3(.194*s,.052,-.009)
+        actor.reach("_L" if s<0. else "_R",actor.transform.affine_inverse()*target)
 
 func reach(arm:Dictionary,target:Vector3,hand:Basis) -> void:
     var desired:=actor.transform.affine_inverse()*target
