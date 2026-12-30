@@ -2,6 +2,7 @@
 ## its original, including the non-colour bytes used by textured materials.
 extends SceneTree
 
+const Handmade := preload("res://inspection/handmade.gd")
 const Library := preload("res://inspection/library.gd")
 
 var count := 0
@@ -49,7 +50,11 @@ func verify(original: ArrayMesh, label: String) -> void:
         var after := rs.mesh_get_surface(copy.get_rid(), i)
         for key in ["format", "vertex_data", "vertex_count", "index_data", "index_count", "lods", "uv_scale"]:
             expect(before.get(key) == after.get(key), label + " changed " + key)
-        expect(original.surface_get_material(i) == copy.surface_get_material(i), label + " material")
+        # The one intended change: the surface wears its handmade stuff, shared by every model.
+        var raw := original.surface_get_material(i) as BaseMaterial3D
+        var worn := copy.surface_get_material(i) as BaseMaterial3D
+        expect(worn == Handmade.dress(raw), label + " material")
+        if raw: expect(worn.transparency == raw.transparency and worn.albedo_texture == raw.albedo_texture and worn.cull_mode == raw.cull_mode, label + " finish")
         var a: PackedByteArray = before.attribute_data
         var b: PackedByteArray = after.attribute_data
         var c: int = before.vertex_count

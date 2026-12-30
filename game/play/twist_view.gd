@@ -417,7 +417,8 @@ func mourn() -> void:
     add_child(hero)
     var far:=d.frame.origin
     if loose:far=loose[-1].p
-    var side:=1. if (d.frame.affine_inverse()*far).x>0. else -1.
+    # On the other side of the truck from the mess, looking across at it.
+    var side:=-1. if (d.frame.affine_inverse()*far).x>0. else 1.
     var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,-.6)
     var look:=(far-at).slide(Vector3.UP)
     if look.length()<.3:look=-d.frame.basis.z

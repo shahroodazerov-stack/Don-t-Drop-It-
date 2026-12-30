@@ -1,5 +1,5 @@
-// Billows in angular space stay on the horizon as the truck turns. The
-// apparent depth of each puff comes from the front half of its round cap.
+// A painted backcloth with felt clouds hung in front of it on threads. They sit
+// in angular space, so they stay on the horizon as the truck turns.
 shader_type sky;
 
 uniform vec3 zenith : source_color = vec3(.11,.42,.99);
@@ -55,28 +55,28 @@ vec3 clouds(vec3 bg, vec2 sky_uv, float count, float level, float lift, float sh
     vec2 p = vec2(fract(longitude)-.5+.112*(b-.5),
         (sky_uv.y - level - lift*(b-.5)) * count/TAU);
     p /= extent;
+    float hung = (1.-smoothstep(.0010,.0026,abs(p.x-.02)))*step(.12,p.y)*smoothstep(.24,.47,cloud_cover);
+    bg = mix(bg,silver,hung*.42);
     if (abs(p.x) > .42 || p.y < -.18 || p.y > .35) {
         return bg;
     }
     p.x *= mix(-1.,1.,step(.49,a));
     p.y *= 1.0-.16*storm;
-    // Small irregularities on the light edge keep the silhouette soft.
-    float knoll = puff(p*32.+seed);
-    p.y += (knoll-.5)*.022;
-    p.x += (puff(p*22.-seed)-.5)*.016;
+    vec2 q = vec2(p.x+.012,p.y-.018);
     float shell = billow(p, b);
-    float depth = sqrt(max(0.,shell));
-    float flank = p.x<-.275 || p.x>.277 ? .55 : 1.;
-    float opacity = smoothstep(-.0023*flank,.0007*flank,shell);
-    float lit = smoothstep(-.079,.161,p.y+.48*depth+.063*p.x + .021*(knoll-.5));
-    float folds = smoothstep(.025,.136,depth);
-    float edge = smoothstep(.03,.138,p.y)*(1.-folds);
-    vec3 cool = mix(shade,vec3(.80,.74,.88),.32*(1.-crystal)*(1.-storm));
-    vec3 warm = mix(silver,vec3(1.,.944,.972),.27*(1.-crystal)*(1.-storm));
-    vec3 body = mix(cool,warm,.16+.75*lit+.073*folds);
-    body += .083*edge*silver;
+    float behind = billow(q, b);
+    float fuzz = puff(p*70.+seed)*.5+puff(p*31.-seed)*.5;
+    float opacity = smoothstep(-.0012,.0006,shell+(fuzz-.5)*.0011);
+    float cast = smoothstep(-.001,.004,behind)*(1.-opacity);
+    vec3 body = mix(shade,silver,smoothstep(-.10,.10,p.y+.03*(fuzz-.5)));
+    body *= .955+.07*fuzz;
+    // A running stitch just inside the edge.
+    float rim = 1.-smoothstep(.0009,.0016,abs(shell-.0052));
+    float dashes = step(.42,fract((p.x-p.y*.6)*21.));
+    body = mix(body,shade*.80,rim*dashes*.8);
     body = mix(body,horizon,diffuse);
     float visible = smoothstep(.24,.47,cloud_cover);
+    bg = mix(bg,bg*.86,cast*.5*visible);
     return mix(bg,body,opacity*visible);
 }
 
@@ -85,6 +85,8 @@ void sky() {
     float height = max(d.y,0.);
     float a = pow(min(1.,height*1.39),.71);
     vec3 base = mix(horizon,zenith,a);
+    // Broad brush marks in the paint.
+    base *= .985+.03*puff(vec2(atan(d.z,d.x)*5.+d.y*3.,d.y*46.));
     float arc = max(0.,dot(sun,d));
     base+=silver*(pow(arc,18.)*.36+pow(arc,188.)*.74+.6*smoothstep(.998,.9991,arc));
     vec2 sphere = vec2(atan(d.z,d.x)/TAU,asin(clamp(d.y,-1.,1.)));

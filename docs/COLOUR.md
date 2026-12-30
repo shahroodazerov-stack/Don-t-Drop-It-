@@ -35,6 +35,21 @@ func show_model(scene: PackedScene) -> void:
 * Keep color correction out of custom shaders that already decode the original linear vertex values. Headless geometry checks skip the display copy.
 * The helper updates RGB using the format's attribute offset and stride. It preserves opacity, texture coordinates, shape and mesh LODs. The cache holds weak references. First instantiation has a CPU cost, so pre-load large groups outside time-critical frames.
 
+## The handmade look
+
+Everything in the game is meant to look made by hand: clay faces, knitted clothes, a quilt for the hills, cut card for the mountains and stitched felt for the menus. The parts that decide this are few.
+
+| What you see | Where it is set |
+|---|---|
+| Clay, felt, yarn, knit, foil, card and brushed paint on all 1,500 models | The `FINISH` table in [handmade.gd](../game/inspection/handmade.gd), by material name. [stuffs.py](../authoring/stuffs.py) draws the maps. |
+| Knitted, wound and stuffed trees, hedges and rocks | [wool.py](../authoring/wool.py) |
+| The quilted hills | [pasture.gdshader](../game/play/pasture.gdshader) |
+| Card mountains, hung clouds, cloth water | [distance_view.gd](../game/play/distance_view.gd), [daylight.gdshader](../game/play/daylight.gdshader), [ripples.gdshaderinc](../game/play/ripples.gdshaderinc) |
+| Dyes for the sky and fields of each district | `SKIES` and `FIELDS` in [weather.gd](../game/play/weather.gd) |
+| Felt patches, stitches and lettering | `felt()` and `board()` in [ink.gd](../game/ui/ink.gd). [faces.gd](../game/tests/faces.gd) draws the two dials. |
+
+Shadows, highlights and gloss should come from the stuff itself. Avoid glossy highlight strokes, glows and gradients on the interface.
+
 ## Test
 
 After import, run the following with a graphics display or a virtual one such as Xvfb. The test reads the updated graphics buffers. Godot's dummy headless driver cannot verify those writes.

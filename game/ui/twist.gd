@@ -88,15 +88,18 @@ func _driving() -> void:
     if incident>.0:
         fade(true,.29,incident*.46)
         fade(false,.27,incident*.68)
-    if not j.started and t.tries==0:
+    if t.tries==0 and d.time<2.2:
         _briefing(t)
     # What is left, and what it is worth.
     var card:=Rect2(Vector2(24.,22.),Vector2(196.,66.))
-    soft(card,22.,trim(BLACK,.72))
-    _things(t,card.position+Vector2(42.,33.),18.,56.,t.left)
+    board(card,15.,INK,BLACK,3.)
+    # Maple's sleep and the swan's cold run out in front of the player.
+    var used:=d.load_state.heat if t.kind=="bear" else (fposmod(t.melt*Rules.FULL,1.) if t.kind=="ice" else -1.)
+    _things(t,card.position+Vector2(42.,33. if used<.0 else 27.),18.,56.,t.left)
+    if used>=.0:bar(Rect2(card.position+Vector2(20.,50.),Vector2(156.,9.)),1.-used,SKY if used<.6 else FLAME,BLACK,STEEL)
     var purse:=Vector2(250.,55.)
     var big:=1.+.25*smoothstep(1.1,1.5,tip_time)
-    soft(Rect2(purse-Vector2(12.,33.),Vector2(132.,66.)),22.,trim(BLACK,.72))
+    board(Rect2(purse-Vector2(12.,33.),Vector2(132.,66.)),15.,INK,BLACK,3.)
     coin(purse+Vector2(21.,0.),18.)
     text_at(str(roundi(tip_shown)),purse+Vector2(48.,0.),roundi(30.*big),SUN if tip_time>.0 else IVORY,.0,70.)
     if tip_time>.0:
@@ -110,8 +113,8 @@ func _driving() -> void:
 func _road_line(d:Drive,t:Rules) -> void:
     var a:=Vector2(mid-190.,50.)
     var b:=Vector2(mid+190.,50.)
-    soft(Rect2(a-Vector2(20.,22.),Vector2(b.x-a.x+58.,44.)),22.,trim(BLACK,.6))
-    line(a,b,trim(CHALK,.34),6.,true)
+    board(Rect2(a-Vector2(20.,22.),Vector2(b.x-a.x+58.,44.)),13.,INK,BLACK,3.)
+    dash(a,b,trim(CHALK,.5),2.4,6.)
     var u:=d.progress()
     line(a,a.lerp(b,u),YOLK,6.,true)
     if t.tries>0:
@@ -149,7 +152,7 @@ func _nudge(d:Drive,t:Rules) -> void:
     elif l.feel and l.sway.length()>.6:
         text="Steer left to catch it" if l.sway.x>.0 else "Steer right to catch it"
         icon="back" if l.sway.x>.0 else "right"
-    elif t.kind=="bear" and l.heat>.42:
+    elif t.kind=="bear" and d.throttle>.1 and l.heat>.6:
         text="Let go of the gas"
         icon="quiet"
     elif t.kind=="ice" and not t.shaded:

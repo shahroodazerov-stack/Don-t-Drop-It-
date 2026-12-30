@@ -82,7 +82,7 @@ eye = "211e2c"
 @lru_cache(None)
 def pigment(c):
     tag = c[0] if len(c) == 7 else "C"
-    assert tag in "CMRLWGTPBFJHEADVNSKUQIXYZOa", c
+    assert tag in "CMRLWGTPBFJHEADVNSKUQIXYZOawfkcb", c
     h = c[-6:]
     rgb = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
     return tag, tuple(rgb)

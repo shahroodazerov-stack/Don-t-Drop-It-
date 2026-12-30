@@ -36,17 +36,12 @@ func _pin(tag:String,t:String,glyph:String,anchor:String,amount:float,show_name:
     poly(PackedVector2Array([tip+Vector2(0,4),tip+Vector2(-16.,-23.),tip+Vector2(16.,-23.)]),SHADE)
     poly(PackedVector2Array([tip,tip+Vector2(-16.,-26.),tip+Vector2(16.,-26.)]),COCOA)
     poly(PackedVector2Array([tip+Vector2(0,-4.),tip+Vector2(-12.,-24.),tip+Vector2(12.,-24.)]),hue)
-    dot(p+Vector2(0.,3.),rr+4.,SHADE)
-    dot(p+Vector2(0.,1.),rr+2.23,COCOA)
-    dot(p,rr,CRUST)
-    dot(p-Vector2(0.,2.4),rr-1.,hue)
-    arc(p-Vector2(0.,2.4),rr-4.,-2.9,-.51,trim(CHALK,.94),2.5,true)
-    symbol(glyph,p-Vector2(0,2),rr*.711,COCOA,hue)
+    board(Rect2(p-Vector2.ONE*rr,Vector2.ONE*rr*2.),rr,hue,COCOA,3.)
+    symbol(glyph,p,rr*.62,COCOA,hue)
     if on or show_name:
         var width:=measure(t,24)+26.
         var center:=p-Vector2(.0,rr+22.)
-        pill(center+Vector2(.0,2.),Vector2(width,36),18.,SHADE)
-        pill(center,Vector2(width,36.),18.,COCOA)
+        felt(Rect2(center-Vector2(width+12.,38.)*.5,Vector2(width+12.,38.)),10.,INK)
         text_at(t,center,24,IVORY)
     if tag=="jobs" and host.profile.medals(0)==0:
         dot(p+Vector2(rr*.77,-rr*.61),15.,IVORY)

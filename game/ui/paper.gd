@@ -174,12 +174,8 @@ func round_button(tag:String,p:Vector2,icon:String,tip:="",radius:=30.,fill:=FOA
     if lit or marked:
         dot(p,radius+6.,COCOA)
         dot(p,radius+4.,SUN)
-    dot(p+Vector2(0.,5.),radius+1.4,SHADE)
-    dot(p+Vector2(0.,3.),radius+.71,COCOA)
-    dot(p+Vector2(0.,2.),radius,NUT if fill==FOAM else fill.darkened(.32))
-    dot(p,radius,fill.lightened(.16 if lit else .0))
-    arc(p,radius-2.4,-2.83,-.53,Color(1,1,1,.69),1.71,true)
-    if icon:symbol(icon,p,radius*.647,ink,fill)
+    board(Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2.),radius,fill.lightened(.12 if lit else .0),NUT if fill==FOAM else fill.darkened(.32),3.)
+    if icon:symbol(icon,p,radius*.58,ink,fill)
 
 func cash(p:Vector2,pay:int,width:=145.) -> void:
     var area:=Rect2(p,Vector2(width,49.))
@@ -189,12 +185,12 @@ func cash(p:Vector2,pay:int,width:=145.) -> void:
 
 func badge(p:Vector2,caption:String,glyph:="",width:=139.,hue:=STEEL,face:=FOAM,size:=22) -> void:
     var area:=Rect2(p-Vector2(width*.5,20.),Vector2(width,40.))
-    soft(area,21.,hue)
+    felt(area,13.,hue)
     var pad:=.0
     if glyph:
         pad=25.
         symbol(glyph,p-Vector2((width-44.)*.5,0),14.,face,hue)
-    text_at(caption,p+Vector2(pad*.5,-.1),size,face,.5,width-16.-pad)
+    text_at(caption,p+Vector2(pad*.5,-.1),size,face,.5,width-24.-pad)
 
 func bar(rect:Rect2,f:float,hue:Color,base:=Color("713b2b"),rim:=PAGE) -> void:
     var height:=rect.size.y
@@ -204,8 +200,14 @@ func bar(rect:Rect2,f:float,hue:Color,base:=Color("713b2b"),rim:=PAGE) -> void:
     rect.size.x*=clampf(f,.0,1.)
     if rect.size.x<1.:return
     soft(rect,height*.5,hue)
-    if rect.size.x>height and height>9.:
-        line(rect.position+Vector2(height*.33,2.),Vector2(rect.end.x-height*.33,rect.position.y+2.),trim(IVORY,.5),1.5,true)
+    # A length of twisted cord.
+    var twist:=PackedVector2Array()
+    var x:=rect.position.x+height*.6
+    while x<rect.end.x-height*.5:
+        twist.append(Vector2(x-height*.2,rect.end.y-1.5))
+        twist.append(Vector2(x+height*.2,rect.position.y+1.5))
+        x+=maxf(5.,height*.55)
+    if twist:draw_multiline(twist,trim(hue.darkened(.4),.6),1.6,true)
 
 func back(t:="Back",p:=Vector2(108,54)) -> void:
     chip("back",p,Vector2(166,56),t,"back",FOAM,COCOA,26)
@@ -224,7 +226,7 @@ func page_controls(p:Vector2,span:float,index:int,count:int,tag:="page") -> void
 
 func hint_line(t:String,p:Vector2,length:=.0) -> void:
     var desired:=minf(w-38.,measure(t,20,true)+32.) if length==.0 else length
-    pill(p,Vector2(desired,39.),20.,trim(BLACK,.78))
+    felt(Rect2(p-Vector2(desired,39.)*.5,Vector2(desired,39.)),12.,BLACK,false)
     text_at(t,p,20,IVORY,.5,desired-21.,true)
 
 func tooltip() -> void:

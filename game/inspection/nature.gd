@@ -6,6 +6,7 @@ extends RefCounted
 
 const Transfer := preload("res://inspection/transfer.gd")
 const Library := preload("res://inspection/library.gd")
+const Handmade := preload("res://inspection/handmade.gd")
 const Motion := preload("res://inspection/motion.gd")
 const Routes := preload("res://inspection/routes.gd")
 const Wind := preload("res://inspection/breeze.gdshader")
@@ -229,6 +230,7 @@ func batch(id: int, poses: Array, collision := false, flexible := false, seed_va
                     continue
                 var material := ShaderMaterial.new()
                 material.shader = Wind
+                Handmade.lay(material, surface)
                 material.set_shader_parameter("height_curve", Library.vector([flex.base,flex.tip,flex.sway]))
                 material.set_shader_parameter("origin_height", local.origin.y)
                 if surface.albedo_texture:

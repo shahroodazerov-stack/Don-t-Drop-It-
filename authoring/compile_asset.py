@@ -43,6 +43,12 @@ SURFACES = {
     "Y": ("Signal amber", 0.267, 0, 1),
     "Z": ("Signal green", 0.278, 0, 1),
     "V": ("Violet", 0.243, 0, 1),
+    # Handmade stuffs. The game lays the texture on by name, see inspection/handmade.gd.
+    "w": ("Wool", 1.0, 0, 1),
+    "f": ("Felt", 1.0, 0, 1),
+    "k": ("Knit", 1.0, 0, 1),
+    "c": ("Card", 0.9, 0, 1),
+    "b": ("Sacking", 1.0, 0, 1),
 }
 # glTF adds linear light independent of the vertex paint.
 RADIANCE = {

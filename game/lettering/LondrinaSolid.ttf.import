@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c8o8dx5qdyn0w"
-path="res://.godot/imported/LilitaOne.ttf-748925fc27b6e14bd3751369471547a0.fontdata"
+uid="uid://gg2wylt5w03a"
+path="res://.godot/imported/LondrinaSolid.ttf-11bcb80edcfa165b6ab5672594ee67a5.fontdata"
 
 [deps]
 
-source_file="res://lettering/LilitaOne.ttf"
-dest_files=["res://.godot/imported/LilitaOne.ttf-748925fc27b6e14bd3751369471547a0.fontdata"]
+source_file="res://lettering/LondrinaSolid.ttf"
+dest_files=["res://.godot/imported/LondrinaSolid.ttf-11bcb80edcfa165b6ab5672594ee67a5.fontdata"]
 
 [params]
 

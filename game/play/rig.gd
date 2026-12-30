@@ -4,6 +4,7 @@ extends Node3D
 
 const Library := preload("res://inspection/library.gd")
 const Motion := preload("res://inspection/motion.gd")
+const Handmade := preload("res://inspection/handmade.gd")
 const Cab := preload("res://inspection/cab.gd")
 const Animals := preload("res://inspection/animals.gd")
 const Residents := preload("res://inspection/people.gd")
@@ -484,6 +485,7 @@ func paint(index: int) -> void:
                 continue
             var refinish := ShaderMaterial.new()
             refinish.shader = preload("res://play/enamel.gdshader")
+            Handmade.lay(refinish,source)
             refinish.set_shader_parameter("paint",HUES[index])
             if special:
                 refinish.set_shader_parameter("original",Color(BODY[vehicle_id]))
