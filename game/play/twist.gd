@@ -128,7 +128,6 @@ static func rule(job:Dictionary) -> Array:
     match str(job.kind):
         "bear","live":return ["bear"]
         "cold":return ["ice"]
-        "roll":return ["piano"]
     if int(job.key)>=1000 and job.family=="edible":return ["eggs",PESTS[job.zone]]
     return ["strap"]
 

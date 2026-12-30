@@ -7,7 +7,6 @@ const Mixer:=preload("res://audio/mixer.gd")
 const Profile:=preload("res://play/profile.gd")
 const Board:=preload("res://play/dispatch.gd")
 const Depot:=preload("res://play/depot.gd")
-const Pilot:=preload("res://tests/pilot.gd")
 # Log successful model instantiations in gameplay, independent of the
 # collection viewer. Use -- all report /absolute/path.json.
 class OnRoad extends Library:
@@ -39,6 +38,11 @@ var sim:Journey
 
 func _initialize() -> void:
     call_deferred("run")
+
+## tests/player.gd behind the five buttons that this loop reads.
+class Hand extends "res://tests/player.gd":
+    var grip:=false
+    func read(d,dt:=5./60.) -> void:super(d,dt)
 
 func expect(value:bool,text:String)->void:
     checks+=1
@@ -110,7 +114,8 @@ func test_one(id:int) -> void:
             sim.free()
             return
     var d:=sim.d
-    var pilot:=Pilot.new()
+    var pilot:=Hand.new("casual" if job.twist=="bear" else "sharp",id)
+    var tries:=0
     var load_elapsed:=Time.get_ticks_msec()-now
     var full:=args.has("full")
     var crash:=args.has("crash")
@@ -200,7 +205,7 @@ func test_one(id:int) -> void:
         if crew.id==1176:expect(crew.passenger!=null,"livestock")
         if crew.id in [1170,1177]:expect(crew.rider!=null,"platform operator")
         expect(not crew.credit(crew.station-34.,.0),"no tips from across town")
-    for tick in 12400:
+    for tick in 40000:
         if tick%5==0:pilot.read(d)
         var greet:=false
         if "crew" in args and crew.id and crew.station-d.s<16. and d.s<crew.station and crew.allowed:
@@ -267,7 +272,6 @@ func test_one(id:int) -> void:
             expect(sim.phase==Journey.RECOVER,"Crash settles")
             sim.rescue()
             expect(is_instance_valid(item) and sim.rig.cargo==item and sim.d.state==0,"Rescue restores cargo")
-            pilot=Pilot.new()
         if marks and d.progress()>marks[0]:
             sim.present(dt)
             var m:float=marks.pop_front()
@@ -281,7 +285,11 @@ func test_one(id:int) -> void:
                 sim.advance(dt,1.)
                 expect(d.time==time,"Frozen view")
                 sim.toggle_photo()
-        if sim.phase!=Journey.DRIVING:break
+        if sim.phase==Journey.RECOVER and tries<8:
+            # Anybody can drop it. Anybody can go again.
+            tries+=1
+            sim.rescue()
+        elif sim.phase not in [Journey.DRIVING,Journey.SPILL]:break
     if sim.phase!=Journey.PARK:
         expect(false,"Interrupted %.0f/%.0f %s"%[d.s,d.target,d.load_state.broken])
         sim.free()

@@ -304,6 +304,7 @@ func _fail() -> void:
         look_at_home=camera.target
         aperture=camera.fov
         twist.mourn()
+        road.step(0.,d.time) # the stamps leave the picture
         if mixer:mixer.play(&"flop",-6.)
         _change(RECOVER)
         return

@@ -96,7 +96,7 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
         aperture = lerpf(aperture,42.,results)
         offset = .407*smoothstep(.618,.983,t)
         radius = lerpf(radius,1.48,results)
-        if stop.greeters:
+        if stop.greeters and stop.greeters.host:
             var party := stop.global_transform*stop.greeters.box()
             bounds = AABB(bounds.position.lerp(bounds.merge(party).position,results),bounds.size.lerp(bounds.merge(party).size,results))
             target = target.lerp(bounds.get_center(),results)

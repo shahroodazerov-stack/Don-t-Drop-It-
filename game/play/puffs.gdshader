@@ -29,12 +29,11 @@ void fragment() {
     float strength = dye.a;
     vec3 tint = dye.rgb;
     if (shape < 0.5) {
-        // A tuft of wool: five lobes, a lit side and curls.
+        // A ball of cotton wool: round scallops, a lit side and soft edges.
         float a = atan(p.y,p.x);
-        float lump = length(p) / (.8 + .11*sin(5.*a+roll) + .05*sin(9.*a));
-        strength *= 1. - smoothstep(.78,1.,lump);
-        float curl = sin(a*7. + lump*11.) * smoothstep(.1,.5,lump);
-        tint *= 1.02 - .16*lump*lump + .05*curl - .16*dot(p,vec2(-up.x,up.y));
+        float lump = length(p) / (.76 + .16*abs(sin(3.*a+roll)) + .05*sin(2.*a+roll*3.));
+        strength *= .82 * (1. - smoothstep(.6,1.,lump));
+        tint *= 1.03 - .1*lump*lump - .14*dot(p,vec2(-up.x,up.y));
     } else if (shape < 1.5) {
         float star = pow(abs(p.x),.56)+pow(abs(p.y),.56);
         strength *= 1.-smoothstep(.76,1.,star);

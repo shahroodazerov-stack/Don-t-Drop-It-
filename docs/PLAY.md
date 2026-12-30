@@ -26,44 +26,37 @@ Choose **Open garage** and **Hit the road**. On a new profile this loads *Someth
 | Horn | H | X |
 | Look behind | Hold B | Hold left bumper |
 | Cycle camera | C | Y |
-| Recover | R | D-pad down |
+| Start the run again | R | D-pad down |
 | Photo mode | P | D-pad up |
 | Pause | Esc | Start |
 | Choose a menu item | Enter or click | A |
 | Go back | Esc | B |
 | Change pages | Page Up / Page Down | Bumpers |
 
-The truck follows a road from pickup to handoff. You control speed, braking, steering and cargo balance. Ease off before the bend. The little gold mark on the dial suggests a pace for the road ahead. A high load keeps moving when you steer back. Tap **brace** as the needle leaves the green, then release to let the strap recharge.
+The truck follows a road from pickup to handoff. You control speed, braking, steering and the balance of the load. Ease off before the bend. A tall load keeps moving after you steer back. When it leans, steer the same way to get back under it.
 
 ![Driving the cake over the orchard approach](play/cake.jpg)
 
-Stop at closed crossings. Pass animals slowly. Turn the horn into an extra tip by greeting a roadside crew when the prompt appears. Try a short burst of the handbrake on a tight bend once you know how far your load swings.
+Stop at closed crossings. Pass animals slowly.
 
-**Training** helps with steering and slows for corners. **Classic** helps follow the road. **Manual** leaves cornering to you. Find these in Settings → Driving. After a spill you can choose Training for just that delivery. A normal recovery costs six seconds. An equipped recovery tool may cover the cost.
+**Training** helps with steering and slows for corners. **Classic** helps follow the road. **Manual** leaves cornering to you. Find these in Settings → Driving.
 
-## House Specials
+## One rule each
 
-*Something blue* and the five jobs on the eighth page of the board each have one rule of their own. Three things ride on the truck. Every one that arrives is a star. Losing one never stops the run, losing the last one does. Then let go of the gas and press it again, or tap anywhere, and you are straight back at the start. The flag shows your best distance. The tip is the score to beat.
+Every job has three things to save, and every one that arrives is a star. Losing one never stops the run, losing the last one does. Then let go of the gas and press it again, or tap anywhere, and you are straight back at the start. The flag shows your best distance.
 
-| Job | The rule |
+| Kind of job | The rule |
 |---|---|
-| Something blue | Steer toward the side the cake leans |
-| Flying fish | The fish jump. Drive under the ring to catch them |
-| Bear with me | The engine wakes Maple. Let go and coast |
-| Wild goose chase | Stay ahead of Mother Goose and honk to scare her |
-| Piano forte, brakes no | No brakes. Hit the hay to slow down |
-| Melting point | Keep the ice swan in the shade of the cloud |
+| Most loads | Three straps. Steer toward the side the load leans, or one snaps |
+| Sleeping bears and nervous loads | The engine upsets them. Let go and coast |
+| Something edible | An animal is after it. Stay ahead and honk to scare it |
+| Runaway trucks | No brakes. Hit the hay to slow down |
+| Ice and ice cream | Keep it in the shade of the cloud |
+| The aquarium | The fish jump. Drive under the ring to catch them |
 
-## What earns stars
+The tip is the score to beat. Saves, slides, close shaves and stamps each add to it. Do the next one within a few seconds and it is worth more, up to five times as much. Losing something breaks the chain and costs a quarter of the tip.
 
-These rules cover every other delivery.
-
-
-- Get the load to its destination.
-- Finish at 84% condition or better without a penalized recovery.
-- Meet the collection goal and beat the listed time. The magnet needs tools in place of stamps.
-
-The two bonus stars are independent. Top scores, time comparisons, purchases, settings and keepsakes save locally. Finish four jobs in a district to open the next. The seventh district ends with a delivery to the launch pad.
+Top tips, purchases, settings and keepsakes save locally. Finish four jobs in a district to open the next. The seventh district ends with a delivery to the launch pad.
 
 ![The two toppers, their full-size counterparts and the three-star receipt](play/wedding.jpg)
 
@@ -78,7 +71,7 @@ The two bonus stars are independent. Top scores, time comparisons, purchases, se
 | ![A horseshoe magnet pulling tools around the truck](play/magnet.jpg) | ![The spring drawer with a truck on the workshop floor](play/lift.jpg) |
 | **The magnet** pulls loose tools towards you. Keep well clear of heavy metal. | **The workshop** lets you preview a part first. Buy an upgrade once, then refit it for free. |
 
-Fresh food, live animals, rolling cargo, tall stacks, fragile goods, overheated cargo and haunted objects have different risks. Read the ticket before setting off. If a job needs special equipment the garage lends a suitable rig. The loan leaves your saved build intact.
+The ticket says which rule a job has. If a job needs special equipment the garage lends a suitable rig. The loan leaves your saved build intact.
 
 ## Back at the garage
 

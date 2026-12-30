@@ -121,6 +121,11 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
             model.position.z -= Porter.SETBACK
             porter = Porter.new(self)
             Porter.lamp(self,Vector3(2.6,2.9,-2.7),1.1)
+        elif not inbound and not _hooked:
+            greeters = Greeters.new(self,0,false)
+            greeters.side = -signf((model.basis*preload("res://play/station_view.gd").LOADING[site_id-1480]).x)
+            greeters.kerb = _rig.width*.5
+            greeters.tail = _rig.rear
     elif _places and _places.accepts(model,rig.id):
         _landmark(stage)
     else:
@@ -371,7 +376,7 @@ func _prepare() -> bool:
         porter.ground = float(_row.anchors.get("Dance",[0,0,0])[1])
     if greeters:
         var flat := _shelf*AABB(_base-Vector3(_size.x,0,_size.z)*.5,_size)
-        greeters.arm = flat.size.z*.5
+        greeters.arm = (flat.size.z if greeters.host else flat.size.x)*.5
         greeters.light = _size.y<2.1 and _size.x*_size.z<4.
     _at_stop = true
     return true

@@ -99,7 +99,7 @@ func _driving() -> void:
     if incident>.0:
         fade(true,.29,incident*.46)
         fade(false,.27,incident*.68)
-    if t.tries==0 and d.time<2.2:
+    if t.tries==0 and d.time<3.4:
         _briefing(t)
     # What is left, and what it is worth.
     var card:=Rect2(Vector2(24.,22.),Vector2(196.,66.))
@@ -114,7 +114,11 @@ func _driving() -> void:
     coin(purse+Vector2(21.,0.),18.)
     text_at(str(roundi(tip_shown)),purse+Vector2(48.,0.),roundi(30.*big),SUN if tip_time>.0 else IVORY,.0,70.)
     if tip_time>.0:
-        text_at(tip_note,purse+Vector2(-2.,54.-10.*(1.5-tip_time)),22,SUN,.0,260.,false,5,COCOA)
+        # Beside the truck, where the player is already looking.
+        var since:=1.5-tip_time
+        var pop:=lerpf(1.35,1.,smoothstep(.0,.16,since))*(.86+.07*t.chain)
+        var fade_out:=smoothstep(.0,.35,tip_time)
+        text_at(tip_note,Vector2(mid+215.,h*.5-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.2*maxi(t.chain-1,0)),fade_out),.5,360.,false,7,trim(COCOA,fade_out))
     if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
@@ -189,10 +193,6 @@ func _nudge(d:Drive,t:Rules) -> void:
         text=pass_message
         tone=pass_color
         icon="warning" if tone==RUST else "check"
-    elif t.tries==0 and d.time>2.2 and d.time<6.:
-        text=t.text("how")
-        tone=SEA
-        icon="info"
     if not text:return
     var at:=Vector2(mid,h-(112. if host.touch() else 78.))
     var width:=clampf(measure(text,26)+86.,190.,620.)
