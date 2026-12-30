@@ -80,15 +80,15 @@ func change_filter(delta:int) -> void:
 
 func change_district(id:int) -> void:
     zone=posmod(id,Board.REGIONS.size())
-    ui.wants="job."+str(zone*8)
+    ui.wants="job."+str(3000 if zone==Board.SPECIAL_PAGE else zone*8)
     if ui.via_keys:ui.focus_item(ui.wants)
     mix.varied(&"page",-8.)
 
 func draw_order() -> void:
     var options:=[]
     if view=="jobs":
-        for job:Dictionary in board.orders:
-            if profile.available(job) and job.zone==zone:options.append(int(job.key))
+        for job:Dictionary in board.orders+board.specials:
+            if profile.available(job) and Board.page(job.key)==zone:options.append(int(job.key))
     else:
         options=matches.duplicate()
     if options.is_empty():

@@ -41,7 +41,23 @@ Stop at closed crossings. Pass animals slowly. Turn the horn into an extra tip b
 
 **Training** helps with steering and slows for corners. **Classic** helps follow the road. **Manual** leaves cornering to you. Find these in Settings → Driving. After a spill you can choose Training for just that delivery. A normal recovery costs six seconds. An equipped recovery tool may cover the cost.
 
+## House Specials
+
+*Something blue* and the five jobs on the eighth page of the board each have one rule of their own. Three things ride on the truck. Every one that arrives is a star. Losing one never stops the run, losing the last one does. Then let go of the gas and press it again, or tap anywhere, and you are straight back at the start. The flag shows your best distance. The tip is the score to beat.
+
+| Job | The rule |
+|---|---|
+| Something blue | Steer toward the side the cake leans |
+| Flying fish | The fish jump. Drive under the ring to catch them |
+| Bear with me | The engine wakes Maple. Let go and coast |
+| Wild goose chase | Stay ahead of Mother Goose and honk to scare her |
+| Piano forte, brakes no | No brakes. Hit the hay to slow down |
+| Melting point | Keep the ice swan in the shade of the cloud |
+
 ## What earns stars
+
+These rules cover every other delivery.
+
 
 - Get the load to its destination.
 - Finish at 84% condition or better without a penalized recovery.

@@ -264,7 +264,7 @@ func _credits() -> void:
     text_at("All the way to the stars" if flight else "The valley delivery service",p-Vector2(0.,237.),37,COCOA)
     stamp(1317 if flight else 1,p-Vector2(197.,81.),Vector2(304.,231.))
     var profile:Profile=host.profile
-    var totals:=[["Jobs finished",str(profile.scores.size())+" / 243"],["Career stars",str(profile.stars())+" / 168"],
+    var totals:=[["Jobs finished",str(profile.scores.size())+" / 248"],["Career stars",str(profile.stars())+" / 168"],
         ["Distance","%.1f km"%profile.km],["Best chain",str(profile.best_chain)],["Keepsakes",str(profile.prizes.size())+" / 65"]]
     for k in totals.size():
         var at:=p+Vector2(0.,-166.+44.*k)

@@ -21,6 +21,7 @@ const Pad:=preload("res://play/launch_pad.gd")
 const Launch:=preload("res://play/liftoff.gd")
 const Effects:=preload("res://play/effects.gd")
 const Contact:=preload("res://play/contact.gd")
+const TwistView:=preload("res://play/twist_view.gd")
 const LOADING:=0
 const DRIVING:=1
 const SPILL:=2
@@ -58,6 +59,7 @@ var launch:Launch
 var contact:Contact
 var crash:Accident
 var effects:Effects
+var twist:TwistView
 var phase:=OFF
 var seconds:=.0
 var day:=.0
@@ -112,6 +114,7 @@ func pace(dt:float) -> void:
         # Only while it is still falling. The moment it turns back, so does time.
         if l.feel and l.sway.dot(l.spin)>0.:
             goal=lerpf(1.,.45,smoothstep(.74,.95,l.sway.length()/Drive.Balance.FALL))
+        if twist and not d.twist.leap.is_empty():goal=minf(goal,.72)
     elif phase==SPILL and not hit:goal=.6 if _sliding>.0 else .85
     tempo=move_toward(maxf(tempo,.3),goal,dt*5.)
     if _freeze>.0:
@@ -181,6 +184,9 @@ func prepare() -> bool:
             effects.install(d,rig,camera,detail)
             contact=_attach(Contact.new())
             contact.install(rig,route)
+            if d.twist:
+                twist=_attach(TwistView.new())
+                twist.install(d,rig,earth,effects,mixer)
             if ResourceLoader.exists("res://play/station_view.gd"):
                 station=load("res://play/station_view.gd").new()
             audio.install(mixer,d)
@@ -244,6 +250,9 @@ func guided_recovery() -> void:
 
 func rescue() -> void:
     if phase not in [RECOVER,SPILL,DRIVING]: return
+    if twist:
+        again()
+        return
     if is_instance_valid(crash):
         crash.restore()
         crash.free()
@@ -251,6 +260,23 @@ func rescue() -> void:
     _impact=.0
     effects.reset()
     road.reset()
+    _rig_update=true
+    _launch()
+    _events()
+
+## Straight back to the first metre of a handmade job.
+func again() -> void:
+    if not twist or phase not in [RECOVER,SPILL,DRIVING]:return
+    twist.reset()
+    d.again()
+    rig.scared=.0
+    effects.reset()
+    road.reset()
+    passed_stamp=-1
+    best_progress=.0
+    path=PackedFloat32Array([.0])
+    progress=.0
+    _impact=.0
     _rig_update=true
     _launch()
     _events()
@@ -271,6 +297,15 @@ func _lose() -> void:
     if phase!=SPILL:_change(SPILL)
 
 func _fail() -> void:
+    if twist:
+        _sliding=.0
+        camera_home=camera.transform
+        look_at_home=camera.target
+        aperture=camera.fov
+        twist.mourn()
+        if mixer:mixer.play(&"flop",-6.)
+        _change(RECOVER)
+        return
     if not is_instance_valid(crash):_lose()
     crash.sample(CRASH_TIME)
     if mixer: mixer.play(&"flop",-4.)
@@ -364,12 +399,13 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
             progress=d.progress()
             _trace()
             _events()
+            if twist:twist.step(dt)
             if d.state==Drive.FAILED:
-                if d.fell:_lose()
+                if d.fell and not twist:_lose()
                 else:
                     # Momentum first: brakes locked, load going over, then the drop.
                     hit=false
-                    _sliding=SLIDE
+                    _sliding=SLIDE if not twist else 1.05
                     _change(SPILL)
             elif d.state==Drive.ARRIVED:
                 _finish()
@@ -380,7 +416,10 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 _before=[d.s,d.x,d.trip,d.frame]
                 d.slide(dt)
                 _sliding-=dt
-                if _sliding<=.0:_lose()
+                if twist:
+                    twist.step(dt)
+                    if _sliding<=.0:_fail()
+                elif _sliding<=.0:_lose()
                 return
             crash.sample(seconds)
             if not hit and seconds>=crash.impact_time:
@@ -392,6 +431,8 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 if not crash.attached: effects.fling(crash.landing.origin,d.job.kind in ["liquid","fish"],23)
                 event_sent.emit("impact",null)
             if seconds>=CRASH_TIME: _fail()
+        RECOVER:
+            if twist:twist.step(dt)
         PARK:
             if seconds>=ROLLOUT: _park()
         PAID:
@@ -432,7 +473,16 @@ func _events() -> void:
         var value=request[1]
         audio.event(key,value)
         event_sent.emit(key,value)
+        if twist:twist.event(key,value)
         match key:
+            "lose":
+                _freeze=.09
+                camera.shake(.5)
+                camera.punch=4.
+            "catch":camera.punch=4.
+            "hay":
+                camera.shake(.42)
+                _freeze=.035
             "horn":
                 if earth.turnout.credit(d.s,day):
                     var spot:=earth.turnout.mark
@@ -491,6 +541,14 @@ func _station_view(stop:Dock,fraction:float) -> void:
         var target:=stop.focus()
         var delta:=Vector3(stop.side()*6.,3.6,-9.)
         camera.set_shot(target+d.frame.basis*delta,target,44.)
+
+func _aftermath() -> void:
+    var u:=smoothstep(.0,.8,seconds)
+    var away:=(twist.focus-d.frame.origin).dot(d.frame.basis.x)
+    var side:=1. if away>0. else -1.
+    var eye:=twist.focus+d.frame.basis*Vector3(side*3.4,1.5,-4.6)
+    eye.y=maxf(eye.y,earth.elevation(eye)+.7)
+    camera.set_shot(camera_home.origin.lerp(eye,u),look_at_home.lerp(twist.focus,u),lerpf(aperture,42.,u))
 
 func _failure_view() -> void:
     var t:=minf(1.,seconds/1.65) if phase==SPILL else 1.
@@ -558,6 +616,7 @@ func _draw(dt:float) -> void:
             if _sliding>.0:
                 _update_rig()
                 camera.chase(d,rig,dt)
+            elif twist:_aftermath()
             else:_failure_view()
         PARK:
             var u:=smoothstep(.0,ROLLOUT,seconds)
@@ -574,13 +633,14 @@ func _draw(dt:float) -> void:
                 camera.position+=Vector3(cos(71.*seconds),sin(64.*seconds),.0)*launch.light_shake*camera.comfort
     for stop in [start,end]:
         if is_instance_valid(stop) and stop.visible:stop.animate(dt)
+    if twist:twist.draw(dt,phase==DRIVING)
     rig.animate(dt,d.load_state.risk if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.))
     if is_instance_valid(crash):crash.animate(dt)
     if rig.courier and is_instance_valid(rig.courier.actor):
         # One courier. Never in the cab and on foot at once.
         var stop:=start if phase==LOADING else end
         var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and stop.porter!=null
-        rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero))
+        rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero)) and not (twist and is_instance_valid(twist.hero))
     houses.scenery.focus(camera.position)
     contact.place(d.s,d.lift,not job.night)
     effects.tick(dt)

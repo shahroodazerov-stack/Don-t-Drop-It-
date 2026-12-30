@@ -128,7 +128,7 @@ func thud(origin:Vector3,force:float,count:=14) -> void:
 
 func _skid() -> void:
     var d:=drive
-    var hard:=d.skidding or d.braking and d.longitudinal< -4.6 and d.v>3. or absf(d.lateral)>7.4
+    var hard:=d.skidding or d.braking and d.longitudinal< -4.6 and d.v>3. or absf(d.lateral)>7.4 or absf(d.drift)>.09
     if d.airborne or not hard:
         mark_trip=d.trip
         return
@@ -165,7 +165,7 @@ func _road_dust() -> void:
     var d := drive
     if d.airborne or absf(d.v)<1.2 or d.s+rig.front>=d.target or d.state!=Drive.RUNNING and not d.skidding: return
     var dirt := d.surface==&"gravel" or d.offroad
-    var loose := (d.braking and absf(d.v)>4.) or d.tire_slip>.37
+    var loose := (d.braking and absf(d.v)>4.) or d.tire_slip>.37 or absf(d.drift)>.07
     var wetness := wet or snow
     if not (dirt or loose or wetness or d.surface==&"ice"): return
     var behind:Vector3=-d.frame.basis.z*signf(d.v)

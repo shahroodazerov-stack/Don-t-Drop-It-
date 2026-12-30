@@ -38,7 +38,7 @@ func _init() -> void:
             test(garage.can_load(actual.carrier,job.cargo), "fit %d %d" % [actual.carrier,job.cargo])
             test(tune.speed > 1. and tune.balance >= .7, job.title)
             checks += 1
-    test(board.all.size() == 243, "order count")
+    test(board.all.size() == 243+Orders.SPECIALS.size(), "order count")
     for truck in Orders.STOCK:
         if not all_trucks.has(truck): unseen.append(truck)
     test(unseen.is_empty(), "unused truck " + str(unseen))
