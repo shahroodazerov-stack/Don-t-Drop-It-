@@ -232,43 +232,9 @@ def eyeset(
     with part(key, (pts[1] + pts[-1]) * 0.5):
         for s in sides:
             with at(pts[s], (tilt, 0, s * yaw), (r, r, r * h)):
-                if sclera:
-                    oval_form(
-                        O,
-                        (1, 0.645, 1),
-                        "fff8df",
-                        q=0.93,
-                        n=14,
-                        m=8,
-                        shade=lambda v: tint("fffae8", "d99e77", max(0, v.z) * 0.18),
-                    )
-                place = (s * gaze[0], -0.42 if sclera else -0.021, gaze[1])
-                with at(place, scale=1 - sclera):
-                    oval_form(
-                        O,
-                        (1, 0.465, 1),
-                        "J" + iris,
-                        n=14,
-                        m=8,
-                        shade=lambda v: tint(
-                            iris, "251d27", 0.24 + 0.68 * (v.z + 1) / 2
-                        ),
-                    )
-                    ell((0, -0.278, 0.06), (pupil, 0.271, pupil), "J1c1820", n=14, m=8)
-                    ell(
-                        (-0.244, -0.505, 0.414),
-                        (0.202, 0.092, 0.166),
-                        "fffdf1",
-                        n=9,
-                        m=6,
-                    )
-                    ell(
-                        (0.311, -0.501, -0.116),
-                        (0.084, 0.054, 0.072),
-                        "ffe7b0",
-                        n=7,
-                        m=4,
-                    )
+                # A black bead sewn into a felt socket, as on the residents.
+                oval_form(O, (1.16, 0.40, 1.14), edge, n=14, m=8)
+                ell((s * gaze[0] * 0.3, -0.16, 0), (0.96, 0.62, 0.96), "J15110f", n=16, m=10)
                 if lash:
                     brush(
                         [
