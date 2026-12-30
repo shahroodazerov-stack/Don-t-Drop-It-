@@ -12,6 +12,9 @@ godot --path game res://inspection/traffic_view.tscn -- Glacier
 godot --path game res://inspection/traffic_view.tscn -- --id 1176 --pose 1
 ```
 
+
+Every car, van, bus and lorry has its own face. [faces11.py](../authoring/faces11.py) lists the nose, windscreen lean, roof and lamps for each number, along with the player's big trucks. The shape is applied to the body at export by `askew.Cab`, so wheels, doors and equipment keep their joints. Run `traffic_check.py` after changing an entry.
+
 ## Put a vehicle on a road
 
 The model faces local **+Z** with Y up. Use metres and seconds. A road or rail course has a named direction and an origin. On 0625 the zero point is at Z = 6 and the course runs toward negative Z.

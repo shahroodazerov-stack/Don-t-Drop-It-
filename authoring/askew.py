@@ -79,10 +79,12 @@ class Cab:
 
     grain = 0.1
 
-    def __init__(self, end, front, axle, waist, top, deck, full, **shape):
+    def __init__(self, end, front, axle, waist, top, deck, full, step=0.0475, **shape):
         # Recipes face -Y; Godot faces +Z.
         self.back, self.nose, self.axle = -end, -front, -axle
         self.waist, self.top, self.deck, self.full = waist, top, deck, full
+        # Half the height of the ledge where the nose meets the cab.
+        self.step = step
         for key in ("snout", "pinch", "droop", "lean", "flare", "dome", "lift"):
             setattr(self, key, shape.get(key, 0.0))
 
@@ -91,8 +93,8 @@ class Cab:
         yield 2, self.axle
         yield 2, (self.axle + self.nose) / 2
         yield 2, (self.back + self.axle) / 2
-        yield 1, self.waist - 0.05
-        yield 1, self.waist + 0.045
+        yield 1, self.waist - self.step
+        yield 1, self.waist + self.step
         for k in (0.35, 0.7, 0.9):
             yield 1, self.waist + (self.top - self.waist) * k
 
@@ -101,7 +103,7 @@ class Cab:
         x, y, z = p.T.copy()
         depth = np.clip((z - self.back) / (self.nose - self.back), 0, 1)
         ahead = np.clip((z - self.axle) / (self.nose - self.axle), 0, 1.25)
-        below = np.clip((self.waist + 0.045 - y) / 0.095, 0, 1)
+        below = np.clip((self.waist + self.step - y) / (2 * self.step), 0, 1)
         ahead = ahead * below
         t = np.clip((y - self.waist) / (self.top - self.waist), 0, 1.3)
         # Lorry cabs stand clear of the load. A van roof runs into its body.

@@ -64,3 +64,22 @@ CARS = {
     1158: dict(snout=0.1, lift=0.18, flare=0.07),
     1159: dict(snout=0.3, pinch=0.1, lift=-0.06),
 }
+
+# The player's trucks. The big rigs share one cab, 4 and 6 share Bluebell's.
+# Bluebell herself (1) keeps her true shape.
+# The ledge fits the gap between the grille and the belt trim.
+BIG = dict(end=-0.81, front=-3.06, axle=-2.45, waist=1.687, top=2.787, deck=0.809, full=True, step=0.012)
+SMALL = dict(end=0.17, front=-2.26, axle=-1.76, waist=1.28, top=2.14, deck=0.48, full=True)
+RIGS = {
+    4: dict(SMALL, snout=-0.06, pinch=0.16, lift=0.16, dome=0.05),
+    # Same length as before, so the runaway piano job keeps its balance.
+    6: dict(SMALL, pinch=0.08, lift=-0.14, lean=-0.1, flare=0.05),
+    # The canopy and sleeper run on behind the cab, so those roofs stay put.
+    9: dict(BIG, snout=0.26),
+    10: dict(BIG, snout=0.5, pinch=0.24, droop=0.1),
+    11: dict(BIG, snout=0.05, pinch=0.1, lean=0.12, flare=-0.08),
+    12: dict(BIG, snout=0.7, pinch=0.14, droop=0.04, lift=-0.05),
+    13: dict(BIG, snout=0.85, pinch=0.2, droop=0.06),
+    # The condenser hangs over this roof.
+    14: dict(BIG, snout=0.2, pinch=0.26, droop=0.1),
+}
