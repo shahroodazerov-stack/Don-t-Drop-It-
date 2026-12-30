@@ -120,7 +120,7 @@ func fling(origin:Vector3,water:=false,count:=22) -> void:
 ## A ring of dust squeezed out from under something heavy.
 func thud(origin:Vector3,force:float,count:=14) -> void:
     var hue:=Color("fffaff") if snow else (Color("c8edff") if wet else Color(DUST[1]))
-    hue.a=.5*force
+    hue.a=.9
     for n in count:
         var a:=TAU*(n+rng.randf()*.6)/count
         var out:=Vector3(cos(a),0.,sin(a))
@@ -179,8 +179,8 @@ func _road_dust() -> void:
         var v:=behind*rng.randf_range(.51,3.)+cross*signf(wheel.center.x)*rng.randf_range(-.16,.98)+Vector3.UP*rng.randf_range(.37,1.36)
         var hue:=Color(DUST[rng.randi()%4]) if dirt else Color("c9d2d3")
         if wetness: hue=Color("fffaff") if snow else Color("c8edff")
-        hue.a=power*(.42 if dirt or snow else .26)
-        _bit(p,v*.67,rng.randf_range(.36,.84)*power,hue,0,rng.randf_range(.31,.61),-.87)
+        hue.a=.9 if dirt or snow else .6
+        _bit(p,v*.67,rng.randf_range(.3,.62)*power*(1.25 if loose else .8),hue.lightened(rng.randf()*.25),0,rng.randf_range(.34,.7),-.87)
         if rng.randf()<count*.64 and (dirt or wetness):
             var grit:=hue.lightened(.17) if wetness else Color("986042").lightened(rng.randf()*.39)
             var velocity:=v*2.+Vector3.UP*rng.randf()*.81
@@ -228,8 +228,8 @@ func tick(dt:float) -> void:
         var dye:Color=item.dye
         var size:=float(item.size)
         if kind==0:
-            size*=.28+1.51*u
-            dye.a*=pow(1.-u,1.44)
+            # Wool puffs out, then curls up to nothing.
+            size*=(.3+1.1*sqrt(u))*(1.-pow(u,3.))
         elif kind==1:
             size*=.28+sin(PI*pow(u,.85))
         else:

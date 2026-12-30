@@ -33,7 +33,10 @@ const Reception:=preload("res://play/reception.gd")
 var reception:Reception
 const Porter:=preload("res://play/porter.gd")
 var porter:Porter
+const Greeters:=preload("res://play/greeters.gd")
+var greeters:Greeters
 var fish:Array[Node3D]=[]
+var joy := 3 ## stars earned, for the people who watch
 var final_pad: LaunchPad
 var model: Node3D
 var item: Node3D
@@ -118,6 +121,11 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
             model.position.z -= Porter.SETBACK
             porter = Porter.new(self)
             Porter.lamp(self,Vector3(2.6,2.9,-2.7),1.1)
+        elif not inbound and not _hooked:
+            greeters = Greeters.new(self,0,false)
+            greeters.side = -signf((model.basis*preload("res://play/station_view.gd").LOADING[site_id-1480]).x)
+            greeters.kerb = _rig.width*.5
+            greeters.tail = _rig.rear
     elif _places and _places.accepts(model,rig.id):
         _landmark(stage)
     else:
@@ -201,6 +209,10 @@ func _landmark(stage: Vector3) -> void:
     _aisle = room
     var dest := model.transform*p
     _view = stage.lerp(dest,.5)+Vector3.UP*(_size.y*.47+.21)
+    if not (inbound and (site_id==1271 and _rig.id==210 or _drive.job.key==55)):
+        # On the pavement, one each side of the opening.
+        _hosts(Vector3(-_side*(room-.2),.0,dest.z),Vector3(.5,0.,_size.z+2.*Greeters.ROOM+.4))
+        Porter.lamp(self,Vector3(-_side*(room-1.7),3.1,dest.z-.6),.9)
     if site_id==1315:
         _open_sash()
     if site_id==1294:
@@ -209,6 +221,13 @@ func _landmark(stage: Vector3) -> void:
         _gate = "Vestibule"
     if site_id in [1271,1294,1301,1315]:
         _lamp(dest+Vector3(0,_size.y+1.17,0),Color("ffe1b6"),2.9+_size.y)
+
+func _hosts(at: Vector3, span: Vector3) -> void:
+    greeters = Greeters.new(self,int(_drive.job.key))
+    greeters.side = _side
+    greeters.deck = at
+    greeters.span = span
+    greeters.kerb = _rig.width*.5
 
 func _loading_yard(stage: Vector3) -> void:
     var yaw := Basis(Vector3.UP,_side*PI*.5)
@@ -256,6 +275,8 @@ func _loading_yard(stage: Vector3) -> void:
         _kind = "yard"
     if pen:
         _kind = "pasture"
+    if _kind=="yard":
+        bay.z += 2.*Greeters.ROOM
     var x := _edge+.5*bay.x+.389
     var edge := x+.5*bay.x+1.33
     _frontage(yaw,edge,opening,z)
@@ -274,6 +295,7 @@ func _loading_yard(stage: Vector3) -> void:
         _paddock(pad,bay)
     else:
         _apron(pad,bay,height)
+        _hosts(pad.position+Vector3.UP*height,bay)
     _view = stage.lerp(pad.position+Vector3.UP*height,.5)+Vector3.UP*(_size.y*.46+.43)
 
 func _lamp(at: Vector3,tint: Color,radius: float) -> void:
@@ -352,8 +374,17 @@ func _prepare() -> bool:
         porter.shelf = _shelf
         porter.stage = model.transform
         porter.ground = float(_row.anchors.get("Dance",[0,0,0])[1])
+    if greeters:
+        var flat := _shelf*AABB(_base-Vector3(_size.x,0,_size.z)*.5,_size)
+        greeters.arm = (flat.size.z if greeters.host else flat.size.x)*.5
+        greeters.light = _size.y<2.1 and _size.x*_size.z<4.
     _at_stop = true
     return true
+
+func _greet(q: float, till := 0.) -> void:
+    if greeters:
+        var base := global_transform.affine_inverse()*item.global_transform*_base
+        greeters.pose(base,_size.y,q,till,joy)
 
 func _attach(host: Node3D, pose: Transform3D) -> void:
     if item.get_parent()!=host:
@@ -394,6 +425,7 @@ func sample(fraction: float) -> void:
         if _kind=="pasture" and (q<=0. or q>=1.):
             Motion.reset(item)
     _secure(q)
+    _greet(q)
     if reception:reception.pose(t,.0,.77)
     if _rig.id==1021:
         _rig.wildlife.sleep_cycle(item,t*.684)
@@ -416,11 +448,13 @@ func complete() -> void:
         _rig.roll(_drive.trip,0.,_drive.time)
     _complete = true
     if porter and not inbound: porter.hero.hide()
+    if greeters and not inbound: greeters.leave()
     if final_pad: final_pad.arm_stage(item)
 
 func settled(time:float,comfort:float) ->void:
     if not _complete or not inbound:return
     if porter: porter.settle(time)
+    _greet(1.,time)
     if reception:
         reception.pose(1.,time,comfort)
     elif _rig.id==1021:
@@ -433,6 +467,7 @@ func settled(time:float,comfort:float) ->void:
 
 ## People move with presented time. Their marks on the floor stay absolute.
 func animate(dt: float) -> void:
+    if greeters: greeters.advance(dt)
     if porter and porter.hero.visible: porter.hero.advance(dt)
     if reception: reception.advance(dt)
 

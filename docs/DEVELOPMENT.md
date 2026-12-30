@@ -41,8 +41,7 @@ test_game collection
 test_game stress
 test_game feel
 test_game handmade
-test_game three_stars
-test_game three_stars loan
+test_game handmade career
 test_game game --qa - career fast
 mkdir -p build/reports
 test_game journey all report "$PWD/build/reports/roads.json"
@@ -52,6 +51,8 @@ test_game live_inputs --qa "$PWD/build/reports/signal.wav"
 "$GODOT" --path game -s res://tests/safari.gd -- --qa "$PWD/build/reports/safari" all high
 "$GODOT" --path game -s res://tests/render_cost.gd -- --qa "$PWD/build/reports/cost" 0,16,32 0,1,2 capture
 ```
+
+`handmade` plays each job a dozen times with a stand-in beginner and a practised player. It fails when the beginner cannot get anything home, when the practised player cannot save everything, or when simply holding the gas does. `level` measures how hard each job may push and prints the rows of [levels](../game/play/levels.gd). Run it again after changing `Balance.FEEL`, a route or a rule. `playthrough` drives the shipped game with key presses and can be recorded with Godot Movie Maker.
 
 The journey report counts model instantiations while driving. The roles test adds the garage and scripted spills. It deliberately excludes model browsing. The collection test opens every model independently and exercises the actions. Passing the driving tests establishes that a control sequence can finish each order. It says nothing about how easy a course feels for a new player.
 

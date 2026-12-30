@@ -1,8 +1,30 @@
-[gd_resource type="AudioBusLayout" load_steps=2 format=3]
+[gd_resource type="AudioBusLayout" load_steps=5 format=3]
 
 [sub_resource type="AudioEffectHardLimiter" id="Ceiling"]
 resource_name = "Output Ceiling"
 ceiling_db = -1.0
+
+[sub_resource type="AudioEffectEQ6" id="Bright"]
+resource_name = "Small Speaker"
+band_db/32_hz = -12.0
+band_db/100_hz = -7.0
+band_db/320_hz = 0.0
+band_db/1000_hz = 6.0
+band_db/3200_hz = 9.0
+band_db/10000_hz = 6.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="Pillow"]
+resource_name = "Pillow"
+cutoff_hz = 20000.0
+
+[sub_resource type="AudioEffectEQ6" id="Engine"]
+resource_name = "Engine"
+band_db/32_hz = -12.0
+band_db/100_hz = -6.0
+band_db/320_hz = 0.0
+band_db/1000_hz = 2.0
+band_db/3200_hz = 3.0
+band_db/10000_hz = 0.0
 
 [resource]
 bus/0/name = &"Master"
@@ -13,12 +35,18 @@ bus/1/solo = false
 bus/1/mute = false
 bus/1/bypass_fx = false
 bus/1/volume_db = 0.0
+bus/1/effect/0/effect = SubResource("Bright")
+bus/1/effect/0/enabled = true
+bus/1/effect/1/effect = SubResource("Pillow")
+bus/1/effect/1/enabled = true
 bus/1/send = &"Master"
 bus/2/name = &"Vehicle"
 bus/2/solo = false
 bus/2/mute = false
 bus/2/bypass_fx = false
 bus/2/volume_db = 0.0
+bus/2/effect/0/effect = SubResource("Engine")
+bus/2/effect/0/enabled = true
 bus/2/send = &"Master"
 bus/3/name = &"Effects"
 bus/3/solo = false

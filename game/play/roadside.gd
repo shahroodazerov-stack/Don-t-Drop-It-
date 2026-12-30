@@ -417,7 +417,7 @@ func step(dt:float,seconds:float) -> void:
                 var tx:Transform3D=a.tx
                 tx.origin+=Vector3.UP*(2.3*f)
                 gate.transform=tx.rotated_local(Vector3.UP,f*6.7).scaled_local(Vector3.ONE*maxf(.011,1.-f*f))
-        elif gap>57. or gap< -1.5 or gap>15. and r.is_bridge(marker.s) and d.danger_at<28.:
+        elif d.state!=d.RUNNING or gap>57. or gap< -1.5 or gap>15. and r.is_bridge(marker.s) and d.danger_at<28.:
             gate.hide()
         else:
             var tx:Transform3D=a.tx

@@ -73,7 +73,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         back-=.709*(1.-long)*compact
     var elevation := height*.643+.755+.339*speed+1.21*long
     var aim := height*.481+.117+.066*speed
-    var aperture := 40.4+(3.7+2.6*comfort)*speed+long*5.5-3.4*tension
+    var aperture := 40.4+(4.4+5.2*comfort)*speed+long*5.5-3.4*tension
     var side := .97
     var low := mode==2
     if mode==1:

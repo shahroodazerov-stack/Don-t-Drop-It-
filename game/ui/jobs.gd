@@ -278,7 +278,7 @@ func _ticket() -> void:
     fade(false,.17,.42)
     board(receipt,25.,FOAM,CRUST)
     soft(Rect2(p+Vector2(11.,11.),Vector2(485.,120.)),18.,hue)
-    var file:="SPECIAL" if job.get("twist","") else "JOB %02d"%(job.key+1) if job.key<1000 else "FREIGHT %04d"%job.cargo
+    var file:="SPECIAL" if job.key>=3000 else "JOB %02d"%(job.key+1) if job.key<1000 else "FREIGHT %04d"%job.cargo
     text_at(file,p+Vector2(30.,39.),19,FOAM,.0,193.,true)
     var medals:=courier.medals(job.key)
     if medals:
@@ -308,8 +308,8 @@ func _ticket() -> void:
     badge(summary+Vector2(395.,0.),_tag_line(job),"",174.,hue,IVORY,21)
     var top:=p+Vector2(43.,463.)
     if job.get("twist",""):
-        paragraph(Twists.TEXT[job.twist].goal+".",center+Vector2(0.,452.),430.,27,COCOA,.5)
-        paragraph(Twists.TEXT[job.twist].how,center+Vector2(0.,508.),440.,20,PINE,.5)
+        paragraph(Twists.words(job,"goal")+".",center+Vector2(0.,452.),430.,27,COCOA,.5)
+        paragraph(Twists.words(job,"how"),center+Vector2(0.,508.),440.,20,PINE,.5)
     else:
         var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
         for k in 3:

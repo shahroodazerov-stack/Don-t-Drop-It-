@@ -43,7 +43,9 @@ func _init() -> void:
     quit(1 if errors else 0)
 
 func begin(n:int,mode:int) -> Drive:
-    var job := board.orders[n]
+    # The checkpoint and the alarm belong to a job without a rule of its own.
+    var job := board.orders[n].duplicate()
+    job.twist = ""
     var truck := depot.resolve(job,Depot.Factory,true)
     return Drive.new(Course.new(db,job,truck),depot.tune(job,truck),mode)
 

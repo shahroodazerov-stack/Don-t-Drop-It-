@@ -67,6 +67,11 @@ func volume(bus: StringName, value: float) -> void:
     AudioServer.set_bus_mute(idx, level <= .001)
     AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(.0001, level)))
 
+## 0 is clear, 1 is under a pillow. The music holds its breath with the player.
+func muffle(amount: float) -> void:
+    var filter := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Music"), 1) as AudioEffectFilter
+    filter.cutoff_hz = 20000. * pow(.03, clampf(amount * 1.7, 0., 1.))
+
 func stream(key: StringName) -> AudioStreamOggVorbis:
     if not samples.has(key):
         var path := Bank.path(key)
@@ -162,7 +167,7 @@ func sustain(key: StringName, gain: float, pitch := 1.0, rate := 8.0) -> void:
     entry.rate = maxf(rate, .1)
     entry.speed = clampf(pitch, .35, 2.8)
 
-func music(key: StringName, strength := .56) -> void:
+func music(key: StringName, strength := .74) -> void:
     if key != &"" and not Bank.SONGS.has(key):
         push_error("Unknown score " + str(key))
         return

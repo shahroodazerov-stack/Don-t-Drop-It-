@@ -1,6 +1,6 @@
 # Don't Drop It!
 
-Drive a wedding cake up a mountain in a pickup truck. Keep the couple on top, beat the clock and try to collect the stamps along the way. Then take a sleeping bear through a forest or drive a giant magnet down a busy street.
+Drive a wedding cake up a mountain in a pickup truck. Keep the couple on top, slide through the bends for a bigger tip and go again the moment it all falls off. Then take a sleeping bear home without waking her or outrun a goose who wants her eggs back.
 
 **[Download for Windows x64](https://codeload.github.com/Sazeri02/godot-game-3/zip/refs/heads/windows-playtest)** · [Watch 55 seconds of gameplay](https://raw.githubusercontent.com/Sazeri02/godot-game-3/main/docs/play/Dont-Drop-It-Gameplay.mp4) · [Controls and play guide](docs/PLAY.md) · [Build and test](docs/DEVELOPMENT.md)
 
@@ -12,7 +12,7 @@ Drive a wedding cake up a mountain in a pickup truck. Keep the couple on top, be
 
 **Godot 4.8** — Import [game/project.godot](game/project.godot) from this branch. Wait for the import to finish and press **F5**. The editor runs the game directly. [Export instructions](docs/DEVELOPMENT.md#package-a-desktop-build) cover Linux, Windows and macOS.
 
-Press **Enter** twice to start your first job. Drive with **WASD** or the **arrow keys**. Tap **Space** to steady the load. In the garage, choose **Job board** to see the story deliveries or **Freight board** to try any cargo immediately.
+Press **Enter** twice to start your first job. Drive with **WASD** or the **arrow keys**. When the load leans, steer the same way. In the garage, choose **Job board** to see the story deliveries or **Freight board** to try any cargo immediately.
 
 | | |
 |:---:|:---:|

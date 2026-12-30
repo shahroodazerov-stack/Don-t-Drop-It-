@@ -18,10 +18,10 @@ const DRIVING:=[
     "Classic helps you follow bends. Brake early and steer towards stamps.",
     "Manual leaves every turn to you. Small steering inputs work best."]
 const COURSE_NOTES:=[
-    ["Corners","Slow down before the turn, then accelerate as the road straightens. The tiny gold mark on your speedometer is a suggested pace for the road ahead."],
-    ["Control the load","Keep the needle in the green. A short brace pulls the load upright and softens impacts. Let go between corners so the strap can recharge."],
-    ["Watch the road","Brake at barriers, railway crossings and bridges. Leave space for animals. A closed gate opens after a short wait."],
-    ["Three stars","Finish for the first star. Keep 84% condition and avoid a penalized rescue for the second. Beat the par time and meet the stamp goal for the third."],
+    ["Three things","Every job has three things that can go wrong, and each one you save is a star. Lose the last and the trip is over. Going again is instant."],
+    ["Keep it upright","When the load leans, steer the same way to get back under it. Slow down before a bend and drive off gently."],
+    ["Tricks pay","Saves, slides, close shaves and stamps all add to your tip. Do the next one quickly and it pays up to five times as much."],
+    ["Read the ticket","Each job has one rule of its own. A bear that must not wake, a truck without brakes, a goat behind you that hates the horn."],
     ["A truck that fits","Try parts on the lift before buying. If a job needs a different truck, you can borrow one for free. Your own build stays in the garage."],
     ["Find more work","Finish four jobs in a district to unlock the next one. The freight board lets you drive any cargo right away, including the bear, fish and magnet."]]
 
@@ -142,9 +142,10 @@ func _pause() -> void:
     var distance_text:="%d m of %d m   •   %s"%[roundi(j.progress*j.route.distance),roundi(j.route.distance),timer(j.d.time,true)]
     text_at(distance_text,p-Vector2(0.,132.),21,UMBER,.5,461.,true)
     chip("resume",p-Vector2(0.,59.),Vector2(461.,64.),"Resume","play",YOLK,COCOA,28)
-    chip("retry",p+Vector2(-121.,25.),Vector2(212.,56.),"Retry","again",FOAM,COCOA,23)
-    if run:chip("rescue",p+Vector2(121.,25.),Vector2(212.,56.),"Recover","work",FOAM,COCOA,23,"Return to the last checkpoint")
-    else:chip("skip",p+Vector2(121.,25.),Vector2(212.,56.),"Skip","next",FOAM,COCOA,23)
+    if run:chip("retry",p+Vector2(0.,25.),Vector2(454.,56.),"Start again","again",FOAM,COCOA,23)
+    else:
+        chip("retry",p+Vector2(-121.,25.),Vector2(212.,56.),"Retry","again",FOAM,COCOA,23)
+        chip("skip",p+Vector2(121.,25.),Vector2(212.,56.),"Skip","next",FOAM,COCOA,23)
     chip("help",p+Vector2(-121.,108.),Vector2(212.,57.),"How to play","help",FOAM,COCOA,23)
     chip("settings",p+Vector2(121.,108.),Vector2(212.,57.),"Options","config",FOAM,COCOA,23)
     chip("leave",p+Vector2(0.,200.),Vector2(461.,59.),"Leave for the garage","home",SEA,IVORY,25)

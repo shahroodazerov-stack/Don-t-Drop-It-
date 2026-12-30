@@ -35,6 +35,8 @@ func _init(course: Course) -> void:
         g["meter"] = -1.
         g["value"] = 0.
         g["duration"] = 5.8 if int(g.id)==694 else (4.6 if g.id in [1216,1217,1219] else 3.65)
+        # A steady driver meets these just as they open. Only a hasty one has to stop.
+        if run.job.twist: g["duration"] *= .75
         g["running"] = false
         g["passed"] = false
         g["touched"] = false
@@ -115,8 +117,8 @@ func _roadside() -> void:
         var w := float(run.db.assets[id].size[0])*.41
         add(id,"break",d,side*(3.58*run.span+w*.48),w, .42)
         count += 1
-    # A handmade job has one rule to learn, so no surprise traffic on top of it.
-    if "twist" in run.job or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
+    # A job with a rule to learn has no surprise traffic on top of it.
+    if run.job.twist!="strap" or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
     var gap := 0.
     var frequency := 2 if int(run.job.rank)==3 else 1
     for k in frequency:

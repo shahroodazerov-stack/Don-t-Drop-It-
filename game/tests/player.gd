@@ -51,6 +51,17 @@ func read(d,dt:float) -> void:
                 if bale.s>d.s+1. and not bale.hit:
                     if d.v>9.:aim=bale.x
                     break
+    # What anyone would do about a closed gate or a parked van.
+    var room:=99.
+    for g in d.world.gates:
+        if g.value<.99 and not g.passed and g.s>d.s+d.nose-.1:room=minf(room,g.s-d.s-d.nose-1.)
+    for e in d.world.obstacles:
+        var gap:float=e.s-e.l-d.s-d.nose
+        if e.hit or e.done or gap>30. or e.s+e.l<d.s+d.tail:continue
+        if e.type in ["park","traffic","break"] and absf(e.x)-e.w<d.width*.5+.3:
+            aim=-signf(e.x)*clampf(d.width*.5+e.w+.35-absf(e.x),.3,1.4)
+        elif e.type in ["animal","rolling"] and gap>0. and absf(e.x)<4.5:room=minf(room,gap-1.)
+    if room<40.:top=minf(top,sqrt(maxf(0.,room)*8.))
     var look:Vector3=d.route.at(d.s+ahead,aim)-d.frame.origin
     var nose:Vector3=d.frame.basis.z.rotated(Vector3.UP,d.drift)
     var angle:=Vector2(nose.x,nose.z).angle_to(Vector2(look.x,look.z))+rng.randf_range(-.03,.03)*(.4 if sharp else 1.)

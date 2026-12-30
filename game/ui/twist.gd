@@ -21,12 +21,12 @@ func delivery_notice(what:String,details) -> void:
             incident=.396
             say(details[1],RUST,2.1)
         "tip":
-            tip_note="+%d  %s"%details
+            tip_note="+%d  %s"%[details[0],details[1]]
             tip_time=1.5
         "catch":say("Got it!",PINE,1.1)
         "leap":say("Jump!",SEA,1.1)
-        "goose":say("HONK",RUST,1.6)
-        "shoo":say("That slowed her down",PINE,1.3)
+        "goose":say("HONK" if _rules().d.job.pest==1029 else "Here comes the %s!"%_rules().d.job.pest_name,RUST,1.6)
+        "shoo":say("That did it",PINE,1.3)
         "collision","edge","gate":incident=.3
         "failure":incident=.46
         "stamp":stamp_time=.39
@@ -44,6 +44,11 @@ func gauges(dt:float) -> void:
     if t:tip_shown=lerpf(tip_shown,t.tip,1.-exp(-9.*dt))
 
 func _thing(kind:String,index:int,p:Vector2,r:float,have:bool) -> void:
+    # Only the originals have their own drawings. Everybody else is the load itself.
+    var job:Dictionary=host.journey.job
+    if kind in ["eggs","piano","ice","bear"] and job.cargo not in [264,230,337,1021]:
+        stamp(job.cargo,p,Vector2.ONE*r*2.7,Color.WHITE if have else Color(.1,.12,.16,.5),false)
+        return
     var tint:=IVORY if have else trim(IVORY,.2)
     var trimming:=(BERRY if have else trim(IVORY,.12))
     match kind:
@@ -65,6 +70,12 @@ func _thing(kind:String,index:int,p:Vector2,r:float,have:bool) -> void:
             begin_print()
         "bear":text_at("Z",p,roundi(r*(1.75+.25*index)),SKY if have else trim(IVORY,.2))
         "piano":symbol("musical",p,r,tint,BLACK)
+        "strap":
+            # A ratchet strap: webbing through a buckle.
+            var web:=FLAME if have else trim(IVORY,.2)
+            soft(Rect2(p-Vector2(r*.36,r*1.05),Vector2(r*.72,r*2.1)),3.,web)
+            soft(Rect2(p-Vector2(r*.72,r*.46),Vector2(r*1.44,r*.92)),5.,tint)
+            soft(Rect2(p-Vector2(r*.36,r*.18),Vector2(r*.72,r*.36)),3.,INK)
         "ice":
             var hue:=SKY if have else trim(IVORY,.2)
             poly(PackedVector2Array([p+Vector2(0.,-r*1.1),p+Vector2(r*.72,r*.2),p+Vector2(-r*.72,r*.2)]),hue)
@@ -88,7 +99,7 @@ func _driving() -> void:
     if incident>.0:
         fade(true,.29,incident*.46)
         fade(false,.27,incident*.68)
-    if t.tries==0 and d.time<2.2:
+    if t.tries==0 and d.time<3.4:
         _briefing(t)
     # What is left, and what it is worth.
     var card:=Rect2(Vector2(24.,22.),Vector2(196.,66.))
@@ -103,13 +114,27 @@ func _driving() -> void:
     coin(purse+Vector2(21.,0.),18.)
     text_at(str(roundi(tip_shown)),purse+Vector2(48.,0.),roundi(30.*big),SUN if tip_time>.0 else IVORY,.0,70.)
     if tip_time>.0:
-        text_at(tip_note,purse+Vector2(-2.,54.-10.*(1.5-tip_time)),22,SUN,.0,260.,false,5,COCOA)
+        # Beside the truck, where the player is already looking.
+        var since:=1.5-tip_time
+        var pop:=lerpf(1.35,1.,smoothstep(.0,.16,since))*(.86+.07*t.chain)
+        var fade_out:=smoothstep(.0,.35,tip_time)
+        text_at(tip_note,Vector2(mid+215.,h*.5-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.2*maxi(t.chain-1,0)),fade_out),.5,360.,false,7,trim(COCOA,fade_out))
+    if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
     # On a wildlife trail the animal is the errand, so its button stays.
     if host.loan:_wild_shot(j,d)
     if host.touch():_pads(t)
     _nudge(d,t)
+
+## How many tricks in a row, and how long is left to add another.
+func _chain(t:Rules,p:Vector2) -> void:
+    var hot:=float(t.chain)/Rules.CHAIN
+    var hue:=SUN.lerp(FLAME,hot)
+    var r:=23.+3.*hot+5.*smoothstep(1.2,1.5,tip_time)
+    dot(p,r+5.,INK)
+    arc(p,r,-PI*.5,-PI*.5+TAU*clampf(t.chain_left/Rules.CHAIN_TIME,0.,1.),hue,6.,true)
+    text_at("x%d"%t.chain,p,roundi(r*1.05),hue)
 
 ## The whole trip as one line: the truck, the best try so far and the door.
 func _road_line(d:Drive,t:Rules) -> void:
@@ -168,10 +193,6 @@ func _nudge(d:Drive,t:Rules) -> void:
         text=pass_message
         tone=pass_color
         icon="warning" if tone==RUST else "check"
-    elif t.tries==0 and d.time>2.2 and d.time<6.:
-        text=t.text("how")
-        tone=SEA
-        icon="info"
     if not text:return
     var at:=Vector2(mid,h-(112. if host.touch() else 78.))
     var width:=clampf(measure(text,26)+86.,190.,620.)
@@ -200,7 +221,7 @@ func _crash() -> void:
     fade(true,.28,.41)
     fade(false,.33,.6)
     var said:=d.load_state.broken
-    if not said:said=Rules.TEXT[t.kind].lost[2]
+    if not said:said=Rules.words(d.job,"lost")[2]
     var pop:=1.+.12*(1.-smoothstep(.0,.22,age))
     ribbon(Vector2(mid,124.),minf(820.,measure(said,42)*pop+130.),said,RUST,roundi(42.*pop))
     var short:=maxi(1,roundi(d.route.finish-d.lost_at))

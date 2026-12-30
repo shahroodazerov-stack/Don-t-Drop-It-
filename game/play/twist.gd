@@ -22,6 +22,28 @@ const TEXT := {
     "ice":{"goal":"Get the swan there before it melts","how":"Stay in the shade of the cloud",
         "lost":["It's dripping!","Is that still a swan?","That's a puddle"],
         "said":["","It's more of a duck.","A little slimmer. It suits it.","Cold as the day it was carved."]}}
+## Loads without a joke of their own. %s is the load, or the animal that is after it.
+const PLAIN := {
+    "strap":{"goal":"Get the %s there in one piece","how":"Load leaning? Steer the same way",
+        "lost":["A strap snapped!","Hanging by one strap!","Well, that's all over the road"],
+        "said":["","Sign here. Don't look inside.","One careful owner.","Not a scratch on it."]},
+    "eggs":{"goal":"Keep the %s away from your load","how":"It's right behind you. Honk to scare it",
+        "lost":["The %s got a bite!","The %s is back for more!","The %s ate the lot"],
+        "said":["","There's some left. Look.","A few teeth marks. Hardly notice.","The %s went home hungry."]},
+    "piano":{"goal":"The brakes are gone. Save the %s","how":"Hit the hay to slow down",
+        "lost":["That took a knock!","It won't take another!","So much for the %s"],
+        "said":["","It arrived. Mostly.","A few dents add character.","Smooth as you like."]},
+    "ice":{"goal":"Get the %s there before it melts","how":"Stay in the shade of the cloud",
+        "lost":["It's dripping!","Is it meant to be that small?","That's a puddle"],
+        "said":["","Bring a straw.","A little slimmer. It suits it.","Still frosty."]},
+    "bear":{"goal":"Keep the %s nice and calm","how":"The engine upsets it. Let go and coast",
+        "lost":["Easy now!","Not happy at all...","That's quite enough of that"],
+        "said":["","We'll walk next time.","Only a little fuss.","Calm as anything."]}}
+## Career jobs with a rule other than the straps, and the animal in a chase.
+const RULES := {5:["piano"],8:["bear"],9:["eggs",1033],10:["bear"],11:["eggs",1039],16:["fish"],19:["ice"],25:["ice"],
+    26:["eggs",1057],27:["eggs",1042],28:["eggs",1025],30:["bear"],31:["strap"],33:["eggs",1035],36:["eggs",1049],43:["eggs",1058],
+    46:["bear"],50:["bear"]}
+const PESTS := [1023,1033,1061,1025,1049,1058,1035]
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
 const FLIGHT := 1.35 ## seconds a fish is in the air
@@ -45,11 +67,22 @@ var cloud := Vector2.ZERO ## distance along, offset across
 var shaded := true
 var air := 0.
 var knock := 0.
+## Tricks in a row. Each one within reach of the last is worth one step more.
+const CHAIN := 5
+const CHAIN_TIME := 2.6
+var level := 1.
+var chain := 0
+var chain_left := 0.
+var slide := 0.
+var shave := 0.
 var rng := RandomNumberGenerator.new()
 
 func _init(drive) -> void:
     d=drive
     kind=d.job.twist
+    level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
+    if kind=="strap":
+        d.load_state.feel=d.load_state.feel.duplicate()
     var a:float=d.route.start+34.
     var b:float=d.route.finish-34.
     if kind=="fish":
@@ -68,6 +101,7 @@ func _init(drive) -> void:
 
 func reset() -> void:
     left=FULL
+    if kind=="strap":d.load_state.feel[4]=1./level
     tip=0.
     leap={}
     full=0.
@@ -77,29 +111,62 @@ func reset() -> void:
     shaded=true
     air=0.
     knock=0.
+    _unchain()
+    slide=0.
+    shave=0.
     goose=-INF
     cloud=Vector2(d.route.start+1.,0.)
     rng.seed=int(d.job.seed)+tries
     for bale in hay:bale.hit=false
 
-func text(key:String) -> String:
-    return TEXT[kind][key]
+static func rule(job:Dictionary) -> Array:
+    if RULES.has(int(job.key)):return RULES[int(job.key)]
+    match int(job.cargo):
+        210:return ["cake"]
+        303:return ["fish"]
+        264:return ["eggs"]
+    match str(job.kind):
+        "bear","live":return ["bear"]
+        "cold":return ["ice"]
+    if int(job.key)>=1000 and job.family=="edible":return ["eggs",PESTS[job.zone]]
+    return ["strap"]
 
-func pay(amount:float,why:="") -> void:
-    tip+=amount
-    if why:d.emit("tip",[roundi(amount),why])
+## Every line a job can say. Maple, the goose and the cake have their own.
+static func words(job:Dictionary,key:String):
+    var own:bool=job.cargo in {"cake":[210],"bear":[1021],"fish":[303],"eggs":[264],"piano":[230],"ice":[337]}.get(job.twist,[])
+    if own:return TEXT[job.twist][key]
+    var name0:String=job.pest_name if job.twist=="eggs" else job.load_name
+    var line=PLAIN[job.twist][key]
+    if line is Array:return line.map(func(t:String)->String:return t.replace("%s",name0))
+    return line.replace("%s",name0)
+
+func text(key:String) -> String:
+    return words(d.job,key)
+
+func pay(amount:float,why:String) -> void:
+    chain=mini(chain+1,CHAIN)
+    chain_left=CHAIN_TIME
+    tip+=amount*chain
+    d.emit("tip",[roundi(amount)*chain,why,chain])
+
+func _unchain() -> void:
+    chain=0
+    chain_left=0.
 
 ## Called when the load has gone too far. False means that it was the last one.
 func drop(why:="") -> bool:
     if d.grace>0. and left>1:return true
     left-=1
     tip*=.75
+    _unchain()
     d.clean=false
     if left<=0:
-        d.fail(TEXT[kind].lost[2])
+        d.fail(words(d.job,"lost")[2])
         return false
     d.grace=1.1
-    d.emit("lose",[FULL-left,TEXT[kind].lost[FULL-left-1],why])
+    # Fewer straps, more wobble.
+    if kind=="strap":d.load_state.feel[4]=(1.-.1*(FULL-left))/level
+    d.emit("lose",[FULL-left,words(d.job,"lost")[FULL-left-1],why])
     return true
 
 ## The truck's own rules bend for some jobs. x is throttle, y is the brake.
@@ -110,7 +177,7 @@ func pedals(gas:float,foot:float) -> Vector2:
 ## Extra push along the road, in m/s².
 func push() -> float:
     if kind=="bear" and d.throttle<.1:return .7 # a loaded truck rolls well
-    return 1.45 if kind=="piano" else 0.
+    return 1.45*level if kind=="piano" else 0.
 
 func horn() -> void:
     if kind!="eggs" or honk_wait>0.:return
@@ -125,12 +192,14 @@ func step(dt:float) -> void:
     knock=maxf(0.,knock-dt)
     tip+=maxf(0.,d.v-6.)*dt*.9
     for e in d.requests:
-        if e[0]=="stamp":tip+=5.
-        elif e[0]=="saved":pay(10.,"Nice save")
+        if e[0]=="stamp":pay(3.,"Stamp")
+        elif e[0] in ["edge","collision","gate"]:_unchain()
+        elif e[0]=="saved":pay(6.,"Nice save")
     if d.airborne:air+=dt
     else:
-        if air>.3:pay(10.,"Big air")
+        if air>.3:pay(6.,"Big air")
         air=0.
+    _tricks(dt)
     match kind:
         "bear":_bear(l,dt)
         "fish":_fish(dt)
@@ -145,10 +214,25 @@ func step(dt:float) -> void:
             d.grace=0.
         drop("lean")
 
+## Showing off. Hold a slide, or run along the edge without touching it.
+func _tricks(dt:float) -> void:
+    chain_left-=dt
+    if chain_left<=0.:_unchain()
+    if absf(d.drift)>.17 and not d.airborne:
+        slide+=dt
+    else:
+        if slide>.5:pay(6.,"Nice slide")
+        slide=0.
+    var edge:float=d.route.width(d.s)-absf(d.x)-d.width*.5
+    if edge<.18 and d.v>9. and d.time-d.last_touch>1.:
+        shave+=dt
+        if shave>=.4 and shave-dt<.4:pay(6.,"Close shave")
+    elif edge>.9:shave=0.
+
 func _bear(l,dt:float) -> void:
     # Three seconds of gas is a lot. Two seconds of coasting settles her again.
     if d.throttle>.1:
-        l.heat=minf(1.,l.heat+dt*.42*d.throttle)
+        l.heat=minf(1.,l.heat+dt*.42*level*d.throttle)
         l.noise=maxf(l.noise,.7*d.throttle)
     else:l.heat=maxf(0.,l.heat-dt*.2)
 
@@ -168,7 +252,7 @@ func _fish(dt:float) -> void:
     var was:=leap
     leap={}
     if absf(d.x-was.x)<CATCH.x and absf(d.s-was.s)<CATCH.y:
-        pay(20.,"Caught!")
+        pay(8.,"Caught!")
         d.emit("catch",was)
     else:
         d.emit("miss_fish",was)
@@ -187,6 +271,7 @@ func _eggs(dt:float) -> void:
     var gap:float=d.s+d.tail-goose
     # Faster the longer it goes on, and never far enough behind to forget.
     var pace:float=14.1+2.5*d.progress()+.3*maxf(0.,gap-7.)
+    pace*=level
     if full>0.:pace=5.
     if fright>0.:pace=5.
     goose+=pace*dt
@@ -204,7 +289,7 @@ func _piano() -> void:
         bale.hit=true
         d.v*=.58
         d.pitch_rate-=.5
-        pay(5.)
+        pay(2.,"Bullseye")
         d.emit("hay",bale)
     if knock>0.:return
     for e in d.requests:
@@ -226,10 +311,10 @@ func _ice(dt:float) -> void:
     var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/SHADE
     shaded=off.length()<1. or d.route.road(d.s).id in d.Course.TUNNELS
     if shaded:return
-    melt+=dt*.14
+    melt+=dt*.14*level
     if melt>=float(FULL-left+1)/FULL:
         d.grace=0.
         drop("melt")
 
 func result() -> Dictionary:
-    return {"stars":clampi(left,1,FULL),"tip":roundi(tip),"line":TEXT[kind].said[clampi(left,1,FULL)]}
+    return {"stars":clampi(left,1,FULL),"tip":roundi(tip),"line":words(d.job,"said")[clampi(left,1,FULL)]}
