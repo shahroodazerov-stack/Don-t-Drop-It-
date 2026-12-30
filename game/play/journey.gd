@@ -31,6 +31,8 @@ const PAID:=6
 const OFF:=7
 const PICKUP_TIME:=2.81
 const DROP_TIME:=2.61
+var pickup_time:=PICKUP_TIME
+var drop_time:=DROP_TIME
 const CRASH_TIME:=2.12
 const ROLLOUT:=.69
 const SAMPLE_STEP:=3.
@@ -129,6 +131,7 @@ func prepare() -> bool:
             d=Drive.new(route,depot.tune(job,spec),profile.prefs.assist,rig)
             d.induction=profile.medals(0)==0 and job.key==0
             rig.transform=d.frame
+            rig.handmade=job.handmade
             rig.night(job.night)
             camera=_attach(Camera.new())
             options()
@@ -150,6 +153,8 @@ func prepare() -> bool:
             if not start.begin(d,rig,false) or not end.begin(d,rig,true):
                 push_error("Missing stop on order "+str(job.key))
                 return false
+            if start.porter:pickup_time=Dock.Porter.PICKUP
+            if end.porter:drop_time=Dock.Porter.DROP
             end.visible=not end.blocks_road() and not end.occludes_chase()
             effects=_attach(Effects.new())
             effects.install(d,rig,camera,detail)
@@ -309,11 +314,12 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
         LOADING,HANDOFF:
             var arrival:=phase==HANDOFF
             var stop:=end if arrival else start
-            var duration:=DROP_TIME if arrival else PICKUP_TIME
+            var duration:=drop_time if arrival else pickup_time
             var ratio:=seconds/duration
             for q in [.04,.341,.879]:
                 if last<q*duration and seconds>=q*duration: audio.transfer(q,arrival)
             stop.sample(ratio)
+            if arrival and stop.porter and last<Dock.Porter.CUT and seconds>=Dock.Porter.CUT:_curtain=.17
             if seconds>=duration: skip()
         DRIVING:
             if not started:
@@ -440,8 +446,13 @@ func _failure_view() -> void:
     eye.y=maxf(eye.y,d.frame.origin.y+1.33)
     var aim:=look_at_home.lerp(destination,smoothstep(.0,.69,t))
     aim.y=maxf(aim.y,d.frame.origin.y+.48)
+    var wide:=40.
+    if is_instance_valid(crash.hero):
+        # Keep the courier's face between the headline and the buttons.
+        aim=aim.lerp(crash.hero.position+Vector3.UP*1.15,.5*smoothstep(.35,1.,t))+Vector3.UP*.34*amt
+        wide=47.
     var push:=_impact*camera.comfort
-    camera.set_shot(eye+Vector3.UP*push*sin(64.*seconds)*.26,aim,lerpf(aperture,40.,amt),sin(76.*seconds)*push*.044)
+    camera.set_shot(eye+Vector3.UP*push*sin(64.*seconds)*.26,aim,lerpf(aperture,wide,amt),sin(76.*seconds)*push*.044)
 
 ## Visual work runs once per presented frame even if the player machine had
 ## to run several simulation ticks to catch up.
@@ -458,7 +469,7 @@ func present(dt:float) -> void:
     match phase:
         LOADING,HANDOFF:
             var pickup:=phase==LOADING
-            _station_view(start if pickup else end,seconds/(PICKUP_TIME if pickup else DROP_TIME))
+            _station_view(start if pickup else end,seconds/(pickup_time if pickup else drop_time))
         DRIVING:
             if _rig_update or not started: _update_rig()
             road.step(dt,d.time)
@@ -482,6 +493,15 @@ func present(dt:float) -> void:
             if launch:
                 launch.step(seconds,dt)
                 camera.position+=Vector3(cos(71.*seconds),sin(64.*seconds),.0)*launch.light_shake*camera.comfort
+    for stop in [start,end]:
+        if is_instance_valid(stop) and stop.visible:stop.animate(dt)
+    rig.animate(dt,d.load_state.risk if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.))
+    if is_instance_valid(crash):crash.animate(dt)
+    if rig.courier and is_instance_valid(rig.courier.actor):
+        # One courier. Never in the cab and on foot at once.
+        var stop:=start if phase==LOADING else end
+        var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and stop.porter!=null
+        rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero))
     houses.scenery.focus(camera.position)
     contact.place(d.s,d.lift,not job.night)
     effects.tick(dt)
@@ -489,7 +509,7 @@ func present(dt:float) -> void:
 func veil() -> float:
     if phase==OFF: return 1.
     var q:=smoothstep(.0,.21,_curtain)
-    if phase==LOADING: q=maxf(q,smoothstep(PICKUP_TIME-.159,PICKUP_TIME,seconds))
+    if phase==LOADING: q=maxf(q,smoothstep(pickup_time-.159,pickup_time,seconds))
     if launch and phase==PAID:
         var cut:=seconds-Pad.RETURN
         q=maxf(q,1.-smoothstep(.0,.37,absf(cut)))

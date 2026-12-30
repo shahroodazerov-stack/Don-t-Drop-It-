@@ -84,6 +84,8 @@ var saved_thermal := 0.
 var last_touch := -4.
 var lost_at := 0.
 var last_honk := -4.
+var handmade := false
+var wheel := 0.
 var steering_assist := CLASSIC:
     set(value):
         steering_assist=clampi(value,TRAINING,MANUAL)
@@ -120,6 +122,7 @@ func _init(course: Course, stats: Dictionary, ease := CLASSIC, vehicle: Node3D =
     job = course.job
     setup = course.config
     tune = stats
+    handmade = job.get("handmade",false)
     steering_assist = ease
     world = Encounter.new(route)
     load_state = Balance.new(job,tune,route.par,steering_assist)
@@ -179,6 +182,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     if absf(s-_guidance_s)>.416:
         _guidance_s=s
         hint_limit=route.brake_hint(s)
+        if handmade: hint_limit*=.88
     overspeed=v>hint_limit+.72 and v>5.
     var aid := assisted_speed()
     pacer=lerpf(pacer,clampf(.62+(aid-v)*.66,.0,1.),1.-exp(-9.9*dt))
@@ -227,6 +231,8 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
 ## A first-time courier gets one guided stretch on the introductory road.
 func assisted_speed() -> float:
     if race_mode or steering_assist==MANUAL: return 99.
+    # Handmade jobs let the player overcook a bend. Training only trims the top.
+    if handmade and not (induction and s-route.start<86.): return 12.9 if steering_assist==TRAINING else 99.
     var early:bool = steering_assist==CLASSIC and induction and job.key==0
     if steering_assist==CLASSIC and not early: return 99.
     var recommended := clampf(hint_limit,5.6,14.6)
@@ -305,6 +311,14 @@ func _turn(dt:float,grip:bool) -> void:
     var softness := clampf((.52-speed*.019),.225,.52)
     var max_turn := minf(softness*2.66/wheelbase,.46)
     var command := input_axis*response
+    if handmade:
+        # The wheel takes a moment to turn, eases out of centre and gives less lock
+        # at speed. A tap nudges, a hold commits, and neither can jerk the load.
+        assist = float([.80,.55,.0][steering_assist])
+        var rate := 5.2 if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 3.4
+        wheel = move_toward(wheel,input_axis,dt*rate)
+        command = wheel*(.55+.45*absf(wheel))
+        max_turn = minf(max_turn,atan(wheelbase*6.2/maxf(9.,speed*speed)))
     if steering_assist == TRAINING:
         max_turn *= .86
     var desired := atan(road_turn*wheelbase)*assist + max_turn*command
@@ -585,6 +599,7 @@ func rescue() -> void:
     yaw_speed=0.
     side_speed=0.
     steering=0.
+    wheel=0.
     longitudinal=0.
     lateral=0.
     tractor_angle=0.

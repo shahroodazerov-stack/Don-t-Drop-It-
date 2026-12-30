@@ -103,7 +103,8 @@ func celebrate(point:Vector3,force:=1.,count:=48) -> void:
     for n in count:
         var velocity := Vector3(rng.randf_range(-4.,4.),rng.randf_range(3.,7.),rng.randf_range(-2.,2.))*force
         var dye:=Color(INK[rng.randi()%INK.size()])
-        _bit(point,velocity,rng.randf_range(.06,.19),dye,3,rng.randf_range(1.17,2.9),7.45)
+        # Start already spread along the flight, not as one lump.
+        _bit(point+velocity*rng.randf()*.16,velocity,rng.randf_range(.06,.19),dye,3,rng.randf_range(1.17,2.9),7.45)
     spark(point,7)
 
 func _road_dust() -> void:

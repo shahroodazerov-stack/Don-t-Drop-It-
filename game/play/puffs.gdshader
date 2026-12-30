@@ -39,5 +39,6 @@ void fragment() {
         tint *= .87+.45*abs(NORMAL.z);
     }
     ALBEDO=tint;
-    ALPHA=strength;
+    // A scrap right at the lens would cover the whole picture.
+    ALPHA=strength*smoothstep(.8,2.2,-VERTEX.z);
 }

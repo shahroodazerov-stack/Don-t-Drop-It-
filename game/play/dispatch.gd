@@ -113,6 +113,8 @@ func _init(library, garage) -> void:
         var district := floori(i/8.)
         var job := _new(i, district, line[0], line[1], line[2], line[3], line[4], line[5], line[6], line[7])
         job.reward = PRIZES[district][i%8]
+        # Jobs move to the handmade rules one at a time, as each gets its own pass.
+        job.handmade = i==0
         orders.append(job)
     # A separate, repeatable freight list covers every regular cargo and the animal stalls.
     for id: int in range(210,390) + [1021] + LIVESTOCK:

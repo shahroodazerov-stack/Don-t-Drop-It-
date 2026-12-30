@@ -269,7 +269,7 @@ func complete(id:int) -> void:
     if not expect(game.view=="loading","ready"):return
     advance(1.17)
     await capture(key_tag+"-pickup")
-    advance(2.)
+    advance(game.journey.pickup_time-.8)
     if not expect(game.view=="drive","drive"):return
     var j:=game.journey
     var cargo:=j.rig.cargo
@@ -295,7 +295,7 @@ func complete(id:int) -> void:
     if not expect(j.phase==Journey.PARK,"finish "+key_tag+" "+str(j.d.load_state.broken)):return
     advance(1.8)
     await capture(key_tag+"-handoff")
-    advance(3.6)
+    advance(j.drop_time+1.)
     await capture(key_tag+"-paid")
     if id==55:
         var pad:=j.end.final_pad

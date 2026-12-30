@@ -6,6 +6,10 @@
 
 Open [people_view.tscn](../game/inspection/people_view.tscn), select the root and choose **View**. Run the scene with **F6**. All 50 residents appear in the 42 setups. Disable **Demonstrate** to freeze a pose or scrub the **Pose** slider before launching. The pictures here come from Godot 4.8 Compatibility using the shipped models.
 
+## Handmade cast
+
+Job 1 uses the first five handmade residents: courier, groom, bride, gran and guest, in `game/art/10_people/cast/`. They are skinned, with nine face shapes and 14 shared clips, and are played by [actor.gd](../game/play/actor.gd). Rebuild one with `blender -b -P authoring/puppets.py -- courier`; the clips live in [puppet_motion.py](../authoring/puppet_motion.py). [Job 1 before and after](comparison/job1_before_after.jpg).
+
 ## Put Bluebell in the cab
 
 ```gdscript

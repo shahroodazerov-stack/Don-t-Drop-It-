@@ -394,6 +394,7 @@ func _event(key:String,data) -> void:
     match key:
         "impact","collision","gate":bindings.rumble(.71,.226)
         "sway":bindings.rumble(.16,.11)
+        "saved":bindings.rumble(.3,.09)
         "stamp":bindings.rumble(.18,.041)
         "land","bump":bindings.rumble(clampf(data*.44,.0,.54),.105)
 

@@ -286,7 +286,7 @@ func test_one(id:int) -> void:
         expect(false,"Interrupted %.0f/%.0f %s"%[d.s,d.target,d.load_state.broken])
         sim.free()
         return
-    for tick in 285:
+    for tick in (480 if sim.end.porter else 285):
         sim.advance(dt)
         if tick%4==0:sim.present(dt*4.)
         if full and tick==124: await capture("transfer")
