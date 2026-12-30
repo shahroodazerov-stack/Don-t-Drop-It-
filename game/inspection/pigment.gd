@@ -1,9 +1,12 @@
 ## glTF specifies linear RGB for COLOR_0. Godot 4's Compatibility
 ## renderer multiplies these bytes directly into an sRGB albedo.
 ## Convert the display copy once. Preserve indices, UVs, normals, LODs,
-## imported resources, surface materials and all three alpha modes.
+## imported resources and all three alpha modes. The copy is also where a
+## surface gets its handmade stuff.
 class_name DeliveryPigment
 extends RefCounted
+
+const Handmade := preload("res://inspection/handmade.gd")
 
 var cache := {}
 var since_cleanup := 0
@@ -30,9 +33,12 @@ func display_copy(mesh: ArrayMesh) -> ArrayMesh:
         for key in cache.keys():
             if not cache[key].get_ref():
                 cache.erase(key)
-    var target: ArrayMesh
+    var target := mesh.duplicate() as ArrayMesh
+    target.set_meta("ddi_srgb", true)
+    cache[id] = weakref(target)
     for i in mesh.get_surface_count():
         var mat := mesh.surface_get_material(i) as BaseMaterial3D
+        target.surface_set_material(i, Handmade.dress(mat))
         if not mat or not mat.vertex_color_use_as_albedo:
             continue
         var fmt := mesh.surface_get_format(i)
@@ -45,17 +51,13 @@ func display_copy(mesh: ArrayMesh) -> ArrayMesh:
         if attributes.size() != stride * count or offset + 4 > stride:
             push_error("Unexpected vertex color layout on " + mesh.resource_name)
             continue
-        if not target:
-            target = mesh.duplicate() as ArrayMesh
-            target.set_meta("ddi_srgb", true)
-            cache[id] = weakref(target)
         for j in count:
             var k := offset + stride * j
             attributes[k] = srgb[attributes[k]]
             attributes[k+1] = srgb[attributes[k+1]]
             attributes[k+2] = srgb[attributes[k+2]]
         target.surface_update_attribute_region(i, 0, attributes)
-    return target if target else mesh
+    return target
 
 func apply(model: Node3D) -> Node3D:
     if not model:

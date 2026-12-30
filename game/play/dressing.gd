@@ -771,6 +771,7 @@ func _moving(m:MeshInstance3D,pose:Transform3D,id:int) -> ArrayMesh:
         if not surface or surface.transparency or surface.emission_enabled: continue
         var mat := ShaderMaterial.new()
         mat.shader=Nature.Wind
+        Nature.Handmade.lay(mat,surface)
         mat.set_shader_parameter("height_curve",Vector3(flex.base,flex.tip,flex.sway))
         mat.set_shader_parameter("origin_height",pose.origin.y)
         if surface.albedo_texture:

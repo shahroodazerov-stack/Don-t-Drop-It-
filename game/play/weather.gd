@@ -5,6 +5,7 @@ const SKY := preload("res://play/daylight.gdshader")
 const GRASS := preload("res://play/pasture.gdshader")
 const WATER := preload("res://play/stream.gdshader")
 # Meadow shadow, grass tips, bare cliff, shoulders.
+const Handmade := preload("res://inspection/handmade.gd")
 const FIELDS := [
     ["618139","bfc153","817363","cda266"],
     ["416f43","b3b84e","887662","bb965d"],
@@ -63,6 +64,9 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     sky_material.set_shader_parameter("crystal",1. if dark else .0)
     soil.shader=GRASS
     for n in 4: soil.set_shader_parameter(["low","high","stone","verge"][n],Color(field[n]))
+    for stuff in ["felt","knit"]:
+        soil.set_shader_parameter(stuff+"_shade",Handmade.shade(stuff))
+        soil.set_shader_parameter(stuff+"_normal",Handmade.normal(stuff))
     stream.shader=WATER
     if snow or dark:
         stream.set_shader_parameter("deep",Color("144885"))
