@@ -89,6 +89,8 @@ var pilot
 var touch_active:=false
 var menu_music:=&"first_light"
 var closed:=false
+var armed:=false
+var replay:=false
 var real_time:=.0
 
 func _ready() -> void:
@@ -139,7 +141,7 @@ func _boot() -> void:
             bindings=Bindings.new(profile)
             _settings()
             order_id=profile.selected if board.all.has(profile.selected) and profile.available(board.all[profile.selected]) else profile.next_order()
-            zone=order_id>>3
+            zone=Board.page(order_id)
         3:
             if not _new_home():return
         4:
@@ -258,11 +260,11 @@ func home() -> void:
     stack.clear()
     if gallery or journey:ui.veil=.83
     if not _new_home():return
-    if not profile.available(board.all.get(order_id,board.orders[0])) or order_id>=1000:order_id=profile.selected
+    if not profile.available(board.all.get(order_id,board.orders[0])) or order_id>=1000 and order_id<3000:order_id=profile.selected
     barn.rebuild(profile.build)
     barn.display_prize()
     barn.goto(Room.HOME)
-    zone=clampi(order_id>>3,0,6)
+    zone=Board.page(order_id)
     _ambience()
     screen("garage","go")
     if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST,4.1)
@@ -310,9 +312,9 @@ func jobs() -> void:
     stack.clear()
     barn.rebuild(profile.build)
     barn.goto(Room.BOARD)
-    if not profile.open(zone):zone=profile.selected>>3
+    if not profile.open(zone):zone=Board.page(profile.selected)
     var job:Dictionary=board.all.get(order_id,board.orders[0])
-    var key:=int(job.key) if job.zone==zone and order_id<56 else zone*8
+    var key:=int(job.key) if Board.page(order_id)==zone and (order_id<56 or order_id>=3000) else (3000 if zone==Board.SPECIAL_PAGE else zone*8)
     screen("jobs","job."+str(key))
     mix.varied(&"page",-8.)
 
@@ -327,9 +329,9 @@ func activate_order(id:int,source:="garage",direct:=false) -> void:
     if not direct and not _new_home():return
     ticket_from=source
     order_id=id
-    zone=int(job.zone)
+    zone=Board.page(id) if id<56 or id>=3000 else int(job.zone)
     current_order=job
-    if id<56:
+    if id<56 or id>=3000:
         profile.selected=id
         profile.save()
     loan=source=="wildlife"
@@ -360,6 +362,8 @@ func _show_ticket() -> void:
     mix.varied(&"card",-7.)
 
 func start_route() -> void:
+    # A second go at the same job starts on the road, not at the counter.
+    replay=view in ["paid","confirm"] and journey!=null and int(journey.job.key)==int(current_order.key)
     stack.clear()
     _free_scene()
     db.trim()
@@ -388,6 +392,7 @@ func _loading() -> void:
     if timestamp<.58 and not qa:return
     screen("loading","skip")
     ui.veil=.92
+    if replay:journey.skip()
 
 func _event(key:String,data) -> void:
     ui.delivery_notice(key,data)
@@ -404,9 +409,11 @@ func _state(state:int) -> void:
     match state:
         Journey.DRIVING:screen("drive","pause")
         Journey.PARK,Journey.HANDOFF,Journey.SPILL:screen("loading","skip")
-        Journey.RECOVER:screen("crash","rescue")
+        Journey.RECOVER:
+            armed=false
+            screen("crash","again" if journey.d.twist else "rescue")
         Journey.PAID:
-            if current_order.key<56:order_id=profile.selected
+            if current_order.key<56 or current_order.key>=3000:order_id=profile.selected
             screen("paid","next")
             if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
 
@@ -444,6 +451,12 @@ func _flight(dt:float) -> void:
     var honk:=bindings.held("horn")
     var park:=bindings.held("park")
     var back:=bindings.held("backview")
+    if view=="crash" and j.d.twist and not (qa and pilot):
+        # Lift off the gas, press it again and the truck is back at the start.
+        if gas<.1:armed=true
+        elif armed and ui.age>.2:
+            rescue()
+            return
     var capped:=0
     while hold_step>=STEP and capped<10:
         hold_step-=STEP

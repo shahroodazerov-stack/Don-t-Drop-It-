@@ -1,6 +1,6 @@
 ## The main CanvasLayer. Buttons are authored on their visible surfaces.
 ## No invisible input layer can survive a page change.
-extends "res://ui/logbook.gd"
+extends "res://ui/twist.gd"
 var render_error:=""
 var toast:=""
 var toast_tint:=PINE

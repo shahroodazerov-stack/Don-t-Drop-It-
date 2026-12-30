@@ -570,13 +570,21 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
     if id == 1150: return
     if id == 1021:
         wildlife.sleep_cycle(cargo,clock*(.25+.21*stress))
+        if handmade:
+            # She rolls over as she comes round. The truck feels every kilo of it.
+            var stir := smoothstep(.35,1.,stress)
+            var turn := Basis(Vector3.BACK,sin(clock*5.3)*.16*stir)*Basis(Vector3.RIGHT,-.1*stir)
+            var pad := cargo_home*cargo_center
+            cargo.transform = Transform3D(turn*cargo_home.basis,pad-turn*cargo_home.basis*cargo_center+Vector3.UP*(hop+absf(sin(clock*5.3))*.09*stir))
         return
     if id in Depot.Orders.LIVESTOCK:
         wildlife.cycle(cargo,clock*.21)
         wildlife.blink(cargo, maxf(.0,1.-absf(fmod(clock,3.75)-2.6)*9.))
         return
     var heft := clampf(1.41/float(item.size[1]),.48,1.42)
-    var axis := Basis(Vector3.BACK, -lerpf(a,top,.35)*.15*heft)*Basis(Vector3.RIGHT,b*.13*heft)
+    # Handmade loads lean far enough to make you wince.
+    var drama := 1.65 if handmade else 1.
+    var axis := Basis(Vector3.BACK, -lerpf(a,top,.35)*.15*heft*drama)*Basis(Vector3.RIGHT,b*.13*heft*drama)
     if id == 210:
         var dir := signf(cargo_home.basis.x.x)
         var pulse := sin(clock*12.) * minf(1.,absf(a)+stress*.1)
@@ -587,13 +595,13 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
         axis = Basis(Vector3.BACK,-a*.076)*Basis(Vector3.RIGHT,b*.059)
         if handmade:
             # Each tier lags the one below, so the lean travels up the cake.
-            var flex := -rad_to_deg(a)*dir
-            var late := -rad_to_deg(top)*dir
+            var flex := -rad_to_deg(a)*dir*drama
+            var late := -rad_to_deg(top)*dir*drama
             Motion.pose(cargo,item,"Tier_1",flex*.035)
             Motion.pose(cargo,item,"Tier_2",lerpf(flex,late,.6)*.065+pulse*.6*dir)
             Motion.pose(cargo,item,"Tier_3",late*.09+pulse*1.2*dir)
             Motion.pose(cargo,item,"Topper",(late*1.8-flex*.8)*.06)
-            axis = Basis(Vector3.BACK,-a*.115)*Basis(Vector3.RIGHT,b*.10)
+            axis = Basis(Vector3.BACK,-a*.115*drama)*Basis(Vector3.RIGHT,b*.10*drama)
     elif id == 214:
         Motion.pose(cargo,item,"Pudding",a*4.)
     elif id in [303,304,310]:

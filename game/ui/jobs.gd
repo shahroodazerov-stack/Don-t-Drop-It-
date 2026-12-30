@@ -3,8 +3,9 @@
 extends "res://ui/paper.gd"
 const Station:=preload("res://play/barn.gd")
 const Road:=preload("res://play/course.gd")
+const Twists:=preload("res://play/twist.gd")
 const BRIDE:=preload("res://stamps/bride.png")
-const MARKS:=["I","II","III","IV","V","VI","VII"]
+const MARKS:=["I","II","III","IV","V","VI","VII","★"]
 const POST:=["BC","PW","PL","FC","RM","RT","RR"]
 const WEATHER_NAMES:=["Daylight","Rain","After dark","Night rain","Snow"]
 var balloons:={}
@@ -127,12 +128,14 @@ func _pinned_board() -> void:
     round_button("zone-1",p-Vector2(343.,0.),"prev","Previous district",29.)
     round_button("zone+1",p+Vector2(343.,0.),"next","Next district",29.)
     var open:=courier.open(zone)
-    for idx in 8:
-        var job:Dictionary=host.board.orders[zone*8+idx]
+    var special:=zone==Board.SPECIAL_PAGE
+    var cards:Array=[host.board.orders[0]]+host.board.specials if special else host.board.orders.slice(zone*8,zone*8+8)
+    for idx in cards.size():
+        var job:Dictionary=cards[idx]
         var key:=int(job.key)
-        var col:=idx%4
-        var row:=idx>>2
-        var anchor:=centre+Vector2((col-1.5)*264.,-124.+row*231.)
+        var col:=idx%(3 if special else 4)
+        var row:=idx/(3 if special else 4)
+        var anchor:=centre+Vector2((col-1.)*300. if special else (col-1.5)*264.,-124.+row*231.)
         var spin:=sin(1.11+idx*13.75)*.032
         var area:=Rect2(anchor-Vector2(121.,102.),Vector2(242.,204.))
         var can:=courier.available(job)
@@ -162,19 +165,22 @@ func _pinned_board() -> void:
         else:
             coin(Vector2(-31.,77.),12.5)
             text_at(str(job.pay)+"+",Vector2(-10.,77.),21,COCOA,0.)
-        if idx==7:star(Vector2(88,-69),17.8,YOLK,UMBER,.11)
+        if idx==7 and not special:star(Vector2(88,-69),17.8,YOLK,UMBER,.11)
         button_pin(Vector2(0,-96),10.1,[RED,BLUE,LEAF,GOLD][idx%4])
         begin_print()
     var footer:=centre+Vector2(0.,252.)
     var local:=courier.count(zone)
     var meter:="%d of 8 delivered"%local
-    if not open:
+    if special:
+        local=cards.filter(func(c:Dictionary)->bool:return courier.medals(c.key)==3).size()
+        meter="%d of %d perfect"%[local,cards.size()]
+    elif not open:
         meter="Finish 4 in "+str(Board.REGIONS[zone-1])
     elif local<4:
         meter="%d more to open "%(4-local)+(str(Board.REGIONS[zone+1]) if zone<6 else "the final launch")
     badge(footer,meter,"check" if local>=4 else "flag",457.,COCOA,IVORY,20)
-    for k in 7:
-        var pt:=centre+Vector2((k-3)*53.,337.)
+    for k in 8:
+        var pt:=centre+Vector2((k-3.5)*53.,337.)
         round_button("region."+str(k),pt,"" if courier.open(k) else "lock","",21.,SUN if k==zone else FOAM,COCOA,k==zone)
         if courier.open(k):text_at(MARKS[k],pt,19)
     chip("freight",centre+Vector2(422.,339.),Vector2(276.,57.),"Freight board","cube",PINE,IVORY,25)
@@ -272,7 +278,7 @@ func _ticket() -> void:
     fade(false,.17,.42)
     board(receipt,25.,FOAM,CRUST)
     soft(Rect2(p+Vector2(11.,11.),Vector2(485.,120.)),18.,hue)
-    var file:="JOB %02d"%(job.key+1) if job.key<1000 else "FREIGHT %04d"%job.cargo
+    var file:="SPECIAL" if job.get("twist","") else "JOB %02d"%(job.key+1) if job.key<1000 else "FREIGHT %04d"%job.cargo
     text_at(file,p+Vector2(30.,39.),19,FOAM,.0,193.,true)
     var medals:=courier.medals(job.key)
     if medals:
@@ -282,7 +288,7 @@ func _ticket() -> void:
     text_at(job.title,center+Vector2(0,88.),43,IVORY,.5,449.,false,4,hue.darkened(.31))
     var cut_y:=p.y+253.
     dot(p+Vector2(64.,192.),39.,BISCUIT)
-    if job.get("handmade",false):
+    if job.key==0:
         draw_texture_rect(BRIDE,Rect2(p+Vector2(25.,153.),Vector2(78.,78.)),false)
     else:
         stamp(job.npc,p+Vector2(65.,192.),Vector2(93.,104.))
@@ -297,15 +303,20 @@ func _ticket() -> void:
         text_at(message,at+Vector2(30.,19.),24,COCOA,.0,407.)
     var summary:=p+Vector2(0,409.)
     badge(summary+Vector2(86.,0.),"%d m"%roundi(route.distance),"road",128.,PINE,IVORY,21)
-    badge(summary+Vector2(227.,0.),timer(route.par),"clock",127.,STEEL,IVORY,21)
+    if not job.get("twist",""):
+        badge(summary+Vector2(227.,0.),timer(route.par),"clock",127.,STEEL,IVORY,21)
     badge(summary+Vector2(395.,0.),_tag_line(job),"",174.,hue,IVORY,21)
     var top:=p+Vector2(43.,463.)
-    var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
-    for k in 3:
-        var loc:=top+Vector2(0.,33.*k)
-        star(loc,12.6,Color("ffca31"),Color("c7782c"),.11)
-        var t:String=["Reach the finish","Keep at least 84% intact",target+" by "+timer(route.par)][k]
-        text_at(t,loc+Vector2(24.,0),20,COCOA,0.,406.,true)
+    if job.get("twist",""):
+        paragraph(Twists.TEXT[job.twist].goal+".",center+Vector2(0.,452.),430.,27,COCOA,.5)
+        paragraph(Twists.TEXT[job.twist].how,center+Vector2(0.,508.),440.,20,PINE,.5)
+    else:
+        var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
+        for k in 3:
+            var loc:=top+Vector2(0.,33.*k)
+            star(loc,12.6,Color("ffca31"),Color("c7782c"),.11)
+            var t:String=["Reach the finish","Keep at least 84% intact",target+" by "+timer(route.par)][k]
+            text_at(t,loc+Vector2(24.,0),20,COCOA,0.,406.,true)
     dash(p+Vector2(24.,555.),p+Vector2(483.,555.),CRUST,1.7,7.)
     var pay:int=job.pay if not medals else roundi(float(job.pay)*.37)
     coin(p+Vector2(53.,601.),22.)

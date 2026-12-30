@@ -12,7 +12,7 @@ const Books:=["Vehicles","Garage parts","Cargo","Workshop","Buildings","Roads & 
     "Trees & plants","Street props","Animals","People & outfits","Traffic","Machinery",
     "Landmarks","Keepsakes","Damage & debris","Loading bays"]
 const Chapters:=["The hilltop wedding","The sleeping forest","The harbour run","The high passes",
-    "The salvage route","Friday in the city","A piece of the sky"]
+    "The salvage route","Friday in the city","A piece of the sky","One idea each. Three things to keep."]
 const THEMES:=["Saffron","Warm white","Blueberry"]
 var focus:=""
 var hover:=""

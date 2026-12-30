@@ -1,58 +1,56 @@
-## Handmade jobs must be won by driving. Holding full gas always loses the load,
-## a sloppy but attentive driver usually arrives, and a careful one earns 3 stars.
-## godot --headless --path game -s res://tests/handmade.gd
+## Handmade jobs must be won by driving. Holding full gas never earns three stars,
+## a careless first try usually gets something home, and practice pays.
+## godot --headless --path game -s res://tests/handmade.gd [-- 0,3000]
 extends SceneTree
 const Board:=preload("res://play/dispatch.gd")
 const Library:=preload("res://inspection/library.gd")
 const Depot:=preload("res://play/depot.gd")
 const Course:=preload("res://play/course.gd")
 const Drive:=preload("res://play/drive.gd")
-const Pilot:=preload("res://tests/pilot.gd")
+const Player:=preload("res://tests/player.gd")
 const DT:=1./60.
 var db:=Library.new()
 var depot:=Depot.new(db)
 var board:=Board.new(db,depot)
 
-func trip(job:Dictionary,mode:int,bot:String,seed0:=0) -> Drive:
-    var spec:=depot.resolve(job,Depot.Factory,true)
-    var d:=Drive.new(Course.new(db,job,spec),depot.tune(job,spec),mode,null)
-    var pilot:=Pilot.new()
-    pilot.precise=true
-    var rng:=RandomNumberGenerator.new()
-    rng.seed=seed0+7
-    var stick:=0.
-    var react:=0.
+func trip(d:Drive,style:String,seed0:=0) -> int:
+    var hand:=Player.new(style,seed0+7)
     while d.state==Drive.RUNNING and d.time<120.:
-        match bot:
-            "gas":d.tick(DT,1.,0.,0.)
-            "careful":pilot.step(d,DT)
-            "casual":
-                # Looks up every fifth of a second and steers roughly at the road ahead.
-                react-=DT
-                if react<=0.:
-                    react=rng.randf_range(.12,.24)
-                    var look:=d.route.at(d.s+maxf(5.,d.v*.75))-d.frame.origin
-                    var nose:=d.frame.basis.z
-                    var angle:=Vector2(nose.x,nose.z).angle_to(Vector2(look.x,look.z))
-                    stick=clampf(angle*5.+rng.randf_range(-.2,.2),-1.,1.)
-                    if absf(d.load_state.sway.x)>.55:stick=-signf(d.load_state.sway.x)
-                var top:=minf(11.5,d.hint_limit+.8)
-                var scared:=d.load_state.risk>.7
-                d.tick(DT,.85 if d.v<top and not scared else 0.,.6 if d.v>top+1.2 else 0.,stick,scared)
+        hand.read(d,DT)
+        d.tick(DT,hand.gas,hand.brake,hand.steer,false,hand.horn)
         d.requests.clear()
-    return d
+    return d.twist.left if d.state==Drive.ARRIVED else 0
+
+func make(job:Dictionary) -> Drive:
+    var spec:=depot.resolve(job,Depot.Factory)
+    return Drive.new(Course.new(db,job,spec),depot.tune(job,spec),Drive.CLASSIC,null)
 
 func _init() -> void:
     var bad:=0
-    for job:Dictionary in board.orders:
-        if not job.handmade:continue
-        for mode in [Drive.TRAINING,Drive.CLASSIC,Drive.MANUAL]:
-            var lost:=trip(job,mode,"gas").state==Drive.FAILED
-            var best:=trip(job,mode,"careful").result()
-            var finished:=0
-            for k in 5:finished+=int(trip(job,mode,"casual",k).state==Drive.ARRIVED)
-            var ok:bool=lost and best.stars==3 and finished>=[5,3,0][mode]
-            bad+=int(not ok)
-            print("%s job %d mode %d | full gas %s | careful %d stars | casual %d/5" % [
-                "OK" if ok else "BAD",job.key,mode,"loses" if lost else "WINS",best.stars,finished])
+    var only:=OS.get_cmdline_user_args()
+    for job:Dictionary in [board.orders[0]]+board.specials:
+        if only and str(job.key) not in only[0].split(","):continue
+        var d:=make(job)
+        var flat:=trip(d,"gas")
+        var row:={}
+        for style in ["casual","sharp"]:
+            var got:=[]
+            var seconds:=0.
+            var tip:=0.
+            for k in 12:
+                # Every go after the first uses the instant retry.
+                d.again()
+                if d.s!=d.route.start or d.time!=0. or d.twist.left!=3 or d.picked!=0:
+                    bad+=1
+                    print("BAD retry leaves something behind")
+                got.append(trip(d,style,k))
+                seconds+=d.time/12.
+                tip+=d.twist.tip/12.
+            row[style]=got
+            print("%d %s %s %s  %.0f s  tip %.0f"%[job.key,job.twist,style,got,seconds,tip])
+        var home:=(row.casual as Array).filter(func(n:int)->bool:return n>0).size()
+        var ok:bool=flat<3 and home>=4 and row.casual.count(3)<=8 and row.sharp.count(3)>=3 and d.route.distance>200.
+        bad+=int(not ok)
+        print("%s job %d %s | full gas %d | casual home %d/12, perfect %d | sharp perfect %d/12 | %.0f m"%[
+            "OK" if ok else "BAD",job.key,job.twist,flat,home,row.casual.count(3),row.sharp.count(3),d.route.distance])
     quit(bad)
