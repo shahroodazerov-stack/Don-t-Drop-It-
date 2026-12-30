@@ -2,7 +2,7 @@
 ## A job number is permanent save data. Add new orders at the end of a district.
 extends RefCounted
 
-const REGIONS := ["Buttercup Valley", "Pinewood", "Port Limone", "Frostcap", "Red Mesa", "Riverton", "Rocket Ridge"]
+const REGIONS := ["Buttercup Valley", "Pinewood", "Port Limone", "Frostcap", "Red Mesa", "Riverton", "Rocket Ridge", "House Specials"]
 const ORIGINS := [517, 575, 548, 554, 542, 547, 585]
 const SONGS := [&"switchback", &"hairpins", &"brine", &"drifts", &"arroyo", &"fete", &"orbit"]
 const BEDS := [&"uplands", &"pines", &"harbour", &"ridge", &"canyon", &"market", &"hangar"]
@@ -84,6 +84,21 @@ const PINNED := [
     [349,3,1323,1104,3,"Stitch in time","The airship needs a patch. Don’t let those silk bolts catch the wind by the hangar.","silk"],
     [386,13,1317,1106,3,"Special delivery","The last rocket stage is yours. Brake for the barriers and steer round the service tugs. We’ll hold the countdown.","launch"]
 ]
+## One idea each. [load, vehicle, receiver, resident, district, title, note, road, rule]
+const SPECIALS := [
+    [303,1,1289,1095,2,"Flying fish","They've been practising. Please don't let them practise on the road.","comets","fish"],
+    [1021,1,575,1099,1,"Bear with me","Maple is a light sleeper and a heavy bear. Roll down the hills with your foot off the gas.","hush","bear"],
+    [264,1,1272,1085,0,"Wild goose chase","Three trays of eggs. Yes, I asked the goose. No, she didn't say yes.","goose","eggs"],
+    [230,6,1284,1112,1,"Piano forte, brakes no","Good news, it's downhill all the way. That's also the bad news.","brakes","piano"],
+    [337,6,1304,1104,4,"Melting point","One ice swan, one desert, one cloud. Keep the first under the third.","melting","ice"]
+]
+const SPECIAL_PAGE := 7
+## The order a new courier meets the jobs: the cake, the specials, then the career.
+static func trail() -> Array:
+    return [0]+range(2000,2000+SPECIALS.size())+range(1,56)
+## Board page of an order.
+static func page(id: int) -> int:
+    return SPECIAL_PAGE if id>=2000 else clampi(id>>3,0,6)
 const STARTS := {210:1480,1021:1481,303:1482,267:1483,263:1484,277:1485,256:1486,230:1487,273:1488,306:1489,288:1490,337:1491,314:1492}
 const TRAILERS := {1020:86,1022:86,1023:86,1025:86,1026:86,1027:86,325:87}
 const FROM := {
@@ -103,6 +118,7 @@ var db
 var fits
 var orders: Array[Dictionary] = []
 var extra: Array[Dictionary] = []
+var specials: Array[Dictionary] = []
 var all: Dictionary = {}
 
 func _init(library, garage) -> void:
@@ -114,13 +130,25 @@ func _init(library, garage) -> void:
         var job := _new(i, district, line[0], line[1], line[2], line[3], line[4], line[5], line[6], line[7])
         job.reward = PRIZES[district][i%8]
         # Jobs move to the handmade rules one at a time, as each gets its own pass.
+        if i==0: job.twist = "cake"
         job.handmade = i==0
         orders.append(job)
+    for i in SPECIALS.size():
+        var row: Array = SPECIALS[i]
+        var job := _new(2000+i,row[4],row[0],row[1],row[2],row[3],1,row[5],row[6],row[7])
+        job.handmade = true
+        job.twist = row[8]
+        job.night = false
+        job.rain = false
+        job.song = [&"brine",&"lanterns",&"fete",&"hairpins",&"arroyo"][i]
+        # Melting and tuning are the job here, so these two only have to stay upright.
+        if job.twist in ["ice","piano"]: job.kind = "heavy"
+        specials.append(job)
     # A separate, repeatable freight list covers every regular cargo and the animal stalls.
     for id: int in range(210,390) + [1021] + LIVESTOCK:
         var row: Dictionary = db.assets[id]
         var rank := 1 + (id*17 % 3)
-        var zone := (id*31+7) % REGIONS.size()
+        var zone := (id*31+7) % 7
         var vehicle := int(fits.suggest(id))
         var receiver := 508
         var person := 1086

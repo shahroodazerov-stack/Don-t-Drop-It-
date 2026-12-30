@@ -126,7 +126,7 @@ func _load(location: String) -> bool:
     var controls = cfg.get_value("options","keys",{})
     if controls is Dictionary: keys = controls
     var id_hint = cfg.get_value("valley","selected",0)
-    selected = clampi(id_hint,0,55) if id_hint is int else 0
+    selected = id_hint if id_hint is int and id_hint in Board.trail() else 0
     finished = scores.has(55)
     var cab := int(cfg.get_value("garage","truck",1))
     if cab in Board.STOCK and cab in owned: build.truck = cab
@@ -187,7 +187,7 @@ func count(zone: int = -1) -> int:
     return n
 
 func open(zone: int) -> bool:
-    return zone == 0 or count(zone-1) >= 4
+    return zone == 0 or zone == Board.SPECIAL_PAGE or count(zone-1) >= 4
 
 func available(job: Dictionary) -> bool:
     var id := int(job.key)
@@ -198,10 +198,12 @@ func available(job: Dictionary) -> bool:
     return true
 
 func next_order(id := -1) -> int:
-    var start := id if id >= 0 and id < 56 else selected-1
-    for j in range(1,57):
-        var key := (start+j)%56
+    var trail := Board.trail()
+    var start := trail.find(id) if id in trail else trail.find(selected)-1
+    for j in range(1,trail.size()+1):
+        var key: int = trail[(start+j)%trail.size()]
         if medals(key)>0: continue
+        if key>=2000: return key
         var district := key >> 3
         if open(district) and (key%8 != 7 or count(district)>=4):
             return key
@@ -240,14 +242,14 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var first := int(old.runs) == 0
     var fresh := float(result.time) < float(old.time)
     var gold := int(result.stars)
-    var reward := int(round(float(job.pay) * (1. if first else .37))) + int(result.picked)*8 + 45*maxi(0,gold-before)
+    var reward := int(round(float(job.pay) * (1. if first else .37))) + (int(result.tip) if result.has("tip") else int(result.picked)*8) + 45*maxi(0,gold-before)
     reward+=int(result.get("greeting",0))
     var prizes_new := []
     coins += reward
     km += float(result.distance) * .001
     best_chain = maxi(best_chain,int(result.chain))
     scores[key] = {"stars":maxi(before,gold),"time":minf(float(result.time),old.time),
-        "runs":int(old.runs)+1,"best":maxf(old.best,result.health),"stamps":maxi(old.stamps,result.picked)}
+        "tip":maxi(int(old.get("tip",0)),int(result.get("tip",0))),"runs":int(old.runs)+1,"best":maxf(old.best,result.health),"stamps":maxi(old.stamps,result.picked)}
     if int(job.reward) and job.reward not in prizes:
         prizes_new.append(int(job.reward))
     for i in BONUS.size():
@@ -259,7 +261,7 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var opened := region if region<7 and not previous and open(region) else -1
     var ending := key==55 and not finished
     if key==55: finished=true
-    if key < 1000:
+    if key < 1000 or key >= 2000:
         selected = next_order(key)
     save()
-    return {"cash":reward,"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending}
+    return {"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending}

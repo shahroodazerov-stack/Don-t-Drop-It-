@@ -1,0 +1,259 @@
+## Handmade jobs: three things to keep, one tip to beat, one button to go again.
+extends "res://ui/logbook.gd"
+const Rules:=preload("res://play/twist.gd")
+## What the three things look like. Drawn, so they read at thumb size.
+var lost_time:=9.
+var tip_note:=""
+var tip_time:=.0
+var tip_shown:=.0
+
+func _rules() -> Rules:
+    var j:Journey=host.journey
+    return j.d.twist if j and j.d else null
+
+func delivery_notice(what:String,details) -> void:
+    if not _rules():
+        super(what,details)
+        return
+    match what:
+        "lose":
+            lost_time=.0
+            incident=.396
+            say(details[1],RUST,2.1)
+        "tip":
+            tip_note="+%d  %s"%details
+            tip_time=1.5
+        "catch":say("Got it!",PINE,1.1)
+        "leap":say("Jump!",SEA,1.1)
+        "goose":say("HONK",RUST,1.6)
+        "shoo":say("That slowed her down",PINE,1.3)
+        "collision","edge","gate":incident=.3
+        "failure":incident=.46
+        "stamp":stamp_time=.39
+        "rescue":
+            tip_shown=.0
+            tip_time=.0
+            signal_time=.0
+            lost_time=9.
+
+func gauges(dt:float) -> void:
+    super(dt)
+    lost_time+=dt
+    tip_time=maxf(.0,tip_time-dt)
+    var t:=_rules()
+    if t:tip_shown=lerpf(tip_shown,t.tip,1.-exp(-9.*dt))
+
+func _thing(kind:String,index:int,p:Vector2,r:float,have:bool) -> void:
+    var tint:=IVORY if have else trim(IVORY,.2)
+    var trimming:=(BERRY if have else trim(IVORY,.12))
+    match kind:
+        "cake":
+            # Index 0 is the bottom tier.
+            var half:=r*(1.-.2*index)
+            soft(Rect2(p-Vector2(half,r*.55),Vector2(half*2.,r*1.1)),r*.28,tint)
+            soft(Rect2(p-Vector2(half,r*.55),Vector2(half*2.,r*.36)),r*.18,trimming)
+        "fish":
+            var hue:=FLAME if have else trim(IVORY,.2)
+            poly(PackedVector2Array([p+Vector2(-r*.45,0.),p+Vector2(-r*1.15,-r*.6),p+Vector2(-r*1.15,r*.6)]),hue)
+            draw_set_transform(p*ui_scale,.0,Vector2(1.25,.8)*ui_scale)
+            dot(Vector2.ZERO,r*.68,hue)
+            begin_print()
+            if have:dot(p+Vector2(r*.42,-r*.12),r*.13,COCOA)
+        "eggs":
+            draw_set_transform(p*ui_scale,.0,Vector2(.78,1.)*ui_scale)
+            dot(Vector2.ZERO,r*.95,tint)
+            begin_print()
+        "bear":text_at("Z",p,roundi(r*(1.75+.25*index)),SKY if have else trim(IVORY,.2))
+        "piano":symbol("musical",p,r,tint,BLACK)
+        "ice":
+            var hue:=SKY if have else trim(IVORY,.2)
+            poly(PackedVector2Array([p+Vector2(0.,-r*1.1),p+Vector2(r*.72,r*.2),p+Vector2(-r*.72,r*.2)]),hue)
+            dot(p+Vector2(0.,r*.32),r*.74,hue)
+
+func _things(t:Rules,p:Vector2,r:float,step:float,kept:int) -> void:
+    for i in Rules.FULL:
+        var have:=i<kept
+        var at:=p+Vector2(step*i,0.)
+        # The one that just left shakes its head.
+        if i==kept and lost_time<.7:at.x+=sin(lost_time*44.)*9.*(1.-lost_time/.7)
+        _thing(t.kind,i,at,r,have)
+
+func _driving() -> void:
+    var t:=_rules()
+    if not t:
+        super()
+        return
+    var j:Journey=host.journey
+    var d:=j.d
+    if incident>.0:
+        fade(true,.29,incident*.46)
+        fade(false,.27,incident*.68)
+    if not j.started and t.tries==0:
+        _briefing(t)
+    # What is left, and what it is worth.
+    var card:=Rect2(Vector2(24.,22.),Vector2(196.,66.))
+    soft(card,22.,trim(BLACK,.72))
+    _things(t,card.position+Vector2(42.,33.),18.,56.,t.left)
+    var purse:=Vector2(250.,55.)
+    var big:=1.+.25*smoothstep(1.1,1.5,tip_time)
+    soft(Rect2(purse-Vector2(12.,33.),Vector2(132.,66.)),22.,trim(BLACK,.72))
+    coin(purse+Vector2(21.,0.),18.)
+    text_at(str(roundi(tip_shown)),purse+Vector2(48.,0.),roundi(30.*big),SUN if tip_time>.0 else IVORY,.0,70.)
+    if tip_time>.0:
+        text_at(tip_note,purse+Vector2(-2.,54.-10.*(1.5-tip_time)),22,SUN,.0,260.,false,5,COCOA)
+    _road_line(d,t)
+    _corner("pause",Vector2(w-56.,57.),0)
+    if host.touch():_pads(t)
+    _nudge(d,t)
+
+## The whole trip as one line: the truck, the best try so far and the door.
+func _road_line(d:Drive,t:Rules) -> void:
+    var a:=Vector2(mid-190.,50.)
+    var b:=Vector2(mid+190.,50.)
+    soft(Rect2(a-Vector2(20.,22.),Vector2(b.x-a.x+58.,44.)),22.,trim(BLACK,.6))
+    line(a,b,trim(CHALK,.34),6.,true)
+    var u:=d.progress()
+    line(a,a.lerp(b,u),YOLK,6.,true)
+    if t.tries>0:
+        var best:=clampf((t.best_s-d.route.start)/d.route.distance,.0,1.)
+        var at:=a.lerp(b,best)
+        line(at,at-Vector2(0.,17.),IVORY,2.4,true)
+        poly(PackedVector2Array([at-Vector2(0.,18.),at-Vector2(-13.,13.),at-Vector2(0.,8.)]),FLAME)
+    if t.goose>-INF:dot(a.lerp(b,clampf((t.goose-d.route.start)/d.route.distance,.0,1.)),7.,IVORY)
+    dot(a.lerp(b,u),9.,IVORY)
+    symbol("flag",b+Vector2(18.,0.),13.,IVORY,BLACK)
+
+func _briefing(t:Rules) -> void:
+    var rise:=1.-smoothstep(.0,.3,age)
+    var p:=Vector2(mid,h*.215-20.*rise)
+    var title:=t.text("goal")
+    var width:=minf(w-60.,measure(title,38)+90.)
+    board(Rect2(p-Vector2(width*.5,44.),Vector2(width,88.)),24.,FOAM,CRUST,5.)
+    text_at(title,p-Vector2(0.,1.),38,COCOA,.5,width-50.)
+    hint_line(t.text("how"),p+Vector2(0.,72.))
+
+func _nudge(d:Drive,t:Rules) -> void:
+    var l:=d.load_state
+    var text:=""
+    var tone:=RUST
+    var icon:="warning"
+    if not host.journey.started:
+        text="Hold the green pedal to go" if host.touch() else "Hold %s to go"%host.key_name("gas")
+        tone=PINE
+        icon="road"
+    elif not t.leap.is_empty():
+        var gap:float=t.leap.x-d.x
+        text="Under it!" if absf(gap)<Rules.CATCH.x else "Catch it!"
+        tone=PINE if absf(gap)<Rules.CATCH.x else RUST
+        icon="check" if absf(gap)<Rules.CATCH.x else ("right" if gap>.0 else "back")
+    elif l.feel and l.sway.length()>.6:
+        text="Steer left to catch it" if l.sway.x>.0 else "Steer right to catch it"
+        icon="back" if l.sway.x>.0 else "right"
+    elif t.kind=="bear" and l.heat>.42:
+        text="Let go of the gas"
+        icon="quiet"
+    elif t.kind=="ice" and not t.shaded:
+        var gap:=t.cloud-Vector2(d.s,d.x)
+        text="Back into the shade"
+        icon="up" if gap.x>Rules.SHADE.y*.6 else ("down" if gap.x< -Rules.SHADE.y*.6 else ("right" if gap.y>.0 else "back"))
+    elif t.kind=="eggs" and t.goose>-INF and d.s+d.tail-t.goose<4. and t.full<=.0:
+        text="Honk   "+host.key_name("horn") if t.honk_wait<=.0 else "Faster!"
+        icon="sound"
+    elif signal_time>.0:
+        text=pass_message
+        tone=pass_color
+        icon="warning" if tone==RUST else "check"
+    elif t.tries==0 and d.time<6.:
+        text=t.text("how")
+        tone=SEA
+        icon="info"
+    if not text:return
+    var at:=Vector2(mid,h-(112. if host.touch() else 78.))
+    var width:=clampf(measure(text,26)+86.,190.,620.)
+    var box:=Rect2(at-Vector2(width*.5,27.),Vector2(width,54.))
+    board(box,21.,tone,tone.darkened(.33),3.,false)
+    symbol(icon,box.position+Vector2(33.,27.),17.,FOAM,tone)
+    text_at(text,box.get_center()+Vector2(17.,0.),26,IVORY,.5,width-66.)
+
+## Two thumbs. Only the pedals this job has.
+func _pads(t:Rules) -> void:
+    _touch_control("left",Vector2(86.,h-96.),Vector2(132.,140.),"","prev",INK)
+    _touch_control("right",Vector2(232.,h-96.),Vector2(132.,140.),"","next",INK)
+    if t.kind=="eggs":_touch_control("horn",Vector2(w-210.,h-262.),Vector2(130.,96.),"Honk","sound",STEEL)
+    if t.kind!="piano":
+        _touch_control("brake",Vector2(w-210.,h-102.),Vector2(124.,136.),"Brake","down",RUST)
+        _touch_control("gas",Vector2(w-74.,h-130.),Vector2(116.,192.),"Go","up",PINE)
+
+func _crash() -> void:
+    var t:=_rules()
+    if not t:
+        super()
+        return
+    var d:Drive=host.journey.d
+    # Anywhere on the screen goes again, so the thumb never has to look for it.
+    register("again",Rect2(0.,0.,w,h))
+    fade(true,.28,.41)
+    fade(false,.33,.6)
+    var said:=d.load_state.broken
+    if not said:said=Rules.TEXT[t.kind].lost[2]
+    var pop:=1.+.12*(1.-smoothstep(.0,.22,age))
+    ribbon(Vector2(mid,88.),minf(820.,measure(said,42)*pop+130.),said,RUST,roundi(42.*pop))
+    var short:=maxi(1,roundi(d.route.finish-d.lost_at))
+    var record:=t.tries==0 or d.lost_at>t.best_s+1.
+    var line1:="%d m from the door"%short
+    if record and t.tries>0:line1="New best!  "+line1
+    text_at(line1,Vector2(mid,h-190.),36,SUN if record and t.tries>0 else IVORY,.5,w-80.,false,7,COCOA)
+    _road_line(d,t)
+    var beat:=1.+.03*sin(age*6.)*float(host.profile.prefs.shake)
+    var p:=Vector2(mid,h-104.)
+    var size:=Vector2(330.,84.)*beat
+    board(Rect2(p-size*.5,size),26.,YOLK,GOLD,6.)
+    symbol("again",p-Vector2(108.,1.),24.,COCOA,YOLK)
+    text_at("Go again",p+Vector2(24.,0.),38,COCOA,.5,220.)
+    if not host.touch():text_at(host.key_name("gas"),p+Vector2(0.,58.),19,IVORY,.5,200.,true,4,COCOA)
+    round_button("home",Vector2(w-57.,59.),"home","Garage",29.)
+
+func _payment() -> void:
+    var t:=_rules()
+    if not t:
+        super()
+        return
+    var j:Journey=host.journey
+    var result:=j.stats
+    var purse:=j.earnings
+    var peak:=float(host.profile.prefs.shake)
+    fade(true,.132,.32)
+    fade(false,.168,.47)
+    var size:=Vector2(451.,560.)
+    var pos:=Vector2(maxf(w*.052,46.)-(1.-smoothstep(.0,.36,age))*117.*peak,cy-size.y*.5)
+    var center:=pos+Vector2(size.x*.5,0.)
+    board(Rect2(pos,size),25.,FOAM,CRUST,7.)
+    ribbon(center+Vector2(0.,24.),402.,"Delivered!",PINE,36)
+    for i in 3:
+        var u:=clampf((age-.19-.202*i)/.25,.0,1.)
+        var p:=center+Vector2((i-1)*112.,132.)
+        var radius:=52. if i==1 else 45.
+        star(p,radius,BISCUIT,CRUST,.091)
+        if i<int(result.stars) and u>.0:
+            radius*=smoothstep(.0,.48,u)*(1.+.18*sin(u*PI)*peak)
+            star(p+Vector2(.0,4.),radius,GOLD,UMBER,.074)
+            star(p,radius,SUN,Color("e08a21"),.063)
+    var plate:=Rect2(center+Vector2(-150.,200.),Vector2(300.,66.))
+    soft(plate,20.,COCOA)
+    _things(t,plate.position+Vector2(64.,33.),19.,86.,t.left)
+    paragraph("“"+str(result.line)+"”",center+Vector2(0.,298.),390.,24,UMBER,.5)
+    dash(pos+Vector2(27.,352.),pos+Vector2(424.,352.),CRUST,2.,7.)
+    var old:=int(purse.old_tip)
+    var beaten:=int(result.tip)>old
+    coin(pos+Vector2(72.,404.),26.)
+    text_at("Tip",pos+Vector2(112.,386.),18,UMBER,.0,90.,true)
+    text_at(str(roundi(int(result.tip)*smoothstep(.5,1.3,age))),pos+Vector2(112.,414.),40,COCOA,.0,140.)
+    if old==0:text_at("Beat it next time",pos+Vector2(408.,404.),21,PINE,1.,190.,true)
+    elif beaten:badge(pos+Vector2(330.,404.),"New best","star",160.,PINE)
+    else:text_at("Best  %d"%old,pos+Vector2(408.,404.),26,UMBER,1.,190.)
+    # Whatever is left undone gets the big button.
+    var perfect:=int(result.stars)==3
+    chip("retry",pos+Vector2(118.,500.),Vector2(182.,70.),"Again","again",FOAM if perfect else YOLK,COCOA,28)
+    chip("next",pos+Vector2(320.,500.),Vector2(202.,70.),"Next job","right",YOLK if perfect else FOAM,COCOA,28)
+    round_button("photo",Vector2(w-57.,59.),"photo","Photo mode")
+    chip("home",Vector2(w-110.,h-59.),Vector2(172.,55.),"Garage","home",FOAM,COCOA,25)

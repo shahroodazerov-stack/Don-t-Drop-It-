@@ -115,7 +115,8 @@ func _roadside() -> void:
         var w := float(run.db.assets[id].size[0])*.41
         add(id,"break",d,side*(3.58*run.span+w*.48),w, .42)
         count += 1
-    if run.job.key == 0 or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
+    # A handmade job has one rule to learn, so no surprise traffic on top of it.
+    if "twist" in run.job or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
     var gap := 0.
     var frequency := 2 if int(run.job.rank)==3 else 1
     for k in frequency:

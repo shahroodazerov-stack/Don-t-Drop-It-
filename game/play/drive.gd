@@ -5,6 +5,7 @@ extends RefCounted
 const Course := preload("res://play/course.gd")
 const Encounter := preload("res://play/encounters.gd")
 const Balance := preload("res://play/balance.gd")
+const Twist := preload("res://play/twist.gd")
 
 const RUNNING := 0
 const FAILED := 1
@@ -56,6 +57,8 @@ var skidding := false
 var thump := .0
 var tractor_angle := .0
 var trailer_pitch := .0
+## Radians the tail hangs out in a fast bend. Looks only, the line is unchanged.
+var drift := .0
 var yaw_goal := .0
 var height_front := .0
 var height_back := .0
@@ -92,6 +95,8 @@ var last_touch := -4.
 var lost_at := 0.
 var last_honk := -4.
 var handmade := false
+## The one rule that makes a handmade job its own game. Null on every other job.
+var twist: Twist
 var wheel := 0.
 var steering_assist := CLASSIC:
     set(value):
@@ -133,7 +138,7 @@ func _init(course: Course, stats: Dictionary, ease := CLASSIC, vehicle: Node3D =
     steering_assist = ease
     world = Encounter.new(route)
     load_state = Balance.new(job,tune,route.par,steering_assist)
-    speed_limit = tune.speed
+    speed_limit = tune.speed*(1.1 if job.get("twist","") else 1.)
     width = tune.width
     nose = float(tune.long)*.49
     tail = -float(tune.long)*.51
@@ -153,6 +158,7 @@ func _init(course: Course, stats: Dictionary, ease := CLASSIC, vehicle: Node3D =
     s = course.start
     checkpoint = s
     target = course.finish
+    if job.get("twist",""): twist = Twist.new(self)
     terrain = route.road(s).surface
     surface = route.road(s).voice
     _pose(1./60.,true)
@@ -175,6 +181,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     if horn and time-last_honk>.59:
         emit("horn")
         load_state.horn()
+        if twist: twist.horn()
         last_honk = time
     input_axis = clampf(steer,-1.,1.)
     var prior := route.road(s)
@@ -185,6 +192,10 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     apparent_grip(prior)
     var prior_v := v
     var prior_s := s
+    if twist:
+        var feet := twist.pedals(gas,foot)
+        gas = feet.x
+        foot = feet.y
     throttle = clampf(gas,0.,1.)
     if absf(s-_guidance_s)>.416:
         _guidance_s=s
@@ -215,10 +226,13 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     total_damage += before-arc.health
     for e in arc.events: requests.append(e)
     arc.events.clear()
+    if twist:
+        twist.step(dt)
+        if state != RUNNING: return
     if arc.lost:
         fail(arc.broken)
         return
-    if progress()>.48 and not first_checkpoint and not (route.is_bridge(s) or route.road(s).id in Course.TUNNELS or route.road(s).id in Course.WAIT) and world.approaching(s,6.).is_empty():
+    if not twist and progress()>.48 and not first_checkpoint and not (route.is_bridge(s) or route.road(s).id in Course.TUNNELS or route.road(s).id in Course.WAIT) and world.approaching(s,6.).is_empty():
         first_checkpoint = true
         checkpoint = s
         checkpoint_stamp = picked
@@ -227,7 +241,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
         emit("checkpoint")
     if s>=route.finish and not fell:
         # A rolling delivery is accepted in the flag lane. High speed cuts the score.
-        if v>12. and not race_mode:
+        if v>12. and not race_mode and not twist:
             arc.damage((v-12.)*.016,"hurt")
         if arc.lost:
             fail(arc.broken)
@@ -272,7 +286,7 @@ func apparent_grip(part:Dictionary) -> void:
     if part.id in Course.TUNNELS: right_bound -= .035
 
 func _acceleration(dt:float, stop:float, park:bool) -> void:
-    var power := float(tune.accel)
+    var power := float(tune.accel)*(1.32 if twist else 1.)
     var accel := .0
     var rolling := .98 + .006*absf(v)*absf(v)
     if offroad: rolling+=2.65
@@ -302,6 +316,7 @@ func _acceleration(dt:float, stop:float, park:bool) -> void:
         if offroad: accel -= minf(2.65,maxf(.0,absf(v)-2.1)*.56)*signf(v)
     if setup.truck==24: accel *= 1.17
     if grip_requested(): accel -= maxf(v-8.9,0.)*.44
+    if twist and not airborne: accel += twist.push()
     if absf(v)<.16 and not throttle and not stop: v=.0
     v = clampf(v+accel*dt,-4.1,speed_limit*1.07)
     low_gear = v<-.1
@@ -326,6 +341,8 @@ func _turn(dt:float,grip:bool) -> void:
         # at speed. A tap nudges, a hold commits, and neither can jerk the load.
         # Wide freight swings across two lanes and needs its full lock at once.
         assist = float([.80,.55,.0][steering_assist])
+        # Handmade roads are yours to steer. The help only takes the edge off.
+        if twist: assist = float([.72,.42,.0][steering_assist])
         var rate := 9. if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 4.6
         wheel = move_toward(wheel,input_axis,dt*rate)
         command = wheel*(.55+.45*absf(wheel))
@@ -337,7 +354,7 @@ func _turn(dt:float,grip:bool) -> void:
         # Hold a gentle line when the steering is released. The input still
         # moves the truck between both lanes, including against the road camber.
         var tracking := -.18*x - .97*yaw*signf(v)
-        desired += tracking*assist*clampf(5.4/(speed+1.),.31,.96)
+        desired += tracking*assist*clampf(5.4/(speed+1.),.31,.96)*(.45 if twist else 1.)
     if grip and load_state.brace>0.:
         desired = lerpf(desired,steering,.16)
     var damp := maxf(.28,tire_slip)
@@ -352,6 +369,10 @@ func _turn(dt:float,grip:bool) -> void:
     var force := (wind - camber*2.65)*speed_scale
     var slide := (measured-request*v)*.073
     if airborne: slide=0.
+    if twist:
+        # The tail steps out when the truck is thrown at a bend, and catches again.
+        var loose := smoothstep(5.2,10.,absf(measured))*signf(measured)*(0. if airborne else .3)
+        drift = lerpf(drift,loose,1.-exp(-dt*(5. if absf(loose)>absf(drift) else 7.5)))
     side_speed = lerpf(side_speed,force*.33+slide,1.-exp(-dt*5.5*damp))
     var ds := v*cos(yaw)/maxf(.58,1.-x*road_turn)
     var change := (yaw_speed-ds*road_turn)*dt
@@ -476,7 +497,7 @@ func _pose(dt: float, reset: bool) -> void:
     pos.y = ride_y+.003
     var nose_axis := route.tangent(s,maxf(.92,minf(2.45,absf(axles.x-axles.y)*.59)))
     nose_axis.y = 0.
-    nose_axis = nose_axis.normalized().rotated(Vector3.UP,-yaw)
+    nose_axis = nose_axis.normalized().rotated(Vector3.UP,-yaw-drift)
     var basis := Basis.looking_at(nose_axis,Vector3.UP,true)
     basis = basis*Basis(Vector3.RIGHT,-atan(incline))*Basis(Vector3.BACK,atan(camber))
     frame = Transform3D(basis,pos)
@@ -640,7 +661,7 @@ func slide(dt: float) -> void:
     braking = true
     skidding = v>1.
     _pose(dt,false)
-    load_state.topple(dt)
+    if not twist: load_state.topple(dt)
 
 func rescue() -> void:
     if state==ARRIVED: return
@@ -651,6 +672,7 @@ func rescue() -> void:
     yaw=0.
     yaw_speed=0.
     side_speed=0.
+    drift=0.
     steering=0.
     wheel=0.
     longitudinal=0.
@@ -683,13 +705,42 @@ func rescue() -> void:
     _pose(1./60.,true)
     emit("rescue",s)
 
+## From the top, on the same road. Nothing is loaded again.
+func again() -> void:
+    twist.best_s=maxf(twist.best_s,lost_at if state==FAILED else s)
+    twist.tries+=1
+    checkpoint=route.start
+    saved_hp=1.
+    state=RUNNING
+    for stamp in route.stamps: stamp.picked=false
+    for item in world.obstacles: item.hit=false
+    load_state.timer=0.
+    rescue()
+    time=0.
+    trip=0.
+    distance_moved=0.
+    total_damage=0.
+    used=0
+    recovered=0
+    picked=0
+    chain_peak=0
+    last_touch=-4.
+    last_honk=-4.
+    scrape_at=-7.
+    last_stamp=-1
+    clean=true
+    grace=0.
+    twist.reset()
+
 func result() -> Dictionary:
     var safe := load_state.health>=.84 and recovered==0 and not fell
     var on_time := time<=route.par
     var enough := picked>=ceili(route.stamps.size()*.54)
     if job.cargo==314: enough = world.fresh>=expected_metal
     var star_count := 1 + int(safe) + int(on_time and enough)
-    return {"stars":star_count, "health":load_state.health,"time":time,"distance":distance_moved,
+    var sheet := {"stars":star_count, "health":load_state.health,"time":time,"distance":distance_moved,
         "chain":chain_peak,"picked":picked, "safe":safe, "fast":on_time, "enough":enough, "clean":clean,
         "stamps":route.stamps.size(),"goal":ceili(route.stamps.size()*.54),"tools":world.fresh,"needed":expected_metal,
         "rescues":recovered+used,"damaged":recovered>0 or load_state.health<.84}
+    if twist: sheet.merge(twist.result(),true)
+    return sheet

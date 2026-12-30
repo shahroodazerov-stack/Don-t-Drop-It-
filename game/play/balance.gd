@@ -309,6 +309,20 @@ func _balance(dt: float, lateral: float, forward: float, impact: float, speed: f
     stretch = move_toward(stretch,strain,dt*3.)
     if lean>=FALL: fail(reason())
 
+## One piece has gone. What is left rocks back upright and carries on.
+func settle() -> void:
+    lost = false
+    broken = ""
+    excess = 0.
+    sway *= -.22
+    spin = Vector2.ZERO
+    wave *= .3
+    flow = Vector2.ZERO
+    heat = .3 if kind in ["bear","quiet","live"] else 0.
+    scare = 0.
+    shock = 0.
+    health = 1.
+
 func give() -> float:
     return float(feel[3]) if feel else .25
 

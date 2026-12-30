@@ -37,7 +37,7 @@ const TURN := PI*.5
 const NOVIS := Color.TRANSPARENT
 const SKY := Color("66d5ef")
 const SWATCHES := [Color("d58740"),Color("458364"),Color("3994ac"),Color("5787b2"),
-    Color("d05b43"),Color("9261a8"),Color("374f87")]
+    Color("d05b43"),Color("9261a8"),Color("374f87"),Color("b8452f")]
 var regular:FontVariation
 var w:=1440.
 var h:=820.
