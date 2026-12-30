@@ -8,6 +8,7 @@ steering pivots on the centreline, as that would rotate the entire axle.
 from pelt import *
 from pelt import bounds_body as _bounds_body
 from screenprint import plate, print_face, illustrated, round_rect
+from faces11 import FACES
 
 CHROME = "Hccd7da"
 NICKEL = "Ma6b5be"
@@ -564,3 +565,78 @@ def garnish_grille(p, w, h, edge=CHROME, kind=0, n=5):
                     edge,
                     0.004,
                 )
+
+
+def wear_face(v, front, z, waist, tip):
+    """Lamps, grille and trim from the FACES table; False if there is none."""
+    face = FACES.get(v.id)
+    if not face:
+        return False
+    x = v.x
+    source.model.face = dict(
+        face.shape,
+        end=v.end,
+        front=v.a,
+        axle=v.axles[0] - v.r - 0.07,
+        waist=waist,
+        top=tip,
+        deck=v.deck,
+        full=v.id >= 1170,
+    )
+    snout = face.shape.get("snout", 0)
+    if snout > 0.15:
+        bounds_body(
+            (0, v.a - snout * 0.5, (v.deck + waist) * 0.5),
+            (v.width * 0.8, snout, waist - v.deck),
+        )
+    # Fittings stay on the nose, clear of the step below the windscreen.
+    brim = waist - 0.08
+    h = min(z + face.raise_, brim - face.r * 1.24)
+    dark = tone(v.color, 0.62)
+    if face.extra == "single":
+        spot((0, front - 0.03, h), face.r, CHROME)
+        for s in sides:
+            spot((s * x * 0.72, front, h - 0.16), 0.085, CHROME)
+            socket("Headlight_" + ("L" if s < 0 else "R"), (s * x * 0.72, front - 0.153, h - 0.16))
+    else:
+        pair_lights(x * face.spread, front, h, face.r, face.lamp, CHROME)
+    w, tall, kind, n = face.grille
+    lip = 0.76 if face.extra == "lips" else 0.5
+    floor = v.deck - 0.02 if v.id >= 1170 else v.sill + 0.33
+    tall = min(tall, (brim - floor) / (2 * lip))
+    middle = max(floor + tall * lip, min(z - 0.08, brim - tall * lip))
+    if face.extra == "single":
+        middle = floor + tall * 0.5
+    garnish_grille((0, front + 0.016, middle), v.width * w, tall, v.edge if v.id >= 1170 else CHROME, kind, n)
+    if face.extra == "lips":
+        ring_path = [
+            (v.width * w * 0.62 * cos(a), front - 0.05, middle + tall * 0.74 * sin(a))
+            for a in (T * j / 24 for j in range(24))
+        ]
+        tube(ring_path, 0.026, v.top, n=8, loop=True)
+    if face.extra in ("lashes", "visor") and face.lamp == 0:
+        # A painted lid over each lamp gives it a look of its own.
+        for s in sides:
+            with at((s * x * face.spread, front - 0.035, h)):
+                arc(O, face.r * 1.16, 0.034, dark, 0.25, P - 0.5, F, n=14, k=7)
+    if face.extra == "vee":
+        for s in sides:
+            tube(
+                [
+                    (0, front - 0.034, middle - tall * 0.72),
+                    (s * x * 0.34, front - 0.034, waist - 0.2),
+                    (s * x * 0.93, front + 0.02, waist - 0.09),
+                ],
+                0.024,
+                CHROME,
+                n=8,
+            )
+    if face.extra == "visor":
+        with at((0, front + 0.1, tip - 0.1), rot=(0.42, 0, 0)):
+            box((0, -0.08, 0), (v.width * 0.9, 0.36, 0.045), dark, 0.02)
+    if face.extra == "stacks":
+        for s in sides:
+            at_x = s * (x - 0.03)
+            cyl((at_x, v.end + 0.07, (v.deck + tip) * 0.5 + 0.2), 0.062, tip - v.deck + 0.3, CHROME, n=14)
+            cyl((at_x, v.end + 0.07, v.deck + 0.62), 0.088, 0.7, NICKEL, n=14)
+    return True

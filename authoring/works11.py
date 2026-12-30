@@ -341,25 +341,7 @@ def cab_over(v, emergency=False):
             )
     box((0, a + 0.229, h - 0.095), (w - 0.069, 0.311, 0.131), c, 0.042)
     coach_roof(v, start=a + 0.162, finish=b + 0.009, spin=True)
-    pair_lights(
-        x * 0.741,
-        a - 0.037,
-        u - 0.387,
-        0.154 if v.id % 3 != 2 else 0.114,
-        v.id % 3,
-        v.edge,
-    )
-    garnish_grille(
-        (0, a - 0.021, u - 0.373),
-        w * 0.453,
-        0.437,
-        v.edge,
-        1 if v.id in (1170, 1176, 1178) else 0,
-        12 if v.id in (1170, 1176, 1178) else 6,
-    )
-    for s in sides:
-        disk((x * 0.749 * s, a - 0.014, u - 0.117), 0.066, 0.081, CHROME, n=12)
-        disk((x * 0.749 * s, a - 0.061, u - 0.117), 0.049, 0.053, AMBER, n=11)
+    wear_face(v, a - 0.037, u - 0.31, u, h)
     if emergency:
         service_light((0, a + 0.699, h + 0.092), 1.699, ("Xec452b", "Xff6336"))
         note(emergency="fire")

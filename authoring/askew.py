@@ -19,6 +19,8 @@ CROOKED |= {517, 519, 520, 521, 522, 523, 525, 565, 568, 575, 576, 578, 580, 581
 class Askew:
     """A warp in asset space, Godot axes, for one building."""
 
+    grain = 0.8
+
     def __init__(self, ident, lo, hi, passages):
         r = Random(ident * 7919)
         self.lo, self.hi = lo, hi
@@ -72,14 +74,56 @@ class Askew:
         return p
 
 
-def cut(tris, which, columns, axis, level, offset):
+class Cab:
+    """A nose, windscreen lean and roof for one lorry, van or bus."""
+
+    grain = 0.1
+
+    def __init__(self, end, front, axle, waist, top, deck, full, **shape):
+        # Recipes face -Y; Godot faces +Z.
+        self.back, self.nose, self.axle = -end, -front, -axle
+        self.waist, self.top, self.deck, self.full = waist, top, deck, full
+        for key in ("snout", "pinch", "droop", "lean", "flare", "dome", "lift"):
+            setattr(self, key, shape.get(key, 0.0))
+
+    def planes(self):
+        yield 2, self.back
+        yield 2, self.axle
+        yield 2, (self.axle + self.nose) / 2
+        yield 2, (self.back + self.axle) / 2
+        yield 1, self.waist - 0.05
+        yield 1, self.waist + 0.045
+        for k in (0.35, 0.7, 0.9):
+            yield 1, self.waist + (self.top - self.waist) * k
+
+    def __call__(self, points):
+        p = np.array(points, np.float64)
+        x, y, z = p.T.copy()
+        depth = np.clip((z - self.back) / (self.nose - self.back), 0, 1)
+        ahead = np.clip((z - self.axle) / (self.nose - self.axle), 0, 1.25)
+        below = np.clip((self.waist + 0.045 - y) / 0.095, 0, 1)
+        ahead = ahead * below
+        t = np.clip((y - self.waist) / (self.top - self.waist), 0, 1.3)
+        # Lorry cabs stand clear of the load. A van roof runs into its body.
+        w = (z > self.back - 1e-6) * 1.0 if self.full else depth
+        p[:, 0] = x * (1 - self.pinch * ahead) * (
+            1 + w * (self.flare * t - self.dome * t**3)
+        )
+        height = np.clip((y - self.deck) / (self.waist - self.deck), 0, 1)
+        p[:, 1] = y - self.droop * ahead * height
+        p[:, 1] += self.lift * (self.top - self.waist) * t * w
+        p[:, 2] = z + self.snout * ahead + self.lean * t * depth
+        return p
+
+
+def cut(tris, which, columns, axis, level, offset, grain=0.8):
     """Split triangles where a plane crosses them, interpolating each column."""
     d = columns[0][:, axis] + offset - level
     side = d[tris] > 0
     near = np.abs(d[tris]) < 1e-4
     crossed = (side & ~near).any(1) & (~side & ~near).any(1)
     # The warp moves small trim by millimetres at most between its corners.
-    crossed &= np.ptp(columns[0][tris], axis=1).max(1) > 0.8
+    crossed &= np.ptp(columns[0][tris], axis=1).max(1) > grain
     if not crossed.any():
         return tris, which, columns
     sel, flags = tris[crossed], side[crossed]
@@ -121,7 +165,9 @@ def bend(warp, tris, which, pos, normals, rgba, uvs, origin):
     """Warp one node, returning positions relative to its own moved origin."""
     columns = [pos, normals, rgba, uvs]
     for axis, level in warp.planes():
-        tris, which, columns = cut(tris, which, columns, axis, level, origin[axis])
+        tris, which, columns = cut(
+            tris, which, columns, axis, level, origin[axis], warp.grain
+        )
     pos, normals, rgba, uvs = columns
     world = pos + origin
     moved = warp(world)
