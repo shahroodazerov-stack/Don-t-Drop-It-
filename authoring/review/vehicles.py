@@ -2,6 +2,7 @@
 
 from specialist import *
 from rig_seats import truck_seats
+from faces11 import RIGS
 
 
 def build(ident, family, index, name, fn):
@@ -36,6 +37,8 @@ def build(ident, family, index, name, fn):
 
 
 def finish(ident, family, index, name):
+    if ident in RIGS:
+        source.model.face = RIGS[ident]
     truck_seats(ident)
     if ident >= 15:
         clear_moving(

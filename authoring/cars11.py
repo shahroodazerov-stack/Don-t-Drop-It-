@@ -1,6 +1,7 @@
 """Individual body panels for Riverton's family cars and fleet saloons."""
 
 from wheels11 import *
+from faces11 import CARS
 from dataclasses import dataclass
 
 
@@ -518,6 +519,17 @@ def nose_trim(car, pos, style=0):
 
 
 def base11(car, style=0):
+    if car.ident in CARS:
+        source.model.face = dict(
+            CARS[car.ident],
+            end=car.tail,
+            front=car.nose,
+            axle=car.front - car.r - 0.06,
+            waist=car.sill + 0.02,
+            top=car.top,
+            deck=car.low,
+            full=True,
+        )
     skin0 = skins11(car)
     wheels(
         car.width,

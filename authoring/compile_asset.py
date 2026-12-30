@@ -293,9 +293,17 @@ def write_glb(out, model, path):
             model.info.get("passages", {}),
         )
 
+    nose = getattr(model, "face", None) if model.stage >= 4 else None
+    if nose:
+        warp = askew.Cab(**nose)
+
+    def bends(name):
+        # Wheels, doors and equipment keep their joints when a cab is reshaped.
+        return warp and (not nose or name == "Hull" or name.startswith("Mount_"))
+
     def home(ob):
         at = xyz(ob.matrix_world.translation)
-        if warp:
+        if bends(ob.name[5:]):
             at = [round(float(x), 6) for x in warp(np.array([at]))[0]]
         return at
 
@@ -305,7 +313,7 @@ def write_glb(out, model, path):
         nodes.append(node)
         if i:
             node["translation"] = xyz(ob.location)
-            if warp:
+            if warp and not nose or bends(name):
                 node["translation"] = [
                     round(a - b, 6) for a, b in zip(home(ob), home(ob.parent))
                 ]
@@ -358,7 +366,7 @@ def write_glb(out, model, path):
             # Full-turn parts, such as a weather vane, stay true to their axis.
             turn = model.info.get("motion", {}).get(name, {})
             low, high = turn.get("range") or (0, 0)
-            if warp and not (
+            if bends(name) and not (
                 turn.get("action") == "rot"
                 and (low is None or high is None or high - low > 180)
             ):

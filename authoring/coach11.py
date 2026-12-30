@@ -507,6 +507,8 @@ def cab(v, front=None, top=None, face="van", markers=False):
 def front_mask(v, face="van"):
     a, x = v.a, v.x
     h = 1.048 if face == "school" else v.waist - 0.203
+    if wear_face(v, a - 0.021, h, v.waist, v.z):
+        return
     style = 0 if face in ("school", "round") else 2 if face == "bus" else 1
     pair_lights(x * 0.677, a - 0.021, h - 0.019, 0.15 if style != 2 else 0.115, style)
     garnish_grille(
