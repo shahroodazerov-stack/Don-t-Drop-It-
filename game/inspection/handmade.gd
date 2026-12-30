@@ -15,7 +15,7 @@ const FINISH := {
     "Riven bark":["felt",.6,1.2,1.,0.], "Mineral":["felt",.45,1.2,1.,0.], "Earth":["weave",.42,.9,1.,0.],
     "Rolled aggregate":["card",.35,1.1,.95,0.],
     # Finishes that only the handmade models use.
-    "Wool":["yarn",.55,1.2,1.,0.], "Felt":["felt",.6,1.3,1.,0.], "Card":["card",.6,1.,.9,0.], "Sacking":["weave",.8,1.,1.,0.],
+    "Wool":["yarn",.55,1.2,1.,0.], "Felt":["felt",.6,1.3,1.,0.], "Knit":["knit",.42,1.2,1.,0.], "Card":["card",.6,1.,.9,0.], "Sacking":["weave",.8,1.,1.,0.],
 }
 static var made := {}
 

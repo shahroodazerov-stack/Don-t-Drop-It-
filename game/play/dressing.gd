@@ -24,7 +24,7 @@ const RangeView := preload("res://play/distance_view.gd")
 const Nature := preload("res://inspection/nature.gd")
 const Architecture := preload("res://inspection/architecture.gd")
 const WOODS := [
-    [730,732,737,742,745,746], [730,731,732,733,736,745], [748,749,750,751,752,739],
+    [730,731,732,737,742,741,745,746], [730,731,732,733,736,745], [748,749,750,751,752,739],
     [734,734,733,755,732,735],[840,840,843,756,757,844],[753,741,746,750,747,742],[754,733,756,753,735,750]
 ]
 const LEAVES := [
