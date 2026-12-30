@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "stuff.gdshaderinc"
 uniform vec3 height_curve; // Fixed base, tip, tip travel in local metres.
 uniform float origin_height;
 uniform bool printed;
@@ -12,7 +13,11 @@ uniform vec4 paint : source_color = vec4(1.0);
 uniform float finish = 0.78;
 uniform float metal = 0.0;
 
+varying mat3 to_view;
+
 void vertex() {
+    stuff_at=VERTEX*stuff_scale;
+    stuff_blend=stuff_weights(NORMAL);
     float h = clamp((VERTEX.y + origin_height - height_curve.x) / max(0.0001, height_curve.y - height_curve.x), 0.0, 1.0);
     float travel = h * h * (1.5 - 0.5 * h) * height_curve.z;
     float phase = wind.y + INSTANCE_CUSTOM.r;
@@ -22,12 +27,14 @@ void vertex() {
     float slope = (3.0 * h - 1.5 * h * h) * height_curve.z / max(0.0001, height_curve.y - height_curve.x);
     NORMAL.y -= dot(push, NORMAL) * slope * wave;
     NORMAL = normalize(NORMAL);
+    to_view = mat3(MODELVIEW_MATRIX);
     COLOR.rgb *= max(INSTANCE_CUSTOM.g, 0.78);
 }
 
 void fragment() {
     vec3 weave = printed ? texture(grain, UV).rgb : vec3(1.0);
-    ALBEDO = weave * COLOR.rgb * paint.rgb;
+    ALBEDO = weave * COLOR.rgb * paint.rgb * stuff_tint();
+    NORMAL = normalize(NORMAL + to_view * stuff_push() / max(length(to_view[1]), .0001));
     ROUGHNESS = finish;
     METALLIC = metal;
 }

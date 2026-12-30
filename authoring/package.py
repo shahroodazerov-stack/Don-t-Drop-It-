@@ -98,7 +98,7 @@ def check_pack(fp):
                 f"Invalid directory record for {name}")
         entries[name] = (base + offset, length, digest)
     for key in ("project.binary", "main.tscn.remap", "play/game.gdc",
-                "lettering/LilitaOne-OFL.txt", "lettering/Nunito-OFL.txt"):
+                "lettering/LondrinaSolid-OFL.txt", "lettering/Grandstander-OFL.txt"):
         require(key in entries, f"Missing {key}")
     imports = set()
     ids = []

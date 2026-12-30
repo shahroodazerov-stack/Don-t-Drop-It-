@@ -14,10 +14,13 @@ from snags import *
 from sonora import *
 from icefields import *
 from littoral import *
+import wool
 
 
 def build(ident, family, index, name, fn):
-    if ident == 730:
+    if ident in wool.TREES:
+        wool.TREES[ident]()
+    elif ident == 730:
         butter_fir()
     elif 731 <= ident <= 732:
         [cathedral, spring_pine][ident - 731]()

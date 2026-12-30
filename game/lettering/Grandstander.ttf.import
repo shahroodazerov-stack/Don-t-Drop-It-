@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bnhbgi3pq16ji"
-path="res://.godot/imported/Nunito.ttf-1b48def6ed46b66273d9eb630bb8168f.fontdata"
+uid="uid://bnvpdjy1qwmrd"
+path="res://.godot/imported/Grandstander.ttf-bf508502786dee85da909093750cd04a.fontdata"
 
 [deps]
 
-source_file="res://lettering/Nunito.ttf"
-dest_files=["res://.godot/imported/Nunito.ttf-1b48def6ed46b66273d9eb630bb8168f.fontdata"]
+source_file="res://lettering/Grandstander.ttf"
+dest_files=["res://.godot/imported/Grandstander.ttf-bf508502786dee85da909093750cd04a.fontdata"]
 
 [params]
 

@@ -94,19 +94,21 @@ func _dial(d:Drive) -> void:
     center.y+=jiggle
     var alarm:bool=d.job.kind in ["bear","quiet","live","hot","cold"]
     var row:=int(alarm)+int(host.profile.prefs.contrast)*2
-    decal(center-Vector2(150.,275.),Rect2(0.,row*80.,300.,80.))
+    decal(center-Vector2(150.,271.),Rect2(0.,row*80.,300.,80.))
     var dir:=Vector2.from_angle(needle)
-    var perp:=dir.orthogonal()
     var tip:=center+dir*(radius-7.1)
-    for k in [1.,.78]:
-        var aim:=tip+dir*(1.-float(k))*11.
-        poly(PackedVector2Array([aim,aim+(dir*27.-perp*13.)*float(k),aim+(dir*27.+perp*13.)*float(k)]),COCOA if k==1. else IVORY)
+    # A dressmaker's pin pushed through the ribbon.
+    line(tip-dir*15.+Vector2(2,3),tip+dir*18.+Vector2(2,3),SHADE,4.,true)
+    line(tip-dir*17.,tip+dir*18.,COCOA,4.6,true)
+    line(tip-dir*16.,tip+dir*18.,Color("d6dbe0"),2.4,true)
+    dot(tip+dir*20.,10.6,COCOA)
+    dot(tip+dir*20.,9.,IVORY)
     var label:="Steady"
     if cargo.holding:label="Bracing"
     if d.job.kind=="bear" or d.job.kind=="quiet" or d.job.kind=="live":
         label="Quiet" if cargo.heat<.4 else ("Hush!" if cargo.heat<.71 else "Too loud!")
         var pos:=Vector2(mid,88.)
-        pill(pos,Vector2(129.,37.),19.,trim(BLACK,.66))
+        felt(Rect2(pos-Vector2(64.5,18.5),Vector2(129.,37.)),12.,INK)
         symbol("sound",pos-Vector2(43.,0.),15.,IVORY,COCOA)
         text_at(label,pos+Vector2(10.,0.),19,IVORY)
     elif d.job.kind in ["hot","cold","haunt"]:
@@ -175,18 +177,19 @@ func _race(d:Drive,at:Vector2) -> void:
         medal="work"
     var p:=at
     var pocket:=Rect2(at,Vector2(250.,68.))
-    soft(Rect2(pocket.position+Vector2(0,2),pocket.size),21.,trim(COCOA,.55))
-    soft(pocket,21.,trim(BLACK,.72))
-    dot(p+Vector2(34,33),23.+stamp_time*10.,FOAM)
-    dot(p+Vector2(34,33),20.+stamp_time*9.,PINE if count<goal else GOLD)
-    symbol(medal,p+Vector2(34,33),15.,IVORY,PINE if count<goal else GOLD)
+    board(pocket,15.,INK,BLACK,3.)
+    var token:=Vector2.ONE*(22.+stamp_time*9.)
+    board(Rect2(p+Vector2(37,34)-token,token*2.),token.x,PINE if count<goal else GOLD,FOAM,1.,false)
+    symbol(medal,p+Vector2(37,34),13.,IVORY,PINE if count<goal else GOLD)
     var progress:="%d/%d"%[count,goal] if count<goal else str(count)
     text_at(progress,p+Vector2(70.,24.),25,IVORY if count<goal else SUN,.0,79.)
     if count>=goal:symbol("check",p+Vector2(88.+measure(progress,25),25.),10.,SUN,COCOA)
     text_at(timer(d.time_left()),p+Vector2(229.,24.),24,SUN if d.time_left()>=0 else FLAME,1.,76.)
-    line(p+Vector2(72,48),p+Vector2(228.,48),trim(CHALK,.37),5.3,true)
-    line(p+Vector2(72,48),p+Vector2(72.+d.progress()*156.,48),YOLK,5.6,true)
-    dot(p+Vector2(72.+d.progress()*156.,48),5.46,IVORY)
+    # A thread drawn through the label, with a bead for the truck.
+    dash(p+Vector2(72,49),p+Vector2(228.,49),trim(CHALK,.5),2.4,6.)
+    line(p+Vector2(72,49),p+Vector2(72.+d.progress()*156.,49),YOLK,4.6,true)
+    dot(p+Vector2(72.+d.progress()*156.,49),6.4,COCOA)
+    dot(p+Vector2(72.+d.progress()*156.,49),5.2,FOAM)
     if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2.:
         var gain:=j.split<.0
         badge(at+Vector2(121.,96.),("%+.1f s"%j.split)+"  best","clock",196.,PINE if gain else RUST,IVORY,19)
@@ -195,7 +198,7 @@ func _race(d:Drive,at:Vector2) -> void:
         var life:=d.load_state.health
         var ink:=MINT if life>=.84 else (YOLK if life>.38 else RED)
         var box:=Rect2(next,Vector2(176.,50.))
-        soft(box,15.,trim(BLACK,.63))
+        board(box,13.,INK,BLACK,3.)
         symbol("cube",next+Vector2(23.,25.),14.,IVORY,COCOA)
         text_at("%d%%"%roundi(life*100.),next+Vector2(112.,24.),19,IVORY,.0,53.)
         bar(Rect2(next+Vector2(44.,20.),Vector2(61.,10.)),life,ink,BLACK,STEEL)
@@ -304,8 +307,7 @@ func _touch_control(tag:String,p:Vector2,dim:Vector2,text:String,glyph:String,in
     drive_buttons[tag]=box
     var glow:=host.touch_held(tag) as bool
     var bg:=ink.lightened(.21) if glow else ink
-    soft(box.grow(2.),31.,trim(IVORY,.92 if glow else .64))
-    soft(box,29.,trim(bg,1. if glow else .79))
+    felt(box,29.,trim(bg,1. if glow else .86))
     if glyph:symbol(glyph,p-Vector2(0.,14. if text else .0),minf(32.,dim.y*.3),IVORY,bg)
     if text:text_at(text,p+Vector2(0.,24. if glyph else .0),21,IVORY,.5,dim.x-6.)
 
@@ -326,7 +328,7 @@ func _control_hints(d:Drive) -> void:
     if host.profile.prefs.guide or l.holding or l.brace<.997:
         var face:=SKY if l.holding else FOAM
         var rect:=Rect2(pos-Vector2(112.,32.),Vector2(224.,64.))
-        soft(rect,19.,trim(BLACK,.72))
+        board(rect,15.,INK,BLACK,3.)
         decal(pos+Vector2(-109.,-29.),Rect2(537.,48.*int(l.holding),48.,48.))
         text_at("Bracing" if l.holding else "Brace",pos+Vector2(-61.,-8.),21,face,.0,88.)
         var hint:String=host.key_name("brace")

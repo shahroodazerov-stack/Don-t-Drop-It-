@@ -5,23 +5,24 @@ const SKY := preload("res://play/daylight.gdshader")
 const GRASS := preload("res://play/pasture.gdshader")
 const WATER := preload("res://play/stream.gdshader")
 # Meadow shadow, grass tips, bare cliff, shoulders.
+const Handmade := preload("res://inspection/handmade.gd")
 const FIELDS := [
-    ["618139","bfc153","817363","cda266"],
-    ["416f43","b3b84e","887662","bb965d"],
-    ["6c9b47","d2cc64","bfb598","e4c990"],
-    ["a1bdd4","f8f6f2","798397","d4dfe6"],
-    ["c77744","f6c877","a85d49","e6a45e"],
-    ["679454","c3c872","9b7669","ae9d8b"],
-    ["627d6c","c9b77e","946c60","ac866a"]
+    ["5f7f3f","bcb75c","8b7d6c","c9a878"],
+    ["47693f","a9a04e","86776a","b58f60"],
+    ["6a8f52","c9c070","bcab90","dcc295"],
+    ["b9c9d2","f1ece0","8694a0","d9dcd8"],
+    ["bd7a4c","e6b66e","9d5a49","d9a066"],
+    ["64855a","b9b46c","957565","b39f86"],
+    ["6b7d66","bba872","8d6a5e","ab8768"]
 ]
 const SKIES := [
-    ["1d72e9","b1e4ff","fffcea","a8c1f1","c0def4"],
-    ["637acc","ffce9d","fff5be","d9979a","f1c6a9"],
-    ["027cdd","b2edfd","fffdf1","a6bbf1","b6e6ee"],
-    ["477ac6","def4ff","fffefa","b7d5e9","d1ebf5"],
-    ["387fe9","ffd599","ffedc6","e5a59b","f4c89c"],
-    ["5184df","ffe0be","fffbf4","d9b4ba","fad5b7"],
-    ["21519f","ecafa5","ffdcad","aa84a2","efc4a4"]
+    ["5b9ac4","dcebe4","fbf5e6","b3c3d2","dde8e2"],
+    ["7684b4","f5d3ab","fbeacb","c79a9b","ecc9aa"],
+    ["4f9fc0","dcefe6","fbf5e6","a9bfd0","d3e9e4"],
+    ["6d92b8","e6f0f2","fbf8f0","b8ccd9","dce9ee"],
+    ["6a9cc0","f6d8a8","fbe9c8","d3a294","f0cda2"],
+    ["7291bd","f7dfc5","fbf3e4","c9b0b2","f2d6bd"],
+    ["4f669c","eab5a6","f9dcb8","a3869c","e8c0a6"]
 ]
 const WET := ["597199","b1c6da","cfdfed","6e85a5","abbbd3"]
 const DARK := ["111344","6a67ab","848cd9","352967","474884"]
@@ -63,13 +64,17 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     sky_material.set_shader_parameter("crystal",1. if dark else .0)
     soil.shader=GRASS
     for n in 4: soil.set_shader_parameter(["low","high","stone","verge"][n],Color(field[n]))
+    for stuff in ["felt","knit"]:
+        soil.set_shader_parameter(stuff+"_shade",Handmade.shade(stuff))
+        soil.set_shader_parameter(stuff+"_normal",Handmade.normal(stuff))
     stream.shader=WATER
+    stream.set_shader_parameter("cloth",Handmade.shade("weave"))
     if snow or dark:
-        stream.set_shader_parameter("deep",Color("144885"))
-        stream.set_shader_parameter("shallows",Color("58afd2"))
+        stream.set_shader_parameter("deep",Color("2f4f78"))
+        stream.set_shader_parameter("shallows",Color("7aa6bd"))
     if zone==4:
-        stream.set_shader_parameter("deep",Color("2c676f"))
-        stream.set_shader_parameter("shallows",Color("9ce3c6"))
+        stream.set_shader_parameter("deep",Color("3a6a6c"))
+        stream.set_shader_parameter("shallows",Color("93c0a8"))
     # A job or garage can be replaced before the viewport draws it. Creating
     # a GLES sky for that world would leave its pending radiance maps unused.
     if DisplayServer.get_name()!="headless":

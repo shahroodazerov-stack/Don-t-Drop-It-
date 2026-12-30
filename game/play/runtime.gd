@@ -477,8 +477,8 @@ func orbit(pan:Vector2,step:float,raise_by:=.0) -> void:
 
 func build_licenses() -> void:
     var sections:=[["Godot Engine",Engine.get_license_text()],
-        ["Nunito",FileAccess.get_file_as_string("res://lettering/Nunito-OFL.txt")],
-        ["Lilita One",FileAccess.get_file_as_string("res://lettering/LilitaOne-OFL.txt")]]
+        ["Grandstander",FileAccess.get_file_as_string("res://lettering/Grandstander-OFL.txt")],
+        ["Londrina Solid",FileAccess.get_file_as_string("res://lettering/LondrinaSolid-OFL.txt")]]
     var notices:Dictionary=Engine.get_license_info()
     var included:={}
     for library:Dictionary in Engine.get_copyright_info():

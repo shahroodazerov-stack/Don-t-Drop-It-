@@ -2,8 +2,8 @@ shader_type spatial;
 render_mode cull_disabled,specular_schlick_ggx,diffuse_burley;
 
 uniform float seconds;
-uniform vec3 pool:source_color=vec3(.04,.67,.75);
-uniform vec3 froth:source_color=vec3(.97,1.,.99);
+uniform vec3 pool:source_color=vec3(.25,.55,.61);
+uniform vec3 froth:source_color=vec3(.96,.95,.90);
 
 float random(vec2 p) {
     vec3 h=fract(vec3(p.xyx)*vec3(.1031,.11369,.11787));
@@ -23,24 +23,25 @@ void vertex() {
         VERTEX.y+=.041*sin(seconds*4.+UV.x*6.);
     }
 }
+// A curtain of satin ribbons let down over a board, with threads running through.
 void fragment() {
     float t=seconds;
-    vec2 axis=vec2(UV.x,UV.y-t*3.36);
-    float band=wash(axis*vec2(2.76,.88));
-    float streak=wash((axis+vec2(.0,-t*.72))*vec2(7.61,1.34));
-    float thread=wash((axis+vec2(.0,t*.23))*vec2(18.6,1.79));
-    float texture_value=.48*band+.35*streak+.17*thread;
-    float shade=wash(vec2(UV.x*1.21,t*.24));
-    float base=mix(.19,.63,shade);
-    float jet=.6*smoothstep(.44,.74,texture_value)+.18*smoothstep(.56,.82,thread);
-    float foam=base+jet+.57*pow(1.-COLOR.g,6.)+.44*smoothstep(.68,1.,COLOR.g);
+    float u=UV.x*3.1;
+    float strip=floor(u), f=fract(u);
+    float id=random(vec2(strip,3.));
+    float slack=sin(UV.y*2.4-t*(2.2+id)+id*9.);
+    float bend=1.-pow(abs(f*2.-1.),2.5);
+    float foam=.16+.52*id+.16*slack;
+    float thread=smoothstep(.80,.92,wash(vec2(UV.x*17.,UV.y*.7-t*(1.6+id))));
+    foam+=.35*thread+.5*pow(1.-COLOR.g,6.);
     if(COLOR.r>.5) {
-        float weight=wash(vec2(UV.x*2.2,UV.y*2.2-t*1.26));
-        foam=.18+.65*(1.-COLOR.g)+.42*weight+.42*smoothstep(.55,.77,texture_value);
-        foam-=.56*smoothstep(.72,.97,COLOR.g);
+        // Teased wool where the ribbons land.
+        float tuft=wash(vec2(UV.x*3.2,UV.y*3.2-t*.9))*.6+wash(UV*11.)*.4;
+        foam=.35+.9*smoothstep(.30,.62,tuft)-.5*smoothstep(.72,.97,COLOR.g);
+        bend=1.;
     }
-    ALBEDO=mix(pool,froth,clamp(foam,.0,1.));
-    EMISSION=ALBEDO*.44;
-    ROUGHNESS=.37;
-    SPECULAR=.33;
+    ALBEDO=mix(pool,froth,clamp(foam,.0,1.))*mix(.62,1.,bend);
+    EMISSION=ALBEDO*.22;
+    ROUGHNESS=.45;
+    SPECULAR=.3;
 }

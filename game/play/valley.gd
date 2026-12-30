@@ -39,6 +39,7 @@ var strata := PackedInt32Array()
 var floor_value := PackedFloat32Array()
 var colors := PackedColorArray()
 var flat := PackedFloat32Array()
+var hem := PackedVector2Array() ## metres along the road, metres out from its edge
 var types := PackedInt32Array()
 var clear := PackedFloat32Array()
 var nearest := PackedInt32Array()
@@ -126,6 +127,7 @@ func _survey() -> void:
     distances.resize(n)
     distances.fill(1.e7)
     colors.resize(n)
+    hem.resize(n)
     clear.resize(n)
     clear.fill(INF)
     lake_height=height_min-(1.832 if zone==2 else 6.7)
@@ -244,6 +246,7 @@ func _vertex(point:Vector2i,index:int) -> void:
     if turnout.id and d>2.96*span and absf(s-turnout.station)<18.:
         h=turnout.level(p,d,h,span)
     floor_value[index]=h
+    hem[index]=Vector2(s,minf(verge,99.))
     colors[index]=Color(tint,1.-smoothstep(-.02,1.27,verge),dark)
 
 func _index(p:Vector2i) -> int:
@@ -320,6 +323,7 @@ func _tile(corner:Vector2i) -> void:
     var face := PackedInt32Array()
     var verts := PackedVector3Array()
     var hues := PackedColorArray()
+    var hems := PackedVector2Array()
     var normals := PackedVector3Array()
     for j in u:
         var p := corner+Vector2i(0,j)
@@ -329,6 +333,7 @@ func _tile(corner:Vector2i) -> void:
             var h := floor_value[idx]
             verts.append(Vector3(p.x*UNIT,h,p.y*UNIT))
             hues.append(colors[idx])
+            hems.append(hem[idx])
             if i<TILES and j<TILES:
                 var a := j*u+i
                 face.append_array(PackedInt32Array([a,a+1,a+u,a+1,a+u+1,a+u]))
@@ -345,6 +350,7 @@ func _tile(corner:Vector2i) -> void:
     arrays[Mesh.ARRAY_VERTEX]=verts
     arrays[Mesh.ARRAY_NORMAL]=normals
     arrays[Mesh.ARRAY_COLOR]=hues
+    arrays[Mesh.ARRAY_TEX_UV]=hems
     arrays[Mesh.ARRAY_INDEX]=face
     var mesh := ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
