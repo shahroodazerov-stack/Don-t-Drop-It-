@@ -12,6 +12,7 @@ import numpy as np
 from finish import paint
 from economy import exterior
 from layers import separate
+import askew
 import paintshop, clay as source
 
 # Surface name, roughness, metallic, opacity.
@@ -276,17 +277,43 @@ def write_glb(out, model, path):
     surface_delta = 0
     anchors = {}
     pivots = {}
+    warp = None
+    if model.seed in askew.CROOKED and model.stage >= 4:
+        corners = np.concatenate(
+            [
+                y_up(arr(ob.data.vertices, "co", 3)) + xyz(ob.matrix_world.translation)
+                for ob in out
+                if ob.type == "MESH"
+            ]
+        )
+        warp = askew.Askew(
+            model.seed,
+            corners.min(axis=0),
+            corners.max(axis=0),
+            model.info.get("passages", {}),
+        )
+
+    def home(ob):
+        at = xyz(ob.matrix_world.translation)
+        if warp:
+            at = [round(float(x), 6) for x in warp(np.array([at]))[0]]
+        return at
+
     for i, ob in enumerate(out):
         name = ob.name[5:] if i else ob.name
         node = {"name": name}
         nodes.append(node)
         if i:
             node["translation"] = xyz(ob.location)
+            if warp:
+                node["translation"] = [
+                    round(a - b, 6) for a, b in zip(home(ob), home(ob.parent))
+                ]
             nodes[out.index(ob.parent)].setdefault("children", []).append(i)
             if name.startswith("Mount_"):
-                anchors[name[6:]] = xyz(ob.matrix_world.translation)
+                anchors[name[6:]] = home(ob)
             elif name != "Hull":
-                pivots[name] = xyz(ob.matrix_world.translation)
+                pivots[name] = home(ob)
         else:
             node["extras"] = {k: ob[k] for k in ob.keys()}
         if ob.type != "MESH":
@@ -328,7 +355,24 @@ def write_glb(out, model, path):
                 tris, which, pos, normals, rgba, uvs, opaque
             )
             surface_delta += len(tris) - old_count
-            pt = pos + np.array(xyz(ob.matrix_world.translation), np.float32)
+            # Full-turn parts, such as a weather vane, stay true to their axis.
+            turn = model.info.get("motion", {}).get(name, {})
+            low, high = turn.get("range") or (0, 0)
+            if warp and not (
+                turn.get("action") == "rot"
+                and (low is None or high is None or high - low > 180)
+            ):
+                tris, which, pos, normals, rgba, uvs = askew.bend(
+                    warp,
+                    tris,
+                    which,
+                    pos,
+                    normals,
+                    rgba,
+                    uvs,
+                    np.array(xyz(ob.matrix_world.translation)),
+                )
+            pt = pos + np.array(home(ob), np.float32)
         for j, mat in enumerate(mesh.materials):
             key = mat["surface"]
             ti = tris[which == j]

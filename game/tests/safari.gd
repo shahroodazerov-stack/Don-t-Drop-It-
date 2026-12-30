@@ -28,6 +28,8 @@ func test_album()->void:
     expect(game.view=="album","back")
     game.home()
     # Unlock the story regions and use the normal loaner and route planner.
+    # The photo button stays hidden until the first job is done.
+    game.profile.scores[0]={"stars":1,"runs":1,"time":999.,"best":.8,"stamps":0}
     for zone in 6:
         for n in range(1,5):
             game.profile.scores[zone*8+n]={"stars":1,"runs":1,"time":999.,"best":.8,"stamps":0}

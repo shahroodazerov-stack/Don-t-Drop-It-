@@ -6,6 +6,8 @@
 
 Open [building_view.tscn](../game/inspection/building_view.tscn) in Godot 4 after import. Choose a **View** on the scene root, set **Travel** from 0 to 1 and press **F6**. The eleven views assemble the actual models in metre units. The studio lighting and flat apron are local to this inspection scene.
 
+Most houses, flats, shops and cabins are set a little crooked, as if cut and glued by hand. [askew.py](../authoring/askew.py) gives each building its own lean, flare, twist, roof height and sagging ridge at export. Everything below the highest usable door stays straight, so doors, stairs, lifts and vehicle bays keep their clearances. The Blender source packs hold the straight versions.
+
 | Numbers | What you can use |
 | --- | --- |
 | 0485–0504 | Houses, working doors, porch and garage openings |

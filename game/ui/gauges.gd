@@ -339,6 +339,12 @@ func _control_hints(d:Drive) -> void:
         var tutorial:="%s / %s  Steer       %s  Brake       %s  Horn       %s  View"%[host.key_name("left"),host.key_name("right"),host.key_name("brake"),host.key_name("horn"),host.key_name("camera")]
         hint_line(tutorial,Vector2(mid,h-35.))
 
+func _wild_shot(j:Journey,d:Drive) -> void:
+    var animal:int=host.profile.safari.closest(j.houses.shore.exhibits,d.s)
+    if animal and host.profile.medals(0)>0: # not while learning to drive
+        var label0:String=host.board.label(animal)
+        chip("wild_shot",Vector2(w-140.,124.),Vector2(230.,49.),label0,"photo",YOLK,COCOA,21,"Photograph "+label0)
+
 func _driving() -> void:
     var j:Journey=host.journey
     var d:=j.d
@@ -355,10 +361,7 @@ func _driving() -> void:
     if not low or handheld:
         _corner("view",Vector2(w-128.,57.),1)
         _corner("photo",Vector2(w-196.,57.),2)
-        var animal:int=host.profile.safari.closest(j.houses.shore.exhibits,d.s)
-        if animal and host.profile.medals(0)>0: # not while learning to drive
-            var label0:String=host.board.label(animal)
-            chip("wild_shot",Vector2(w-140.,124.),Vector2(230.,49.),label0,"photo",YOLK,COCOA,21,"Photograph "+label0)
+        _wild_shot(j,d)
     _control_hints(d)
     _hint(d)
 
