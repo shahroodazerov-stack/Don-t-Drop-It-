@@ -80,7 +80,7 @@ func change_filter(delta:int) -> void:
 
 func change_district(id:int) -> void:
     zone=posmod(id,Board.REGIONS.size())
-    ui.wants="job."+str(2000 if zone==Board.SPECIAL_PAGE else zone*8)
+    ui.wants="job."+str(3000 if zone==Board.SPECIAL_PAGE else zone*8)
     if ui.via_keys:ui.focus_item(ui.wants)
     mix.varied(&"page",-8.)
 

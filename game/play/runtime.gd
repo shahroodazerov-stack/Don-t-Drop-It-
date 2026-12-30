@@ -260,7 +260,7 @@ func home() -> void:
     stack.clear()
     if gallery or journey:ui.veil=.83
     if not _new_home():return
-    if not profile.available(board.all.get(order_id,board.orders[0])) or order_id>=1000 and order_id<2000:order_id=profile.selected
+    if not profile.available(board.all.get(order_id,board.orders[0])) or order_id>=1000 and order_id<3000:order_id=profile.selected
     barn.rebuild(profile.build)
     barn.display_prize()
     barn.goto(Room.HOME)
@@ -314,7 +314,7 @@ func jobs() -> void:
     barn.goto(Room.BOARD)
     if not profile.open(zone):zone=Board.page(profile.selected)
     var job:Dictionary=board.all.get(order_id,board.orders[0])
-    var key:=int(job.key) if Board.page(order_id)==zone and (order_id<56 or order_id>=2000) else (2000 if zone==Board.SPECIAL_PAGE else zone*8)
+    var key:=int(job.key) if Board.page(order_id)==zone and (order_id<56 or order_id>=3000) else (3000 if zone==Board.SPECIAL_PAGE else zone*8)
     screen("jobs","job."+str(key))
     mix.varied(&"page",-8.)
 
@@ -329,9 +329,9 @@ func activate_order(id:int,source:="garage",direct:=false) -> void:
     if not direct and not _new_home():return
     ticket_from=source
     order_id=id
-    zone=Board.page(id) if id<56 or id>=2000 else int(job.zone)
+    zone=Board.page(id) if id<56 or id>=3000 else int(job.zone)
     current_order=job
-    if id<56 or id>=2000:
+    if id<56 or id>=3000:
         profile.selected=id
         profile.save()
     loan=source=="wildlife"
@@ -413,7 +413,7 @@ func _state(state:int) -> void:
             armed=false
             screen("crash","again" if journey.d.twist else "rescue")
         Journey.PAID:
-            if current_order.key<56 or current_order.key>=2000:order_id=profile.selected
+            if current_order.key<56 or current_order.key>=3000:order_id=profile.selected
             screen("paid","next")
             if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
 

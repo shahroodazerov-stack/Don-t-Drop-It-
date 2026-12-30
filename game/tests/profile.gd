@@ -31,7 +31,10 @@ func _init() -> void:
         verify(profile.available(trip), "Dead end " + trip.title)
         var note := profile.record(trip, {"stars":3,"time":61.24,"distance":423.,"chain":8,"picked":8,"health":98.})
         verify(profile.medals(trip.key)==3 and note.cash+prior==profile.coins,trip.title)
-        verify(profile.next_order(trip.key) == (trip.key+1)%56 or trip.key==55,"Next delivery")
+        # The five handmade jobs come straight after the first one.
+        verify(profile.next_order(trip.key) == (3000 if trip.key==0 else (trip.key+1)%56) or trip.key==55,"Next delivery")
+        if trip.key==0:
+            for special in board.specials: profile.record(special,{"stars":3,"time":61.24,"distance":423.,"chain":0,"picked":0,"health":98.,"tip":120})
         verify((note.opened != -1) == (trip.key%8 == 3 and trip.zone<6),"New region")
         verify((trip.key==55)==note.ending,"One ending")
     verify(profile.finished and profile.prizes.size()==65 and profile.stars()==168, "All stars")

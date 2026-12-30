@@ -1,6 +1,6 @@
 ## Handmade jobs must be won by driving. Holding full gas never earns three stars,
 ## a careless first try usually gets something home, and practice pays.
-## godot --headless --path game -s res://tests/handmade.gd [-- 0,2000]
+## godot --headless --path game -s res://tests/handmade.gd [-- 0,3000]
 extends SceneTree
 const Board:=preload("res://play/dispatch.gd")
 const Library:=preload("res://inspection/library.gd")

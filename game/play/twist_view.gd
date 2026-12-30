@@ -467,7 +467,7 @@ func mourn() -> void:
     # Beyond the mess as the camera sees it, so neither hides the other.
     var spot:Vector3=d.frame.affine_inverse()*far
     var side:=1. if spot.x>0. else -1.
-    var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,clampf(spot.z+1.9,-3.,d.nose))
+    var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,clampf(spot.z+2.7,-3.,d.nose))
     var look:=(far-at).slide(Vector3.UP)
     if look.length()<.3:look=-d.frame.basis.z
     hero.global_transform=Transform3D(Basis.looking_at(look.normalized(),Vector3.UP,true),at)

@@ -203,7 +203,7 @@ func next_order(id := -1) -> int:
     for j in range(1,trail.size()+1):
         var key: int = trail[(start+j)%trail.size()]
         if medals(key)>0: continue
-        if key>=2000: return key
+        if key>=3000: return key
         var district := key >> 3
         if open(district) and (key%8 != 7 or count(district)>=4):
             return key
@@ -261,7 +261,7 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var opened := region if region<7 and not previous and open(region) else -1
     var ending := key==55 and not finished
     if key==55: finished=true
-    if key < 1000 or key >= 2000:
+    if key < 1000 or key >= 3000:
         selected = next_order(key)
     save()
     return {"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending}

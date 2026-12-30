@@ -280,7 +280,7 @@ func command(tag:String) -> void:
             if view=="error":quit_now()
             else:home()
         "jobs":
-            if view=="paid":zone=Board.page(journey.job.key) if journey.job.key<56 or journey.job.key>=2000 else clampi(int(journey.job.zone),0,6)
+            if view=="paid":zone=Board.page(journey.job.key) if journey.job.key<56 or journey.job.key>=3000 else clampi(int(journey.job.zone),0,6)
             jobs()
         "go","ticket":activate_order(order_id,"garage",tag=="go")
         "job":activate_order(id,view)
@@ -394,7 +394,7 @@ func command(tag:String) -> void:
         "next":
             var last:=int(journey.job.key)
             if last==55:credits(true)
-            elif last>=1000 and last<2000:
+            elif last>=1000 and last<3000:
                 catalogue("freight",ticket_from=="freight")
             else:activate_order(profile.selected,"jobs")
         _:push_warning("Unhandled menu action "+tag)

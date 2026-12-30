@@ -25,8 +25,8 @@ const TEXT := {
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
 const FLIGHT := 1.35 ## seconds a fish is in the air
-const CATCH := Vector2(.8,2.3) ## how near the tank must be, across and along
-const SHADE := Vector2(1.6,4.6)
+const CATCH := Vector2(.92,2.4) ## how near the tank must be, across and along
+const SHADE := Vector2(1.42,4.2)
 var d
 var kind := ""
 var left := FULL
@@ -226,7 +226,7 @@ func _ice(dt:float) -> void:
     var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/SHADE
     shaded=off.length()<1. or d.route.road(d.s).id in d.Course.TUNNELS
     if shaded:return
-    melt+=dt*.115
+    melt+=dt*.14
     if melt>=float(FULL-left+1)/FULL:
         d.grace=0.
         drop("melt")

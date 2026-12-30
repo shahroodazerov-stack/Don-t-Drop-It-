@@ -95,10 +95,10 @@ const SPECIALS := [
 const SPECIAL_PAGE := 7
 ## The order a new courier meets the jobs: the cake, the specials, then the career.
 static func trail() -> Array:
-    return [0]+range(2000,2000+SPECIALS.size())+range(1,56)
+    return [0]+range(3000,3000+SPECIALS.size())+range(1,56)
 ## Board page of an order.
 static func page(id: int) -> int:
-    return SPECIAL_PAGE if id>=2000 else clampi(id>>3,0,6)
+    return SPECIAL_PAGE if id>=3000 else clampi(id>>3,0,6)
 const STARTS := {210:1480,1021:1481,303:1482,267:1483,263:1484,277:1485,256:1486,230:1487,273:1488,306:1489,288:1490,337:1491,314:1492}
 const TRAILERS := {1020:86,1022:86,1023:86,1025:86,1026:86,1027:86,325:87}
 const FROM := {
@@ -135,7 +135,7 @@ func _init(library, garage) -> void:
         orders.append(job)
     for i in SPECIALS.size():
         var row: Array = SPECIALS[i]
-        var job := _new(2000+i,row[4],row[0],row[1],row[2],row[3],1,row[5],row[6],row[7])
+        var job := _new(3000+i,row[4],row[0],row[1],row[2],row[3],1,row[5],row[6],row[7])
         job.handmade = true
         job.twist = row[8]
         job.night = false
