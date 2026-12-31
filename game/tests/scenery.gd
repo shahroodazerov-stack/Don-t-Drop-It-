@@ -19,7 +19,7 @@ func expect(value:bool,label:String)->void:
 
 func inspect_all(s:Scenery)->void:
     for id:int in db.assets:
-        if not ((id>=485 and id<=594) or (id>=932 and id<=937) or (id>=1020 and id<=1111) or (id>=1270 and id<=1324)):continue
+        if not (Scenery.LAST_BRANCH.has(id) or id in [840,843] or (id>=485 and id<=594) or (id>=932 and id<=937) or (id>=1020 and id<=1111) or (id>=1270 and id<=1324)):continue
         var shape:=s.get_shape(id)
         expect(shape!=null,"missing %d"%id)
         if not shape:continue
@@ -54,6 +54,59 @@ func inspect_all(s:Scenery)->void:
         var ratio:=distance/(high-low).length()
         worst=maxf(worst,ratio)
         expect(ratio<.09,"silhouette %d changed %.3f of diagonal"%[id,ratio])
+
+func check_rooms() -> void:
+    for id in [558,583]:
+        var house:=db.instance(id)
+        var glass:=preload("res://play/windows.gd").collect(house)
+        house.free()
+        expect(glass!=null,"lit rooms "+str(id))
+        if not glass:continue
+        var data:=glass.surface_get_arrays(0)
+        var faces:PackedInt32Array=data[Mesh.ARRAY_INDEX]
+        var rooms:PackedVector2Array=data[Mesh.ARRAY_TEX_UV2]
+        var coords:PackedVector2Array=data[Mesh.ARRAY_TEX_UV]
+        var separate:={}
+        var split:=false
+        for i in range(0,faces.size(),3):
+            var pane:=rooms[faces[i]]
+            if rooms[faces[i+1]]!=pane or rooms[faces[i+2]]!=pane:split=true
+            if pane.y>.4:separate[pane]=true
+        expect(not split and separate.size()>3,"one light per pane")
+        for uv in coords:expect(uv.is_finite() and uv.x>=.0 and uv.y>=.0 and uv.x<=1. and uv.y<=1.,"glass coordinates")
+
+func check_trees(s:Scenery) -> void:
+    var valley:=preload("res://play/distance_view.gd").new()
+    valley.scenery=s
+    for id:int in Scenery.LAST_BRANCH:
+        var model:=db.instance(id)
+        var raw:MeshInstance3D=model.find_child("Hull",true,false)
+        var original:=raw.mesh as ArrayMesh
+        var shape:=s.treetop(id,original)
+        var base:=original.surface_get_array_len(0)
+        var count:=shape.surface_get_array_len(0)
+        var far:=valley._indexed(id)
+        expect(count>base and not far.is_empty(),"crown "+str(id))
+        if count>base and not far.is_empty():
+            var lods:Array=RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[])
+            var indices:=Scenery.indices(lods.back().index_data,count)
+            expect(indices.size()==s.get_shape(id).surface_get_array_index_len(0),"whole tree "+str(id))
+            var fits:=true
+            for i in indices.size():
+                if indices[i]<base or indices[i]>=count:fits=false
+            expect(fits,"last layer indices "+str(id))
+            expect(shape.surface_get_material(0)==original.surface_get_material(0),"tree paint")
+        model.free()
+    for id:int in valley.TREE_CUT:
+        var far:=valley._indexed(id)
+        var low:=INF
+        var high:=-INF
+        for i:int in far[4]:
+            low=minf(low,far[0][i].y)
+            high=maxf(high,far[0][i].y)
+        var box:=s.get_shape(id).get_aabb()
+        expect(low<box.position.y+.09 and high>box.position.y+.91*box.size.y,"distant tree "+str(id))
+    valley.free()
 
 # Two distant chapels share a surface. The second roof must index its own
 # walls, and the columns under the bell must survive the distance cut.
@@ -194,6 +247,7 @@ func check_flight() -> void:
 func run()->void:
     check_flight()
     check_skin()
+    check_rooms()
     check_yard()
     check_imprints()
     for quality in 3:
@@ -201,6 +255,7 @@ func run()->void:
         if quality==1:
             inspect_all(s)
             check_village(s)
+            check_trees(s)
         var resident:=db.instance(1066)
         resident.position=Vector3(8.,3.,-1.)
         root.add_child(resident)
@@ -218,6 +273,6 @@ func run()->void:
                 if not near_view:expect(resident.transform==p.far_node.transform,"moving root")
             p.far_node.free()
         resident.free()
-    expect(examined==263,"all variants")
+    expect(examined==285,"all variants")
     print("Scenery ",examined," meshes / ",vertices," vertices / widest relative deviation ",snappedf(worst,.0001)," / ",errors," issues")
     quit(1 if errors else 0)

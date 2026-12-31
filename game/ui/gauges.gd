@@ -372,11 +372,16 @@ func _loading() -> void:
     var j:Journey=host.journey
     if j.phase==Journey.SPILL or j.phase==Journey.PARK:return
     var pickup:=j.phase==Journey.LOADING
-    var that:=str(host.board.label(j.job.origin if pickup else j.job.end))
-    var caption:="Picking up" if pickup else "Delivering to"
-    if pickup:that=host.board.label(j.job.cargo)
-    fade(false,.226,.69)
-    text_at(caption+"   •   "+that,Vector2(mid,h-58.),32,IVORY,.5,w-500.,false,5,COCOA)
+    var item:=str(host.board.label(j.job.cargo if pickup else j.job.end))
+    var action:="Picking up" if pickup else "Delivering to"
+    var prefix:=measure(action,23)
+    var width:=minf(w*.39,prefix+measure(item,26)+67.)
+    # Keep the handoff and the courier's feet clear in the middle.
+    var p:=Vector2(23.,h-59.)
+    soft(Rect2(p-Vector2(0.,28.),Vector2(width,56.)),19.,trim(TARMAC,.93))
+    text_at(action,p+Vector2(19.,0.),23,SKY,.0)
+    dot(p+Vector2(prefix+34.,0.),3.,SKY)
+    text_at(item,p+Vector2(prefix+49.,0.),26,IVORY,.0,width-prefix-67.)
     if j.phase in [Journey.LOADING,Journey.HANDOFF]:
         chip("skip",Vector2(w-106.,h-59.),Vector2(146.,51.),"Skip","next",FOAM,COCOA,22)
 

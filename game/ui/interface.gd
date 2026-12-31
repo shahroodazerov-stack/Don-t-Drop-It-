@@ -17,11 +17,16 @@ var flash:=.0
 func new_sheet(key:String,primary:="") -> void:
     var resume_cut:=view=="photo" and key in ["paid","crash"]
     super(key,primary)
+    if key in ["garage","ticket","shop","fleet"]:
+        resize_print()
+        _room_frame()
     fx.clear()
     if resume_cut and host.journey:age=host.journey.seconds
 
 func tick(dt:float) -> void:
     step_ui(dt)
+    # A tray selection can change the open space without changing pages.
+    if view=="shop":_room_frame()
     gauges(dt)
     ttl=move_toward(ttl,0.,dt)
     flash=move_toward(flash,0.,dt*3.1)
@@ -109,6 +114,7 @@ func _opening() -> void:
 func _draw() -> void:
     if not host:return
     resize_print()
+    _room_frame()
     begin_print()
     buttons.clear()
     drive_buttons.clear()
@@ -184,6 +190,9 @@ func _toast() -> void:
         # A locked route replaces the usual district progress line.
         at=home+Vector2(0.,251.)
         available=856.
+    elif view=="shelf":
+        at=Vector2(mid,88.)
+        available=w-455.
     else:at.y-=18.*(1.-smoothstep(.0,.27,ttl))
     var width:=clampf(measure(toast,22,true)+48.,163.,available)
     var wrapped:=measure(toast,22,true)>width-31.

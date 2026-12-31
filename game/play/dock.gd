@@ -558,7 +558,7 @@ func _weigh(dt: float) -> void:
 func animate(dt: float) -> void:
     _weigh(dt)
     if greeters: greeters.advance(dt)
-    if porter and porter.hero.visible: porter.hero.advance(dt)
+    if porter and porter.hero.visible: porter.animate(dt,item)
     if reception: reception.advance(dt)
 
 func _secure(q: float) -> void:

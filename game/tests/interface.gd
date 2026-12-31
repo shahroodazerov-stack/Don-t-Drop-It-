@@ -34,6 +34,8 @@ func run() -> void:
         await rewards()
         await dispatch(true)
         await ticket_fit()
+        await catalogues()
+        await workbench()
     print("Interface ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
     game.free()
@@ -248,9 +250,9 @@ func sheet() -> void:
                 var p:=area.position+area.size*Vector2(fx,fy)
                 hit=hit and ui.target_at(p)==tag
         expect(hit,"unobstructed "+tag)
-        if game.view in ["garage","jobs","ticket"]:
+        if game.view in ["garage","jobs","ticket","freight","collection","shelf","shop","fleet"]:
             var padded:=true
-            var radius:=48. if game.view=="jobs" and ui.w<1452. else 56.
+            var radius:=48. if game.view in ["jobs","shop","fleet"] and ui.w<1452. else 56.
             for x in [-radius,.0,radius]:
                 for y in [-radius,.0,radius]:
                     var p:=area.get_center()+Vector2(x,y)
@@ -336,3 +338,123 @@ func ticket_fit() -> void:
                 clear=clear and area.has_point(room.camera.unproject_position(p)/size)
         expect(meshes>0 and clear,"full truck visible on job "+str(id))
         expect(game.ui.focus_default()=="drive","drive from ticket")
+        if id==55:
+            expect(room.on_apron and not room.lift.visible,"park the launcher outside")
+            var pad:=Rect2(-13.5,4.75,27.,25.5)
+            var parked:=not room.vehicle.wheel_groups.is_empty()
+            for wheel in room.vehicle.wheel_groups:
+                var point:Vector3=wheel.node.global_position
+                parked=parked and pad.has_point(Vector2(point.x,point.z))
+            expect(parked,"every rocket wheel sits on the pad")
+
+## Keep the six-column toy book searchable by catalogue number. The
+## clear button owns its hit area even while the text field has focus.
+func catalogues() -> void:
+    game.home()
+    await draw()
+    tap("shelf")
+    await draw()
+    if not expect(game.view=="shelf","open garage prizes"):return
+    sheet()
+    var old:=game.profile.podium
+    for id in game.matches:
+        var tag:="prize."+str(id)
+        if tag in game.ui.buttons and not id in game.profile.prizes:
+            tap(tag)
+            expect(game.profile.podium==old and game.ui.toast!="","locked prize shows a hint")
+            break
+    tap("collection")
+    await draw()
+    if not expect(game.view=="collection","open toy box from the shelf"):return
+    sheet()
+    tap("page-1")
+    await draw()
+    expect(game.page==ceili(float(game.matches.size())/game.capacity())-1,"wrap to the last page")
+    tap("search")
+    if not expect(game.typing,"start a search"):return
+    game.search_input.text_changed.emit("1021")
+    await draw()
+    expect(game.page==0 and game.matches==[1021] and "show.1021" in game.ui.buttons,"show the matching toy")
+    sheet()
+    game.search_input.text_changed.emit("A rather long phrase with no toy")
+    await draw()
+    expect(game.matches.is_empty() and not "surprise" in game.ui.buttons,"no random choice in an empty search")
+    tap("clear")
+    await draw()
+    expect(not game.typing and game.matches.size()==game.db.assets.size(),"clear and dismiss search")
+    tap("back")
+    await draw()
+    tap("jobs")
+    await draw()
+    tap("freight")
+    await draw()
+    if not expect(game.view=="freight","freight board"):return
+    sheet()
+    tap("cleared")
+    await draw()
+    expect(game.new_only,"show only new cargo")
+    tap("filter+1")
+    await draw()
+    expect(game.filter==1,"pick the next cargo category")
+
+## The tray previews for free. Only the Fit button or a deliberate drop
+## in the ring may spend coins. Cancelling a drag always leaves the preview.
+func workbench() -> void:
+    game.home()
+    game.profile.coins=20
+    var original:=int(game.profile.build.spring)
+    await draw()
+    tap("shop")
+    advance(1.)
+    await draw()
+    if not expect(game.view=="shop","workbench"):return
+    sheet()
+    tap("preview.47")
+    advance(1.)
+    await draw()
+    expect(game.part_id==47 and int(game.profile.build.spring)==original,"spring preview")
+    expect(game.cost()==260 and game.profile.coins==20,"preview costs nothing")
+    tap("fit")
+    expect(game.profile.coins==20 and int(game.profile.build.spring)==original,"no overdraft")
+    game.profile.coins=3562
+    advance(2.8)
+    await draw()
+    for cancelled in [true,false]:
+        var ui:=game.ui
+        if not expect("preview.47" in ui.buttons,"spring still in tray"):return
+        var touch:=InputEventScreenTouch.new()
+        touch.index=12
+        touch.position=ui.to_screen(ui.buttons["preview.47"].get_center())
+        touch.pressed=true
+        game._input(touch)
+        var drag:=InputEventScreenDrag.new()
+        drag.index=touch.index
+        drag.position=ui.to_screen(ui.preview_focus)
+        game._input(drag)
+        expect(game.drag,"spring follows a finger")
+        touch.pressed=false
+        touch.position=drag.position
+        touch.canceled=cancelled
+        game._input(touch)
+        if cancelled:
+            expect(game.profile.coins==3562 and int(game.profile.build.spring)==original,"cancel over the socket")
+        else:
+            expect(game.profile.coins==3302 and int(game.profile.build.spring)==47,"charge once after fitting")
+    await draw()
+    tap("fleet")
+    advance(1.)
+    await draw()
+    if expect(game.view=="fleet","vehicle shed"):sheet()
+    var previous:=int(game.profile.build.trailer)
+    game.profile.build.trailer=86
+    game.bench(false,"spring")
+    advance(1.)
+    await draw()
+    var service:=game.barn.service
+    expect(game.barn.on_apron and service.plate and service.plate.visible,"inspect a spring on the apron")
+    expect(service.up and service.stand and service.stand.visible,"support the exposed hub with a jack")
+    tap("part.paint")
+    advance(.5)
+    await draw()
+    expect(not service.up and service.stand and not service.stand.visible,"lower the truck before painting")
+    game.profile.build.trailer=previous

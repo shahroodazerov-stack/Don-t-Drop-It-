@@ -5,10 +5,14 @@ extends Node3D
 const Library := preload("res://inspection/library.gd")
 const Scenery := preload("res://play/scenery.gd")
 const CELL := 13.
+const SECTORS := 9
 const REACH := 400. ## how far the hills run past the road
 # Coarser levels can drop the window piers and belfry beneath a roof.
 const COARSE:=1.86
 const STEEPLE:=1.22
+# On the far hillside these profiles retain the feet of the trunks and
+# their crowns through one more reduction. The others lose entire limbs.
+const TREE_CUT:=[730,731,734,737,741,746,750,840,843]
 const EDGE := 60. ## the near ground is still whole here
 # Per district: how high the hills stand and how broad they roll.
 const HILLS := [26.,34.,30.,30.,11.,18.,15.]
@@ -154,7 +158,7 @@ func _out(a: float, far: float) -> Vector2:
 func _add(id: int, p: Vector2, turn: float, size: Vector3, sink := 0.) -> void:
     var pose := Transform3D(Basis(Vector3.UP,turn).scaled_local(size),Vector3(p.x,_at(p).x-sink,p.y))
     var away := p-box.get_center()
-    var key := Vector2i(id,floori(fposmod(atan2(away.x,away.y),TAU)/TAU*9.))
+    var key := Vector2i(id,floori(fposmod(atan2(away.x,away.y),TAU)/TAU*SECTORS))
     if not pots.has(key): pots[key]=[]
     pots[key].append(pose)
 
@@ -217,6 +221,9 @@ func _stand(sea: float) -> void:
             var yaw:=rng.randf()*TAU
             var size:=rng.randf_range(1.05,1.9)
             if q.distance_squared_to(glade)<14.*14.:continue
+            # In the distance a single crown fills out a clump. Break up
+            # the thinning line with the height of each neighbouring tree.
+            if k>0 and here.y>(130. if k==2 else 184.)+(size-1.46)*53.:continue
             _add(id,q,yaw,Vector3.ONE*size,.3)
 
 ## Islands and boats on the open side of the coast road.
@@ -270,17 +277,16 @@ func _indexed(id:int) -> Array:
     if shape:
         var source:=shape.surface_get_arrays(0)
         var indices:PackedInt32Array=source[Mesh.ARRAY_INDEX]
-        var threshold:=STEEPLE if id>=1270 else COARSE
+        var levels:Array=RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[])
         var bytes:=PackedByteArray()
-        for lod:Dictionary in RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[]):
-            if float(lod.edge_length)>threshold:break
-            bytes=lod.index_data
-        if not bytes.is_empty():
-            if source[Mesh.ARRAY_VERTEX].size()>65536:indices=bytes.to_int32_array()
-            else:
-                indices=PackedInt32Array()
-                indices.resize(bytes.size()/2)
-                for n in indices.size():indices[n]=bytes.decode_u16(n*2)
+        if id in TREE_CUT and not levels.is_empty():
+            bytes=levels[0].index_data
+        elif id<730 or id>=860:
+            var threshold:=STEEPLE if id>=1270 else COARSE
+            for lod:Dictionary in levels:
+                if float(lod.edge_length)>threshold:break
+                bytes=lod.index_data
+        if not bytes.is_empty():indices=Scenery.indices(bytes,source[Mesh.ARRAY_VERTEX].size())
         out=[source[Mesh.ARRAY_VERTEX],source[Mesh.ARRAY_NORMAL],source[Mesh.ARRAY_COLOR],shape.surface_get_material(0),indices]
     indexed[id]=out
     return out
@@ -291,7 +297,10 @@ func _scatter() -> void:
     for key: Vector2i in pots.keys():
         var part := _indexed(key.x)
         if not part: continue
-        var side: Array = sides.get_or_add(key.y,[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),part[3],PackedInt32Array()])
+        # A stand on a distant ridge should not pull a whole street into
+        # the frustum. Keep one surface of each kind per sector.
+        var sector:=key.y+SECTORS if key.x>=730 and key.x<860 else key.y
+        var side: Array = sides.get_or_add(sector,[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),part[3],PackedInt32Array()])
         for pose: Transform3D in pots[key]:
             var offset:int=side[0].size()
             for index:int in part[4]:side[4].append(index+offset)

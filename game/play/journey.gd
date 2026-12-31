@@ -725,7 +725,11 @@ func _draw(dt:float,alpha:=1.) -> void:
             houses.crowd.roar=false
             if mixer:mixer.varied(&"cheer",-15.,.12)
     if twist:twist.draw(dt,phase==DRIVING)
-    rig.animate(dt,lerpf(_before.risk,d.load_state.risk,alpha) if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.),d)
+    var alarm:=1. if phase in [SPILL,RECOVER] else .0
+    if phase==DRIVING:alarm=lerpf(_before.risk,d.load_state.risk,alpha)
+    elif phase==LOADING and start.porter:alarm=start.porter.stumble
+    elif phase==HANDOFF and end.porter:alarm=end.porter.stumble
+    rig.animate(dt,alarm,d)
     if is_instance_valid(crash):crash.animate(dt)
     if rig.courier and is_instance_valid(rig.courier.actor):
         # One courier. Never in the cab and on foot at once.

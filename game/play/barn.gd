@@ -66,8 +66,12 @@ var side:=.0
 var height:=.0
 var rear:=.0
 var size_hint:=Vector3.ZERO
-## The ticket supplies a safe slot in normalised screen coordinates.
+var preview_center:=Vector3.ZERO
+## Each menu supplies a clear slot in normalised screen coordinates.
 ## Use a provisional frame until the first page draw.
+var on_apron:=false
+var garage_window:=Rect2(.33,.27,.34,.56)
+var bench_window:=Rect2(.20,.15,.52,.45)
 var ticket_window:=Rect2(.46,.20,.51,.61)
 var tune:=.0
 var arrival:=.0
@@ -210,7 +214,7 @@ func rebuild(pack:Dictionary,load_id:=0) -> bool:
     rear=vehicle.rear
     side=vehicle.width
     height=vehicle.height
-    size_hint=Vector3(side,height,front-rear)
+    _measure_preview()
     contact=Contact.new()
     add_child(contact)
     contact.install(vehicle)
@@ -246,8 +250,25 @@ func goto(place:int,immediate:=false) -> void:
         Rooms.item(room,key).visible=mode not in [WORK,FLEET,TICKET]
     _pose()
 
+## The catalogue size excludes bolt-on roofs and custom work decks.
+## Include their actual bounds once per rebuild, before the player can
+## rotate the preview or remove a wheel for inspection.
+func _measure_preview() -> void:
+    var box:=AABB(Vector3(-side*.5,0.,rear),Vector3(side,height,front-rear))
+    var local:=vehicle.global_transform.affine_inverse()
+    for piece:MeshInstance3D in vehicle.find_children("*","MeshInstance3D",true,false):
+        if not piece.mesh or not piece.is_visible_in_tree():continue
+        box=box.merge((local*piece.global_transform)*piece.get_aabb())
+    # Leave room for the hovercraft's upward motion at idle.
+    if vehicle.vehicle_id==24:box.size.y+=.108
+    size_hint=box.size
+    preview_center=box.get_center()
+
+func _large_rig() -> bool:
+    return bool(preview.trailer) or size_hint.z>6.3 or size_hint.y>3.48 or size_hint.x>3.65
+
 func _desired() -> float:
-    if mode!=WORK or preview.trailer or front-rear>6.3: return .0
+    if mode!=WORK or _large_rig(): return .0
     if preview.truck in [2,15,20,21,24]: return .0
     return 1.
 
@@ -271,55 +292,97 @@ func _cover() -> void:
     eye=Vector3(.75+breath,2.45+breath*.37,8.02)
     aperture=rad_to_deg(2.*atan(tan(deg_to_rad(21.))*maxf(1.,1.78/ratio)))
 
-## Fit the assembled rig, including its load and trailer, between
-## the four edges of the preview. Each edge gives a plane in truck
-## coordinates. Opposite planes give a minimum distance and a centre.
-func _ticket_fit(aspect:float,axes:Basis,camera_axes:Basis,minimum:float) -> Vector3:
-    var slope:=tan(deg_to_rad(TICKET_FOV)*.5)
-    var a:=(ticket_window.position.x*2.-1.)*aspect*slope
-    var b:=(ticket_window.end.x*2.-1.)*aspect*slope
-    var c:=(1.-ticket_window.end.y*2.)*slope
-    var d:=(1.-ticket_window.position.y*2.)*slope
+## Fit the fully assembled rig between the on-screen controls. Each
+## edge of the preview gives a plane in truck coordinates. Opposing
+## planes determine how close the lens can get and where to centre it.
+func _preview_fit(aspect:float,axes:Basis,camera_axes:Basis,slot:Rect2) -> Vector3:
+    var slope:=tan(deg_to_rad(aperture)*.5)
+    var a:=(slot.position.x*2.-1.)*aspect*slope
+    var b:=(slot.end.x*2.-1.)*aspect*slope
+    var c:=(1.-slot.end.y*2.)*slope
+    var d:=(1.-slot.position.y*2.)*slope
     var view:=axes.transposed()*camera_axes
     var half:=size_hint*.5
     var left:=(view.x+view.z*a).abs().dot(half)
     var right:=(view.x+view.z*b).abs().dot(half)
     var lower:=(view.y+view.z*c).abs().dot(half)
     var upper:=(view.y+view.z*d).abs().dot(half)
-    var depth:=maxf(minimum,maxf((left+right)/(b-a),(lower+upper)/(d-c)))
-    var x:=(right-left-depth*distance*(a+b))*.5
-    var y:=(upper-lower-depth*distance*(c+d))*.5
+    var minimum:=maxf(6.15,size_hint.length()*.98+1.1)
+    var depth:=maxf(minimum,maxf((left+right)/(b-a),(lower+upper)/(d-c)))*distance
+    var x:=(right-left-depth*(a+b))*.5
+    var y:=(upper-lower-depth*(c+d))*.5
     return Vector3(x,y,depth)
 
+func _inspection(center:Vector3,axes:Basis,aspect:float,huge:float) -> void:
+    var slot:=bench_window
+    var angle:=.126
+    var elevation:=.151 if on_apron else .174+huge*.065
+    var lens:=41.4
+    match mode:
+        FLEET:
+            angle=.055
+            elevation=.143 if on_apron else .207
+            lens=42.6
+        TICKET:
+            angle=.08 if on_apron else -.127
+            elevation=.112 if on_apron else .207+huge*.065
+            lens=TICKET_FOV
+            slot=ticket_window
+        HOME:
+            angle=.072
+            elevation=.205
+            lens=43.86+huge*3.2
+            slot=garage_window
+    elevation=maxf(.106 if mode in [WORK,FLEET] else .015,elevation+pitch)
+    aperture=_field(lens,aspect)
+    var back:=Vector3(sin(angle)*cos(elevation),sin(elevation),cos(angle)*cos(elevation))
+    var right:=Vector3(back.z,0.,-back.x).normalized()
+    var up:=back.cross(right)
+    var fit:=_preview_fit(aspect,axes,Basis(right,up,back),slot)
+    target=center+right*fit.x+up*fit.y
+    eye=target+back*fit.z
+
+func _field(degrees:float,aspect:float) -> float:
+    return minf(74.,degrees*pow(1.49/aspect,.671)) if aspect<1.49 else degrees
+
 func _pose() -> void:
+    var oversized:=_large_rig()
+    var outside:=oversized and mode in [WORK,FLEET,TICKET,HOME]
+    if yard and on_apron!=outside:
+        # Cut between bays. A pan would pass straight through the new truck.
+        on_apron=outside
+        yard.stage(outside)
+        snap=true
+        sky.env.fog_density=.0014 if outside else .0046
     if mode==TITLE:
         _cover()
         return
-    var q:=smoothstep(.0,1.,power)
-    var h:=.6775*q
-    var is_trailer:bool=preview.trailer!=0
-    var center:=.0 if not is_trailer else minf(1.36,-rear*.38)
+    var h:=.0 if oversized else .6775*smoothstep(.0,1.,power)
     var turn:=PI-.188
-    if mode in [WORK,FLEET,TICKET]:
-        turn=(-1.105 if mode==WORK else (2.1 if mode==TICKET else -1.051))+yaw
+    match mode:
+        WORK:turn=-1.105+yaw
+        FLEET:turn=-1.051+yaw
+        TICKET:turn=(-1.135 if outside else 2.1)+yaw
+        HOME:
+            if outside:turn=.453
     var axes:=Basis(Vector3.UP,turn)
-    var offset:=Vector3(.0,.004+h,-center)
-    if is_trailer and mode in [WORK,FLEET,TICKET]:
-        offset=Vector3(0,.004,1.22)-axes.z*(front+rear)*.5
+    var offset:=Vector3(.0,.004+h,.0)
+    if oversized:
+        # Pivot the entire load over the parking lines, including its hitch.
+        offset+=Yard.APRON-axes.z*preview_center.z
     vehicle.transform=Transform3D(axes,offset)
     lift.basis=axes
-    lift.visible=power>.05
+    lift.visible=power>.05 and not oversized
     if lift.visible:
         var travel:=maxf(-.441,h-.6775)
         Motion.pose(lift,db.assets[438],"Platform",travel)
         lift.position.y=minf(.00032,h-.2365)
     contact.place(.0,h)
-    var vehicle_center:=vehicle.transform*Vector3(0,height*.5,(front+rear)*.5)
     var aspect:=get_viewport().get_visible_rect().size.aspect()
-    var adjust:=clampf(1.65/aspect,.93,2.39)
-    var comfort:=float(profile.prefs.shake)
-    var pulse:=sin(day*.371)*.026*comfort
     var huge:=clampf((front-rear-4.9)*.18,.0,1.)
+    if outside or mode in [WORK,FLEET,TICKET]:
+        _inspection(vehicle.transform*preview_center,axes,aspect,huge)
+        return
     match mode:
         BOARD:
             eye=Vector3(3.552,2.14,-1.157)
@@ -329,37 +392,13 @@ func _pose() -> void:
             eye=Vector3(-1.554,2.4,2.192)
             target=Vector3(-4.906,1.18,-.126)
             aperture=42.
-        WORK,FLEET,TICKET:
-            var angular:=.126 if mode==WORK else (-.127 if mode==TICKET else .055)
-            var elevation:=(.174 if mode==WORK else .207)+pitch+.065*huge
-            var ext:=maxf(4.93,front-rear)
-            var spread:=maxf(2.5,height+.23)
-            var dist:=maxf(ext*.966*adjust,spread*2.1)+1.98+.61*huge
-            var base:=Vector3(sin(angular)*cos(elevation),sin(elevation),cos(angular)*cos(elevation))
-            var right:=Vector3(base.z,0.,-base.x).normalized()
-            var aim:=vehicle_center
-            if mode==WORK:
-                dist=maxf(dist,height*2.82+1.22)+.74
-                var staging:=service.kind in ["spring","strap","engine","assist"] and service.id!=0
-                aim+=right*dist*(.075 if staging else .0)
-                aim.y-=.086*dist+.149*huge
-            if mode==FLEET:
-                dist+=.66
-                aim.y-=.074*dist+.115*huge
-            if mode==TICKET:
-                var up:=base.cross(right)
-                var fit:=_ticket_fit(aspect,axes,Basis(right,up,base),dist*1.18)
-                aim+=right*fit.x+up*fit.y
-                dist=fit.z
-            target=aim
-            eye=aim+base*dist*distance
-            aperture=41.4 if mode==WORK else (42.6 if mode==FLEET else TICKET_FOV)
         _:
+            var pulse:=sin(day*.371)*.026*float(profile.prefs.shake)
             var addback:=maxf(.0,(front-rear-4.83)*.449)
             eye=Vector3(.93+pulse*2.43,2.982+.51*huge+pulse,7.875+addback)
             target=Vector3(-.44+pulse,1.455+.22*huge,-.713)
             aperture=43.86+huge*3.2
-    if aspect<1.49:aperture=minf(74.,aperture*pow(1.49/aspect,.671))
+    aperture=_field(aperture,aspect)
 
 func tick(dt:float) -> void:
     day+=dt
@@ -383,7 +422,7 @@ func tick(dt:float) -> void:
         aim=camera.target.lerp(target,dt_scale)
         angle=lerpf(camera.fov,aperture,dt_scale)
     camera.set_shot(from,aim,angle)
-    service.tick(dt,camera,dragging,profile.prefs.shake)
+    service.tick(dt,camera,dragging,profile.prefs.shake,_desired()==.0)
     snap=false
     _work(dt)
     footfall.visible=hero.visible
@@ -448,7 +487,8 @@ func _welcome(dt:float) -> void:
 ## By the tailgate, turned to the bodywork for the polishing and to you for the rest.
 func beside(dt:float) -> void:
     var axes:=vehicle.basis
-    var spot:=vehicle.position+axes*Vector3(-side*.5-.46,0.,rear*.32)
+    var along:=front*.44 if on_apron else rear*.32
+    var spot:=vehicle.position+axes*Vector3(-side*.5-.46,0.,along)
     spot.y=.004
     var out:=camera.position-spot
     var goal:=atan2(axes.x.x,axes.x.z) if hero.player.assigned_animation=="polish" else atan2(out.x,out.z)

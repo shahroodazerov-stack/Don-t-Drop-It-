@@ -139,7 +139,7 @@ func _driving() -> void:
     _pile(t)
     _road_line(d,t)
     _speedometer(d,t.boost>.0)
-    round_button("view",Vector2(w-161.,57.),"eye","Change view",33.)
+    round_button("view",Vector2(w-176.,57.),"eye","Change view",33.)
     round_button("pause",Vector2(w-60.,57.),"pause","Pause",35.)
     if host.loan:_wild_shot(j,d)
     elif camera_time>.0:
@@ -184,7 +184,7 @@ func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
 func _speedometer(d:Drive,boosting:bool) -> void:
     var mph:bool=host.profile.prefs.unit==1
     var speed:=roundi(absf(d.v)*(2.23694 if mph else 3.6))
-    var p:=Vector2(w-288.,57.)
+    var p:=Vector2(w-303.,57.)
     var tone:=BUTTER if boosting else TARMAC
     var ink:=TARMAC if boosting else IVORY
     pill(p,Vector2(155.,66.),22.,tone)

@@ -172,3 +172,36 @@ func _forever(p:Vector2) -> void:
         var angle:=i*TAU/32.
         loop.append(p+Vector2(sin(angle)*24.,sin(angle*2.)*13.))
     draw_polyline(loop,BUTTER,6.,true)
+
+# Each camera fits within the same clear area on a tablet, a phone
+# with a cutout and a window. The cutout is outside page coordinates.
+func _viewport_slot(top:Vector2,lower:Vector2) -> Rect2:
+    if lower.x<=top.x or lower.y<=top.y:return Rect2(.16,.16,.68,.60)
+    var page:=get_viewport_rect().size.max(Vector2.ONE)
+    var start:=to_screen(top)/page
+    return Rect2(start,to_screen(lower)/page-start)
+
+func _docket() -> Rect2:
+    return Rect2(Vector2(maxf(40.,w*.056),cy-305.),Vector2(554.,670.))
+
+func _room_frame() -> void:
+    if not is_instance_valid(host.barn):return
+    match view:
+        "garage":
+            host.barn.garage_window=_viewport_slot(Vector2(485.,272.),Vector2(w-465.,h-122.))
+        "ticket":
+            var top:=Vector2(_docket().end.x+24.,183.)
+            var bottom:=h-(216. if host.ticket_from=="wildlife" else 155.)
+            host.barn.ticket_window=_viewport_slot(top,Vector2(w-24.,bottom))
+        "shop","fleet":
+            var fleet:=view=="fleet"
+            var stats:=fleet or bool(host.profile.prefs.guide)
+            var right:=w-31.
+            if host.part in ["spring","engine","assist","strap"] and host.part_id:
+                var focus_right:=to_page(get_viewport_rect().size*Station.Service.PART_CENTER)
+                right=focus_right.x-_display_radius(host.part)-15.
+            var top:=Vector2(294. if stats else 34.,131. if fleet else 119.)
+            host.barn.bench_window=_viewport_slot(top,Vector2(right,h-322.))
+
+func _display_radius(key:String) -> float:
+    return get_viewport_rect().size.y*Station.Service.display_radius(key)/ui_scale

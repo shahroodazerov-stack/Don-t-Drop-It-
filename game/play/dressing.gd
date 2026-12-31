@@ -479,18 +479,11 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
 ## The glass of a building as one lit sheet. It stays when the far model takes over.
 func _windows(id:int,building:Node3D) -> void:
     if not panes.has(id):
-        var tool:=SurfaceTool.new()
-        var any:=false
-        for m:MeshInstance3D in building.find_children("*","MeshInstance3D",true,false):
-            if not m.mesh: continue
-            for k in m.mesh.get_surface_count():
-                var glass:=m.mesh.surface_get_material(k)
-                if glass and "Clear glazing" in glass.resource_name:
-                    tool.append_from(m.mesh,k,Motion.transform_in_asset(building,m))
-                    any=true
-        panes[id]=tool.commit() if any else null
+        panes[id]=preload("res://play/windows.gd").collect(building)
     if not panes[id]: return
-    if not lamplight.shader: lamplight.shader=preload("res://play/window_light.gdshader")
+    if not lamplight.shader:
+        lamplight.shader=preload("res://play/window_light.gdshader")
+        lamplight.set_shader_parameter("laboratory",1. if zone==6 else .0)
     var sheet:=MeshInstance3D.new()
     sheet.mesh=panes[id]
     sheet.material_override=lamplight
@@ -997,8 +990,9 @@ func _scatter() -> void:
                     if m.mesh==null or not m.visible: continue
                     var pose := Motion.transform_in_asset(source,m)
                     var shape:Mesh=m.mesh
+                    if m.name=="Hull" and shape is ArrayMesh:shape=scenery.treetop(id,shape)
                     if id>=730 and id<800 and quality>0 and db.assets[id].has("foliage"):
-                        shape=_moving(m,pose,id)
+                        shape=_moving(shape,pose,id)
                     parts.append([shape,pose])
                 source.free()
             templates[id]=parts
@@ -1025,10 +1019,12 @@ func _scatter() -> void:
             # The birches have particularly thin branches. Keep their crowns
             # attached to the trunks, even at the lower graphics level.
             if id in [730,731,734,736,746] or id>=800:piece.lod_bias=.35 if quality else .22
-            if id==732:piece.lod_bias=.42 if quality else .31
+            if id==732:piece.lod_bias=.56 if quality else .42
             if id==745:piece.lod_bias=.72 if quality else .49
             if id in [737,738,741,742,743,744,747,751,752,753,755,756,757]:
                 piece.lod_bias=.37 if quality else .28
+            if id==747:piece.lod_bias=.47 if quality else .39
+            if id in [748,749]:piece.lod_bias=.65 if quality else .48
             piece.visibility_range_end=float(limits[key])*(.78 if not quality else 1.)
             piece.visibility_range_end_margin=3.41
             if not quality or (id>=775 and id<=800) or id==831:
@@ -1038,8 +1034,7 @@ func _scatter() -> void:
     pots.clear()
     limits.clear()
 
-func _moving(m:MeshInstance3D,pose:Transform3D,id:int) -> ArrayMesh:
-    var mesh := m.mesh as ArrayMesh
+func _moving(mesh:ArrayMesh,pose:Transform3D,id:int) -> ArrayMesh:
     var flexible := mesh.duplicate() as ArrayMesh
     var flex:Dictionary = db.assets[id].foliage
     for k in mesh.get_surface_count():

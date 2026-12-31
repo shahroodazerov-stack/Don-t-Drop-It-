@@ -232,7 +232,7 @@ func _aim(id:int,from:Vector3,to:Vector3) -> void:
     pose.basis=Basis(Quaternion(from.normalized(),to.normalized()))*pose.basis
     body.set_bone_global_pose(id,pose)
 
-func _solve(tag:String,point:Vector3,weight:float) -> void:
+func _solve(tag:String,point:Vector3,weight:float,wrist:=false) -> void:
     var s:int=_bones["Shoulder"+tag]
     var e:int=_bones["Elbow"+tag]
     var h:int=_bones["Hand"+tag]
@@ -240,7 +240,7 @@ func _solve(tag:String,point:Vector3,weight:float) -> void:
     var b:=body.get_bone_global_pose(e).origin
     var c:=body.get_bone_global_pose(h).origin
     # The palm sits a little past the wrist.
-    var goal:=c.lerp(point-(point-a).normalized()*.07,weight)
+    var goal:=c.lerp(point if wrist else point-(point-a).normalized()*.07,weight)
     var l1:=a.distance_to(b)
     var l2:=b.distance_to(c)
     var way:=goal-a

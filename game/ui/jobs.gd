@@ -121,89 +121,13 @@ func _tag_line(job:Dictionary) -> String:
     if job.zone==3 and not job.night:icon=4
     return WEATHER_NAMES[icon]
 
-func _manifest() -> void:
-    shade(.64)
-    var courier:Profile=host.profile
-    back("Career")
-    cash(Vector2(w-176,29),courier.coins)
-    section("Freight board","No unlocks needed. Pick any cargo and take it for a spin.")
-    var filter_name:String=host.filter_name()
-    var p:=home+Vector2(0,10)
-    var span:=1154.
-    var box:=Rect2(p-Vector2(span*.5,291.),Vector2(span,582.))
-    board(box,26.,PAGE)
-    var high:=p-Vector2(0.,251.)
-    round_button("filter-1",high-Vector2(189.,0.),"prev","Previous group",21.)
-    round_button("filter+1",high+Vector2(189.,0.),"next","Next group",21.)
-    text_at(filter_name,high,29,COCOA,.5,311.)
-    var search:=Rect2(high+Vector2(255,-23),Vector2(285.,46.))
-    _find(search)
-    var done:int=host.freight_done
-    badge(high-Vector2(400.,0.),"%d of 187"%done,"check",205.,PINE,IVORY,22)
-    _grid(4,3,host.matches,host.page,12,box.position+Vector2(21.,78.),Vector2(278.,164.),true)
-    page_controls(p+Vector2(0,345),164.,host.page,ceili(host.matches.size()/12.))
-    chip("random",p+Vector2(412,345),Vector2(269.,57.),"Surprise me","star",SUN,COCOA,26)
-    chip("cleared",p-Vector2(418,-345),Vector2(242.,57.),"New jobs" if not host.new_only else "Show all","check",PINE if host.new_only else FOAM,IVORY if host.new_only else COCOA)
-
-func _find(area:Rect2) -> void:
-    var lit:=register("search",area)
-    inset(area,19.,FOAM if not lit and not host.typing else IVORY)
-    symbol("search",area.position+Vector2(23.,23.),16.,UMBER,FOAM)
-    var caption:String=host.query
-    if host.typing:
-        if fmod(tm,1.)<.5:caption+="|"
-    elif caption.is_empty():caption="Search"
-    text_at(caption,area.position+Vector2(48.,23.),21,UMBER,.0,area.size.x-111.,true)
-    if host.query:
-        var x:=area.end-Vector2(24.,23.)
-        var active:=register("clear",Rect2(x-Vector2(21.,21.),Vector2(42.,42.)))
-        symbol("close",x,15.,RED if active else NUT,FOAM)
-
-func _grid(cols:int,rows:int,items:Array,index:int,span:int,origin:Vector2,cell:Vector2,job_cards:=false) -> void:
-    if items.is_empty():
-        var center:=origin+cell*Vector2(cols,rows)*.5
-        text_at("No matches",center,39)
-        text_at("Try a different group or a shorter name.",center+Vector2(0,48),22,UMBER,.5,650.,true)
-        return
-    for j in span:
-        var k:=index*span+j
-        if k>=items.size():break
-        var top:=origin+cell*Vector2(j%cols,floori(float(j)/cols))
-        var box:=Rect2(top+Vector2(6,6),cell-Vector2(12,12))
-        var p:=box.get_center()
-        var id:=int(items[k])
-        var job:Dictionary=host.board.all[id] if job_cards else {}
-        var art_id:=int(job.cargo) if job_cards else id
-        var tag:=("job." if job_cards else "show.")+str(id)
-        var on:=register(tag,box)
-        if on:selected(box,15.)
-        board(box,15.,IVORY if on else FOAM,CRUST,2.7,false)
-        stamp(art_id,p-Vector2(0.,18.),Vector2(cell.x*.713,cell.y-63.))
-        var label:String=host.board.label(art_id)
-        text_at(label,Vector2(p.x,box.end.y-29.),21,COCOA,.5,box.size.x-17.)
-        if job_cards:
-            var record:=int(host.profile.medals(id))
-            if record:
-                stars(box.position+Vector2(40.,20.),record,9.)
-            else:
-                coin(box.position+Vector2(18,19),10.)
-                text_at(str(job.pay),box.position+Vector2(34,20),16,UMBER,0.)
-            dot(Vector2(box.end.x-21.,box.position.y+19.),11.,SWATCHES[job.zone])
-        else:
-            text_at("%04d"%id,box.position+Vector2(11.,15.),15,UMBER,0.,41.,true)
-            if id in host.profile.prizes:star(Vector2(box.end.x-18,box.position.y+18),10.)
-
 func _ticket() -> void:
     var job:Dictionary=host.current_order
     var spec:Dictionary=host.spec
     var route:Road=host.route
     var player:Profile=host.profile
     var hue:Color=SWATCHES[job.zone]
-    var docket:=Rect2(Vector2(maxf(40.,w*.056),cy-305.),Vector2(554.,670.))
-    var page:=get_viewport_rect().size.max(Vector2.ONE)
-    var top:=to_screen(Vector2(docket.end.x+24.,165.))/page
-    var lower:=to_screen(Vector2(w-24.,h-(216. if host.ticket_from=="wildlife" else 155.)))/page
-    host.barn.ticket_window=Rect2(top,lower-top)
+    var docket:=_docket()
     var p:=docket.position
     var center:=Vector2(docket.get_center().x,p.y)
     var key:=int(job.key)
