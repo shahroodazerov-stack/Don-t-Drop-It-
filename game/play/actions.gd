@@ -285,6 +285,8 @@ func command(tag:String) -> void:
             jobs()
         "go","ticket":activate_order(order_id,"garage",tag=="go")
         "job":activate_order(id,view)
+        "rush":start_rush()
+        "daily":activate_order(Profile.daily_order(),"garage")
         "region":change_district(id)
         "random":draw_order()
         "freight","collection","shelf":catalogue(tag)
@@ -395,7 +397,7 @@ func command(tag:String) -> void:
         "next":
             var last:=int(journey.job.key)
             if last==55:credits(true)
-            elif last>=1000 and last<3000:
+            elif last>=1000 and last<3000 and ticket_from!="garage":
                 catalogue("freight",ticket_from=="freight")
             else:activate_order(profile.selected,"jobs")
         _:push_warning("Unhandled menu action "+tag)

@@ -81,6 +81,10 @@ func _garage() -> void:
     round_button("shelf",Vector2(140,h-60),"cup","Trophy shelf",32.)
     round_button("fleet",Vector2(221,h-60),"truck","Vehicle shed",32.)
     round_button("album",Vector2(302,h-60),"camera","Postcard album",32.)
+    if courier.medals(0)>0:
+        _goals(Vector2(29.,h-318.),300.)
+        _rush(Rect2(w-381.,h-277.,351.,73.))
+        _daily(Rect2(w-381.,h-190.,351.,73.))
     var area:=Rect2(w-381.,h-103,351.,73.)
     var hovered:=register("ticket",area.grow(3.))
     if hovered:selected(area,20.)
@@ -96,6 +100,35 @@ func _garage() -> void:
         hint_line(host.profile.save_problem,Vector2(mid,h-151.))
     if host.is_pad() and not hover:
         hint_line("D-pad   Choose     A   Select     B   Back",Vector2(mid,h-47.))
+
+## One freight order that changes at midnight. Coming back every day pays more.
+func _daily(area:Rect2) -> void:
+    var courier:Profile=host.profile
+    var job:Dictionary=host.board.all[Profile.daily_order()]
+    var finished:=courier.daily_done()
+    var lit:=register("daily",area.grow(3.))
+    if lit:selected(area,20.)
+    board(area,20.,RUST if not finished else BISCUIT,RUST.darkened(.35) if not finished else CRUST)
+    stamp(job.cargo,area.position+Vector2(41.,33.),Vector2(72.,66.))
+    var ink:=IVORY if not finished else UMBER
+    text_at("DAILY ORDER   •   DAY %d"%courier.daily_streak(),area.position+Vector2(84.,20.),16,ink,.0,240.,true)
+    text_at("Done. Back tomorrow!" if finished else job.title,area.position+Vector2(84.,46.),25,ink,.0,166.)
+    if finished:symbol("check",area.end-Vector2(33.,37.),17.,PINE,BISCUIT)
+    else:
+        coin(area.end-Vector2(84.,27.),13.)
+        text_at("+%d"%courier.daily_bonus(),area.end-Vector2(66.,27.),22,SUN,.0,60.)
+
+## One truck, no finish. The road and the load change every day.
+func _rush(area:Rect2) -> void:
+    var courier:Profile=host.profile
+    var lit:=register("rush",area.grow(3.))
+    if lit:selected(area,20.)
+    board(area,20.,INK,BLACK)
+    stamp(host.board.all[Profile.rush_order()].cargo,area.position+Vector2(41.,33.),Vector2(72.,66.))
+    text_at("HOW MANY DROPS?",area.position+Vector2(84.,20.),16,IVORY,.0,240.,true)
+    text_at("Rush hour",area.position+Vector2(84.,46.),26,SUN,.0,150.)
+    text_at("Today %d"%courier.rush_today(),area.end-Vector2(22.,53.),18,IVORY,1.,110.,true)
+    text_at("Best %d"%courier.rush.best,area.end-Vector2(22.,27.),24,IVORY,1.,110.)
 
 func _pinned_board() -> void:
     var zone:int=host.zone

@@ -79,6 +79,16 @@ const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
 const FLIGHT := 1.35 ## seconds a fish is in the air
 const CATCH := Vector2(.92,2.4) ## how near the tank must be, across and along
 const SHADE := Vector2(1.42,4.2)
+## Coins lie in lines along the way worth driving. Taking a whole line is a trick, and
+## every coin keeps the chain alive, so a good line links one trick to the next.
+const COIN_GAP := 2.3
+const LINE := 8 ## coins in a line
+## Trampolines: the launch speed, and how near the middle the truck has to be.
+const LAUNCH := 5.8
+const PAD := .95
+## Five tricks in a row light the boost. Nothing can go wrong while it burns.
+const BOOST_TIME := 3.6
+const EASE := .8 ## the last part of it slows down again
 var d
 var kind := ""
 var left := FULL
@@ -103,6 +113,19 @@ const CHAIN_TIME := 2.6
 var level := 1.
 var chain := 0
 var chain_left := 0.
+var coins: Array[Dictionary] = []
+var lines: Array[int] = [] ## coins still to take in each line, 0 when it is complete
+var streak := 0 ## coins in a row, for the pitch
+var next_coin := 0
+var pads: Array[Dictionary] = []
+var boost := 0.
+var charged := false ## earned, and waiting for a clear road
+var boosts := 0
+## Rush: the finish leads straight back to the start and every drop is harder.
+var rush := false
+var laps := 0
+var gentle := 1. ## the level of the first drop
+var top := 0. ## and its top speed
 var slide := 0.
 var shave := 0.
 var rng := RandomNumberGenerator.new()
@@ -111,7 +134,9 @@ func _init(drive) -> void:
     d=drive
     kind=d.job.twist
     level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
-    if kind=="strap":
+    gentle=level
+    top=d.speed_limit
+    if kind in ["strap","cake"]:
         d.load_state.feel=d.load_state.feel.duplicate()
     var a:float=d.route.start+34.
     var b:float=d.route.finish-34.
@@ -136,11 +161,90 @@ func _init(drive) -> void:
                 hay.append({"s":a,"x":side*rng.randf_range(.75 if kind=="fuse" else .4,1.)*LANE,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
+    _trampolines()
+    _coins()
     reset()
+
+## One big jump every so often, on straight road with nothing else going on.
+func _trampolines() -> void:
+    if kind in ["bear","fish"] or d.route.wide or d.tune.articulated or int(d.setup.trailer)>0 or d.setup.truck in [13,24]:return
+    var a:float=d.route.start+62.
+    while a<d.route.finish-45.:
+        if _open_road(a-6.,a+20.):
+            pads.append({"s":a,"x":LANE*.55*(1. if pads.size()%2 else -1.),"hit":false})
+            a+=85.
+        else:a+=3.
+
+func _open_road(from:float,to:float) -> bool:
+    for stop in d.route.stops:
+        if stop.s>from-6. and stop.s<to+22.:return false
+    for e in d.world.obstacles:
+        if e.type in ["park","animal","rolling"] and e.s>from-6. and e.s<to+8.:return false
+    for spot in hay:
+        if spot.s>from and spot.s<to:return false
+    var at:=from
+    while at<=to:
+        var part:Dictionary=d.route.road(at)
+        if d.route.is_bridge(at) or part.id in d.Course.TUNNELS or part.id>=1205 or absf(d.route.bend(at))>.022:return false
+        at+=2.
+    return true
+
+## Where a good driver would be. The coins follow it.
+func _line(at:float) -> float:
+    match kind:
+        "ice":return LANE*.8*sin((at-d.route.start)*.062)
+    var marks:Array=hay if kind in ["fuse","piano","glass"] and hay else d.route.stamps
+    for i in range(marks.size()-1,-1,-1):
+        if marks[i].s>at:continue
+        var from:=_aim(marks[i])
+        if i+1>=marks.size():return from
+        return lerpf(from,_aim(marks[i+1]),smoothstep(marks[i].s,marks[i+1].s,at))
+    return 0.
+
+func _aim(mark:Dictionary) -> float:
+    # Around a pothole, not through it.
+    if kind=="glass":return mark.x-(1. if mark.x>0. else -1.)*(d.width*.5+.7)
+    return clampf(mark.x,-LANE,LANE)
+
+func _coins() -> void:
+    var at:float=d.route.start+15.
+    var k:=0
+    while at<d.route.finish-COIN_GAP*LINE-4.:
+        var over:={}
+        for pad in pads:
+            if pad.s>at-4. and pad.s<at+COIN_GAP*LINE+4.:over=pad
+        if over:at=over.s-3.*COIN_GAP
+        var row:=[]
+        for i in LINE:
+            var s:=at+i*COIN_GAP
+            var x:float=over.x if over else _line(s)
+            # The last coins of a jump hang in the air.
+            var up:=0.
+            if over and s>over.s:
+                var t:float=(s-over.s)/12.
+                up=maxf(0.,LAUNCH*t-7.6*t*t)
+            if _blocked(s,x):break
+            row.append({"s":s,"x":x,"up":up,"line":lines.size(),"hit":false})
+        if row.size()>4:
+            coins.append_array(row)
+            lines.append(row.size())
+        k+=1
+        at+=COIN_GAP*LINE+(9. if k%3 else 17.)
+
+func _blocked(s:float,x:float) -> bool:
+    for e in d.world.obstacles:
+        if e.type in ["park","break"] and absf(e.s-s)<e.l+2. and absf(e.x-x)<e.w+.7:return true
+    for stop in d.route.stops:
+        if s>stop.s-3. and s<stop.clear+1.:return true
+    return false
 
 func reset() -> void:
     left=FULL
-    if kind=="strap":d.load_state.feel[4]=1./level
+    if rush:
+        laps=0
+        level=gentle
+        d.speed_limit=top
+    if kind in ["strap","cake"]:d.load_state.feel[4]=1./level
     tip=0.
     leap={}
     full=0.
@@ -156,7 +260,35 @@ func reset() -> void:
     goose=-INF
     cloud=Vector2(d.route.start+1.,0.)
     rng.seed=int(d.job.seed)+tries
+    _restock()
+    boost=0.
+    charged=false
+    boosts=0
+
+## Everything that was taken or hit is back on the road.
+func _restock() -> void:
     for bale in hay:bale.hit=false
+    for pad in pads:pad.hit=false
+    lines.fill(0)
+    for coin in coins:
+        coin.hit=false
+        lines[coin.line]+=1
+    next_coin=0
+    streak=0
+
+## Over the line and straight back to the first metre, a little faster every time.
+func lap() -> void:
+    laps+=1
+    level=gentle*(1.+.07*laps+.012*laps*laps)
+    d.speed_limit=top*minf(1.+.03*laps,1.4)
+    if kind in ["strap","cake"]:d.load_state.feel[4]=(1.-.1*(FULL-left))/level
+    _restock()
+    leap={}
+    goose-=d.route.distance
+    cloud.x-=d.route.distance
+    var bonus:=25*laps
+    tip+=bonus
+    d.emit("lap",[laps,bonus])
 
 static func rule(job:Dictionary) -> Array:
     if RULES.has(int(job.key)):return RULES[int(job.key)]
@@ -190,14 +322,16 @@ func pay(amount:float,why:String) -> void:
     chain_left=CHAIN_TIME
     tip+=amount*chain
     d.emit("tip",[roundi(amount)*chain,why,chain])
+    if chain==CHAIN and boost<=0.:charged=true
 
 func _unchain() -> void:
     chain=0
     chain_left=0.
+    charged=false
 
 ## Called when the load has gone too far. False means that it was the last one.
 func drop(why:="") -> bool:
-    if d.grace>0. and left>1:return true
+    if boost>0. or d.grace>0. and left>1:return true
     left-=1
     tip*=.75
     _unchain()
@@ -218,6 +352,9 @@ func pedals(gas:float,foot:float) -> Vector2:
 
 ## Extra push along the road, in m/s².
 func push() -> float:
+    if boost>EASE:return 9.
+    # Hand the truck back at a speed the next bend can take.
+    if boost>0.:return -16. if d.v>minf(d.speed_limit,d.hint_limit) else 0.
     if kind=="bear" and d.throttle<.1:return .7 # a loaded truck rolls well
     return 1.45*level if kind=="piano" else 0.
 
@@ -231,6 +368,7 @@ func horn() -> void:
 func step(dt:float) -> void:
     var l=d.load_state
     l.health=1.
+    _boost(dt)
     knock=maxf(0.,knock-dt)
     tip+=maxf(0.,d.v-6.)*dt*.9
     for e in d.requests:
@@ -241,6 +379,8 @@ func step(dt:float) -> void:
     else:
         if air>.3:pay(6.,"Big air")
         air=0.
+    _bounce()
+    _collect()
     _tricks(dt)
     match kind:
         "bear":_bear(l,dt)
@@ -258,6 +398,60 @@ func step(dt:float) -> void:
             d.grace=0.
         drop("lean")
 
+func _bounce() -> void:
+    for pad in pads:
+        if pad.hit or d.s<pad.s-.3:continue
+        pad.hit=true
+        if absf(d.x-pad.x)>PAD+d.width*.25 or d.v<4. or d.airborne:continue
+        d.airborne=true
+        d.air_time=0.
+        d.zrate+=LAUNCH
+        d.pitch_rate+=.5
+        d.emit("ramp",pad)
+
+func _collect() -> void:
+    var reach:float=d.width*.5+(1.7 if boost>0. else .2)
+    while next_coin<coins.size():
+        var coin:=coins[next_coin]
+        if coin.s>d.s+.8:return
+        next_coin+=1
+        # A coin in the air needs the truck in the air.
+        if absf(coin.x-d.x)>reach or coin.up>.35 and d.lift<.12 and boost<=0.:
+            streak=0
+            continue
+        coin.hit=true
+        streak+=1
+        tip+=2. if boost>0. else 1.
+        if chain:chain_left=maxf(chain_left,1.1)
+        d.emit("coin",[next_coin-1,streak])
+        lines[coin.line]-=1
+        if lines[coin.line]==0:pay(3.,"Full line")
+
+## Earned with a full chain. It waits for a clear road, then goes by itself.
+func _boost(dt:float) -> void:
+    var l=d.load_state
+    if boost>0.:
+        boost-=dt
+        chain_left=CHAIN_TIME
+        d.grace=maxf(d.grace,.7)
+        # The load sits as if it were glued on.
+        l.sway*=exp(-6.*dt)
+        l.spin*=exp(-6.*dt)
+        l.heat*=exp(-1.5*dt)
+        if boost<=0.:
+            boost=0.
+            _unchain()
+            d.emit("boost_end")
+        return
+    if not charged or not leap.is_empty():return
+    for g in d.world.gates:
+        if not g.passed and g.value<.99 and g.s>d.s and g.s<d.s+85.:return
+    if d.route.finish-d.s<45.:return
+    charged=false
+    boost=BOOST_TIME
+    boosts+=1
+    d.emit("boost")
+
 ## Showing off. Hold a slide, or run along the edge without touching it.
 func _tricks(dt:float) -> void:
     chain_left-=dt
@@ -274,6 +468,7 @@ func _tricks(dt:float) -> void:
     elif edge>.9:shave=0.
 
 func _bear(l,dt:float) -> void:
+    if boost>0.:return
     # Three seconds of gas is a lot. Two seconds of coasting settles her again.
     if d.throttle>.1:
         l.heat=minf(1.,l.heat+dt*.42*level*d.throttle)
@@ -282,7 +477,7 @@ func _bear(l,dt:float) -> void:
 
 func _fish(dt:float) -> void:
     if leap.is_empty():
-        if leaps.is_empty():return
+        if leaps.is_empty() or boost>0.:return
         for i in leaps.size():
             # Each spot fires once, on the tick that crosses it.
             if d.s>=leaps[i] and d.s-d.v*dt<leaps[i] and d.v>1.:
@@ -354,7 +549,7 @@ func _reached(reach:float) -> Dictionary:
     return {}
 
 func _fuse(dt:float) -> void:
-    if d.v>.5 or melt>0.:melt+=dt*.17*level
+    if boost<=0. and (d.v>.5 or melt>0.):melt+=dt*.17*level
     var pool:=_reached(.45)
     if pool and pool.on:
         melt=maxf(0.,melt-.5)
@@ -382,10 +577,11 @@ func _ice(dt:float) -> void:
         var pace:float=9.6+2.6*sin(cloud.x*.043)-clampf(ahead-2.,-6.,9.)*.75
         # and it does not run off while the truck is still getting going.
         cloud.x+=clampf(pace,0.,d.v+1.5)*dt
+        if boost>0.:cloud.x=maxf(cloud.x,d.s)
         cloud.y=LANE*.8*sin((cloud.x-d.route.start)*.062)
     var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/SHADE
     shaded=off.length()<1. or d.route.road(d.s).id in d.Course.TUNNELS
-    if shaded:return
+    if shaded or boost>0.:return
     melt+=dt*.14*level
     if melt>=float(FULL-left+1)/FULL:
         d.grace=0.

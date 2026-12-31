@@ -242,3 +242,21 @@ func tooltip() -> void:
     elif y>h-34.:y=point.y-38.
     x=clampf(x,length*.5+12.,w-length*.5-12.)
     hint_line(hint,Vector2(x,y),length)
+
+## The three goals of this rank, each with its bar. p is the top left corner.
+func _goals(p:Vector2,width:=322.) -> void:
+    var m=host.profile.missions
+    board(Rect2(p,Vector2(width,206.)),20.,FOAM,CRUST,5.)
+    text_at("Courier rank %d"%(m.rank+1),p+Vector2(20.,26.),24,COCOA,.0,190.)
+    text_at("Tips x%.1f"%m.multiplier(),p+Vector2(width-20.,26.),21,PINE,1.,110.)
+    dash(p+Vector2(18.,46.),p+Vector2(width-18.,46.),CRUST,2.,6.)
+    var goals:Array=m.current()
+    for i in 3:
+        var at:=p+Vector2(20.,66.+49.*i)
+        var have:int=m.got[i]
+        var target:int=goals[i][2]
+        var finished:bool=have>=target
+        text_at(goals[i][1],at,19,PINE if finished else COCOA,.0,width-108.,true)
+        if finished:symbol("check",at+Vector2(width-52.,6.),13.,PINE,FOAM)
+        else:text_at("%d/%d"%[have,target],at+Vector2(width-40.,0.),18,UMBER,1.,74.,true)
+        bar(Rect2(at+Vector2(0.,14.),Vector2(width-(74. if finished else 40.),9.)),clampf(float(have)/target,.0,1.),PINE if finished else SUN,BISCUIT,CRUST)

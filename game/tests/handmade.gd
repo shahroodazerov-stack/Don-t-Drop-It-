@@ -42,17 +42,21 @@ func _init() -> void:
             var got:=[]
             var seconds:=0.
             var tip:=0.
+            var boosts:=0
+            var taken:=0
             for k in 12:
                 # Every go after the first uses the instant retry.
                 d.again()
-                if d.s!=d.route.start or d.time!=0. or d.twist.left!=3 or d.picked!=0:
+                if d.s!=d.route.start or d.time!=0. or d.twist.left!=3 or d.picked!=0 or d.twist.boost>0. or d.twist.coins.any(func(c:Dictionary)->bool:return c.hit):
                     bad+=1
                     print("BAD retry leaves something behind")
                 got.append(trip(d,style,k))
                 seconds+=d.time/12.
                 tip+=d.twist.tip/12.
+                boosts+=d.twist.boosts
+                taken+=d.twist.coins.filter(func(c:Dictionary)->bool:return c.hit).size()
             row[style]=got
-            print("%d %s %s %s  %.0f s  tip %.0f"%[job.key,job.twist,style,got,seconds,tip])
+            print("%d %s %s %s  %.0f s  tip %.0f  boosts %.1f  coins %.0f of %d  jumps %d"%[job.key,job.twist,style,got,seconds,tip,boosts/12.,taken/12.,d.twist.coins.size(),d.twist.pads.size()])
         var home:=(row.casual as Array).filter(func(n:int)->bool:return n>0).size()
         # A few short or straight roads let a lead foot through. The first job and the specials never may.
         var ok:bool=(flat<3 or job.key in LEAD_FOOT) and home>=4 and (d.route.wide or row.casual.count(3)<=9 and row.sharp.count(3)>=3) and d.route.distance>200.
