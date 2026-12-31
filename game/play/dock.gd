@@ -223,7 +223,7 @@ func _landmark(stage: Vector3) -> void:
         _lamp(dest+Vector3(0,_size.y+1.17,0),Color("ffe1b6"),2.9+_size.y)
 
 func _hosts(at: Vector3, span: Vector3) -> void:
-    greeters = Greeters.new(self,int(_drive.job.key))
+    greeters = Greeters.new(self,int(_drive.job.key),true,int(_drive.job.zone))
     greeters.side = _side
     greeters.deck = at
     greeters.span = span
@@ -453,7 +453,7 @@ func complete() -> void:
 
 func settled(time:float,comfort:float) ->void:
     if not _complete or not inbound:return
-    if porter: porter.settle(time)
+    if porter: porter.settle(time,joy)
     _greet(1.,time)
     if reception:
         reception.pose(1.,time,comfort)

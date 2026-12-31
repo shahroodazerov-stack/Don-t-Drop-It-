@@ -1,6 +1,7 @@
 """Build the handmade cast: clay heads and hands, wool, felt and corduroy clothes.
 
     blender -b -P authoring/puppets.py -- [courier|groom|bride|gran|guest] [--size 2048] [--blend out.blend] [--glb out.glb]
+    blender -b -P authoring/puppets.py -- clips     (only the moves, takes seconds)
 
 Blender axes: Z up, a puppet faces -Y. `_L` is negative X, the same naming the older
 residents and the cab fitter use. Everyone shares the skeleton, clips, hands and face
@@ -1103,7 +1104,31 @@ def option(flag, default):
     return args[args.index(flag) + 1] if flag in args else default
 
 
-if __name__ == "__main__":
+def clips():
+    """The shared moves on a bare skeleton. The speck keeps importers calling it one."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rig = skeleton()
+    bm = bmesh.new()
+    for p in ((0, 0, .6), (.001, 0, .6), (0, 0, .601)):
+        bm.verts.new(p)
+    bm.faces.new(bm.verts)
+    speck = bpy.data.objects.new("Speck", bpy.data.meshes.new("Speck"))
+    bm.to_mesh(speck.data)
+    bpy.context.collection.objects.link(speck)
+    speck.parent = rig
+    for name in BONES:
+        speck.vertex_groups.new(name=name).add([0, 1, 2], 1, "REPLACE")
+    speck.modifiers.new("Skeleton", "ARMATURE").object = rig
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import puppet_motion
+    puppet_motion.animate(rig)
+    bpy.ops.export_scene.gltf(filepath=option("--glb", os.path.join(ROOT, "game/art/10_people/cast/clips.glb")), export_format="GLB",
+                              export_animation_mode="ACTIONS", export_yup=True, export_optimize_animation_size=True)
+
+
+if __name__ == "__main__" and "clips" in sys.argv:
+    clips()
+elif __name__ == "__main__":
     who = next((a for a in sys.argv if a in CAST), "courier")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     globals()[who]()
@@ -1118,10 +1143,6 @@ if __name__ == "__main__":
         ob.modifiers.new("Skeleton", "ARMATURE").object = rig
     glb = option("--glb", os.path.join(ROOT, "game/art/10_people/cast/%s.glb" % who))
     os.makedirs(os.path.dirname(glb), exist_ok=True)
-    if who == "courier":  # the rest of the cast borrows these clips at run time
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import puppet_motion
-        puppet_motion.animate(rig)
     bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_animation_mode="ACTIONS", export_morph_normal=False, export_yup=True, export_image_format="JPEG", export_jpeg_quality=92,
-                              export_animations=who == "courier", export_optimize_animation_size=True)
+                              export_animations=False)  # everyone plays clips.glb
     bpy.ops.wm.save_as_mainfile(filepath=option("--blend", os.path.join(ROOT, "authoring/blends/10_people/cast_%s.blend" % who)), compress=True)

@@ -114,25 +114,32 @@ func inside(t:float,side:float) -> Transform3D:
     hero.mood="Worry" if u<2.3 else "Happy"
     var pose:=stage*Transform3D(Basis(Vector3.BACK,rock)*table.basis,at)
     _grip(pose.origin,1.-over(u,2.35,2.6))
-    if u>2.75:_step_aside(u-2.75)
+    if u>2.75:_step_aside(u-2.75,1)
     return pose
 
 ## Out of the photograph, then celebrate. Seconds since the load was let go.
-func _step_aside(t:float) -> void:
+func _step_aside(t:float,joy:int) -> void:
     var table:=stage.affine_inverse()*shelf
     var a:=Vector3(table.origin.x,ground,table.origin.z+ARM)
-    var b:=Vector3(table.origin.x+2.55,ground,table.origin.z+.55)
+    var b:=Vector3(table.origin.x+2.1,ground,table.origin.z+1.15)
     var u:=over(t,.0,1.5)
     var yaw:=lerp_angle(PI,PI*.5,over(t,0.,.3))
     yaw=lerp_angle(yaw,-.22,over(t,1.2,1.6))
     hero.transform=stage*Transform3D(Basis(Vector3.UP,yaw),a.lerp(b,u))
     if t<1.42:_gait("walk",1.9)
-    elif t<5.3:
-        hero.play("cheer",.12)
-        hero.mood="Cheer"
-    else:
-        hero.play("clap",.3)
-        hero.mood="Happy"
+    else:party(hero,t-1.42,joy)
 
-func settle(t:float) -> void:
-    _step_aside(t+DROP-CUT-2.75)
+## The better the delivery, the bigger the show.
+static func party(who:Node3D,t:float,joy:int) -> void:
+    who.mood="Cheer" if t<8. else "Happy"
+    if joy>=3 and t<1.9:who.play("flip",.10)
+    elif joy>=3 and t<7.6:who.play("floss",.18)
+    elif joy==2 and t<2.4:who.play("cheer",.12)
+    elif joy==2 and t<7.2:who.play("disco",.2)
+    elif joy<2 and t<1.5:
+        who.play("salute",.15)
+        who.mood="Happy"
+    else:who.play("clap",.3)
+
+func settle(t:float,joy:=3) -> void:
+    _step_aside(t+DROP-CUT-2.75,joy)
