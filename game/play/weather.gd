@@ -64,6 +64,7 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     sky_material.set_shader_parameter("crystal",1. if dark else .0)
     soil.shader=GRASS
     for n in 4: soil.set_shader_parameter(["low","high","stone","verge"][n],Color(field[n]))
+    soil.set_shader_parameter("paved",[0.,0.,0.,0.,0.,3.3,0.][zone])
     for stuff in ["felt","knit"]:
         soil.set_shader_parameter(stuff+"_shade",Handmade.shade(stuff))
         soil.set_shader_parameter(stuff+"_normal",Handmade.normal(stuff))
