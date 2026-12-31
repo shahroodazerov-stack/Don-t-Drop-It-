@@ -86,7 +86,8 @@ const LINE := 8 ## coins in a line
 ## Trampolines: the launch speed, and how near the middle the truck has to be.
 const LAUNCH := 5.8
 const PAD := .95
-## Five tricks in a row light the boost. Nothing can go wrong while it burns.
+## Every fifth trick fills the boost. The player lights it: it banks the pile, and nothing
+## can go wrong while it burns.
 const BOOST_TIME := 3.6
 const EASE := .8 ## the last part of it slows down again
 var d
@@ -107,9 +108,22 @@ var cloud := Vector2.ZERO ## distance along, offset across
 var shaded := true
 var air := 0.
 var knock := 0.
-## Tricks in a row. Each one within reach of the last is worth one step more.
-const CHAIN := 5
-const CHAIN_TIME := 2.6
+## Tricks pile up winnings that are not safe yet, and each trick in a row multiplies the
+## whole pile. Easing off, a boost or the door banks it. A drop or a crash spills it.
+const CHAIN := 5 ## tricks to fill a boost
+const TOP := 10 ## and the highest the multiplier goes
+const CHAIN_TIME := 3.
+const SPILL := 8 ## coins that roll down the road after a spill, worth a part of it
+const NEAR := .8 ## metres between the truck and something it just missed
+var pile := 0.
+var fuel := 0
+var wanted := false ## the button was pressed, but the road ahead is shut
+var pressed := false
+var spilled: Array[Dictionary] = []
+var brushed := {}
+var kick := 0. ## push out of a slide, in seconds
+var at_stake := 0. ## everything that was on board when the last one went
+var finale := 0
 var level := 1.
 var chain := 0
 var chain_left := 0.
@@ -119,7 +133,7 @@ var streak := 0 ## coins in a row, for the pitch
 var next_coin := 0
 var pads: Array[Dictionary] = []
 var boost := 0.
-var charged := false ## earned, and waiting for a clear road
+var charged := false ## full, and waiting for the button
 var boosts := 0
 ## Rush: the finish leads straight back to the start and every drop is harder.
 var rush := false
@@ -127,6 +141,7 @@ var laps := 0
 var gentle := 1. ## the level of the first drop
 var top := 0. ## and its top speed
 var slide := 0.
+const LONG := 1.2 ## seconds of sliding for the big kick
 var shave := 0.
 var rng := RandomNumberGenerator.new()
 
@@ -246,6 +261,14 @@ func reset() -> void:
         d.speed_limit=top
     if kind in ["strap","cake"]:d.load_state.feel[4]=1./level
     tip=0.
+    pile=0.
+    fuel=0
+    charged=false
+    wanted=false
+    kick=0.
+    finale=0
+    spilled.clear()
+    brushed.clear()
     leap={}
     full=0.
     fright=0.
@@ -262,13 +285,14 @@ func reset() -> void:
     rng.seed=int(d.job.seed)+tries
     _restock()
     boost=0.
-    charged=false
     boosts=0
 
 ## Everything that was taken or hit is back on the road.
 func _restock() -> void:
     for bale in hay:bale.hit=false
     for pad in pads:pad.hit=false
+    brushed.clear()
+    spilled.clear()
     lines.fill(0)
     for coin in coins:
         coin.hit=false
@@ -318,23 +342,67 @@ func text(key:String) -> String:
     return words(d.job,key)
 
 func pay(amount:float,why:String) -> void:
-    chain=mini(chain+1,CHAIN)
+    chain=mini(chain+1,TOP)
     chain_left=CHAIN_TIME
-    tip+=amount*chain
-    d.emit("tip",[roundi(amount)*chain,why,chain])
-    if chain==CHAIN and boost<=0.:charged=true
+    pile+=amount
+    d.emit("tip",[ceili(amount),why,chain])
+    if boost>0. or charged:return
+    fuel+=1
+    if fuel>=CHAIN:
+        charged=true
+        d.emit("charged")
 
 func _unchain() -> void:
     chain=0
     chain_left=0.
-    charged=false
+    pile=0.
+
+func worth() -> int:
+    return roundi(pile*maxi(1,chain))
+
+## The pile is safe from here on.
+func bank(times:=1) -> void:
+    var gain:=worth()*times
+    if gain>0:
+        tip+=gain
+        d.emit("bank",[gain,chain,times])
+    _unchain()
+
+## The pile is all over the road, and some of it can be caught again.
+func _spill(lost:int) -> void:
+    _unchain()
+    spilled.clear()
+    if lost<SPILL:return
+    var side:=1. if rng.randf()<.5 else -1.
+    for i in SPILL:
+        spilled.append({"s":d.s+d.nose+9.+2.4*i,"x":side*LANE*.75*cos(i*.8),"value":ceili(lost*.6/SPILL),"hit":false})
+
+func _bust() -> void:
+    var lost:=worth()
+    _spill(lost)
+    if lost>0:d.emit("bust",lost)
+
+## Whatever is still riding when the truck gets there counts twice.
+func arrive() -> void:
+    finale=worth()*2
+    bank(2)
+
+## Space, or the big button. Lights a full boost as soon as the road allows it.
+func button(down:bool) -> void:
+    if down and not pressed and charged:wanted=true
+    pressed=down
 
 ## Called when the load has gone too far. False means that it was the last one.
 func drop(why:="") -> bool:
     if boost>0. or d.grace>0. and left>1:return true
     left-=1
+    var lost:=worth()+roundi(tip*.25)
+    at_stake=tip+worth()
     tip*=.75
-    _unchain()
+    fuel=0
+    charged=false
+    wanted=false
+    _spill(lost)
     d.clean=false
     if left<=0:
         d.fail(words(d.job,"lost")[2])
@@ -342,7 +410,7 @@ func drop(why:="") -> bool:
     d.grace=1.1
     # Fewer straps, more wobble.
     if kind=="strap":d.load_state.feel[4]=(1.-.1*(FULL-left))/level
-    d.emit("lose",[FULL-left,words(d.job,"lost")[FULL-left-1],why])
+    d.emit("lose",[FULL-left,words(d.job,"lost")[FULL-left-1],why,lost])
     return true
 
 ## The truck's own rules bend for some jobs. x is throttle, y is the brake.
@@ -352,6 +420,7 @@ func pedals(gas:float,foot:float) -> Vector2:
 
 ## Extra push along the road, in m/s².
 func push() -> float:
+    if boost<=0. and kick>0.:return 9.
     if boost>EASE:return 9.
     # Hand the truck back at a speed the next bend can take.
     if boost>0.:return -16. if d.v>minf(d.speed_limit,d.hint_limit) else 0.
@@ -372,15 +441,19 @@ func step(dt:float) -> void:
     knock=maxf(0.,knock-dt)
     tip+=maxf(0.,d.v-6.)*dt*.9
     for e in d.requests:
-        if e[0]=="stamp":pay(3.,"Stamp")
-        elif e[0] in ["edge","collision","gate"]:_unchain()
-        elif e[0]=="saved":pay(6.,"Nice save")
+        if e[0]=="stamp":pay(1.5,"Stamp")
+        elif e[0] in ["collision","gate"] or e[0]=="edge" and e[1]>.25:_bust()
+        elif e[0]=="saved":
+            if e[1]>1.02:pay(8.,"Miracle save")
+            else:pay(4.,"Nice save")
     if d.airborne:air+=dt
     else:
-        if air>.3:pay(6.,"Big air")
+        if air>.3:pay(3.,"Big air")
         air=0.
     _bounce()
+    _brush()
     _collect()
+    _regain()
     _tricks(dt)
     match kind:
         "bear":_bear(l,dt)
@@ -421,13 +494,36 @@ func _collect() -> void:
             continue
         coin.hit=true
         streak+=1
-        tip+=2. if boost>0. else 1.
+        if chain:pile+=.5 if boost>0. else .25
+        else:tip+=1.
         if chain:chain_left=maxf(chain_left,1.1)
         d.emit("coin",[next_coin-1,streak])
         lines[coin.line]-=1
-        if lines[coin.line]==0:pay(3.,"Full line")
+        if lines[coin.line]==0:pay(2.,"Full line")
 
-## Earned with a full chain. It waits for a clear road, then goes by itself.
+## Coins that fell off are worth going after.
+func _regain() -> void:
+    for i in spilled.size():
+        var coin:=spilled[i]
+        if coin.hit or d.s+d.nose<coin.s:continue
+        coin.hit=true
+        if absf(coin.x-d.x)>d.width*.5+.35 or d.airborne:continue
+        tip+=coin.value
+        d.emit("regain",[i,coin.value])
+
+## Things that very nearly went wrong. The faster and the closer, the better.
+func _brush() -> void:
+    for i in d.world.obstacles.size():
+        var e:Dictionary=d.world.obstacles[i]
+        if e.hit or brushed.has(i) or e.type not in ["traffic","park","break","rolling","animal"]:continue
+        if e.s>d.s or e.s<d.s-6.:continue
+        brushed[i]=true
+        var gap:float=absf(e.x-d.x)-e.w-d.width*.5
+        if d.v<7.5 or gap>NEAR or boost>0. and e.type=="break":continue
+        d.emit("whoosh",e)
+        pay(6. if e.type=="traffic" else 3.,"Near miss")
+
+## Never into a closed gate: it waits for that, then goes.
 func _boost(dt:float) -> void:
     var l=d.load_state
     if boost>0.:
@@ -440,32 +536,53 @@ func _boost(dt:float) -> void:
         l.heat*=exp(-1.5*dt)
         if boost<=0.:
             boost=0.
-            _unchain()
             d.emit("boost_end")
         return
-    if not charged or not leap.is_empty():return
+    if not wanted or not leap.is_empty():return
     for g in d.world.gates:
         if not g.passed and g.value<.99 and g.s>d.s and g.s<d.s+85.:return
-    if d.route.finish-d.s<45.:return
+    if d.route.finish-d.s<25.:return
     charged=false
+    wanted=false
+    fuel=0
+    bank()
     boost=BOOST_TIME
     boosts+=1
     d.emit("boost")
 
 ## Showing off. Hold a slide, or run along the edge without touching it.
 func _tricks(dt:float) -> void:
-    chain_left-=dt
-    if chain_left<=0.:_unchain()
-    if absf(d.drift)>.17 and not d.airborne:
-        slide+=dt
+    if not d.airborne:chain_left-=dt
+    if chain and chain_left<=0.:bank()
+    kick=maxf(0.,kick-dt)
+    if absf(d.drift)>.17 and not d.airborne:slide+=dt
     else:
-        if slide>.5:pay(6.,"Nice slide")
+        # Straightening up lets the wound-up wheels go.
+        if slide>.65 and d.v>5.:
+            var long:=slide>LONG
+            kick=.6 if long else .3
+            pay(6. if long else 2.5,"Long slide" if long else "Nice slide")
+            d.emit("kick",2 if long else 1)
         slide=0.
     var edge:float=d.route.width(d.s)-absf(d.x)-d.width*.5
     if edge<.18 and d.v>9. and d.time-d.last_touch>1.:
         shave+=dt
-        if shave>=.4 and shave-dt<.4:pay(6.,"Close shave")
+        if shave>=.4 and shave-dt<.4:pay(3.,"Close shave")
     elif edge>.9:shave=0.
+
+## How close the next one is to going, 0 to 1. The screen, the sound and the camera use it.
+func danger() -> float:
+    if boost>0. or d.state!=d.RUNNING:return 0.
+    var l=d.load_state
+    var worst:=smoothstep(.6,1.05,l.sway.length()) if l.feel else 0.
+    match kind:
+        "bear":worst=maxf(worst,smoothstep(.62,.95,l.heat))
+        "eggs":
+            if goose>-INF and full<=0. and fright<=0.:worst=maxf(worst,1.-smoothstep(.8,4.,d.s+d.tail-goose))
+        "fuse":worst=maxf(worst,smoothstep(.68,.95,melt))
+        "ice":
+            if not shaded:worst=maxf(worst,smoothstep(.45,.95,fposmod(melt*FULL,1.)))
+    return worst
 
 func _bear(l,dt:float) -> void:
     if boost>0.:return
@@ -491,7 +608,7 @@ func _fish(dt:float) -> void:
     var was:=leap
     leap={}
     if absf(d.x-was.x)<CATCH.x and absf(d.s-was.s)<CATCH.y:
-        pay(8.,"Caught!")
+        pay(5.,"Caught!")
         d.emit("catch",was)
     else:
         d.emit("miss_fish",was)
@@ -549,11 +666,12 @@ func _reached(reach:float) -> Dictionary:
     return {}
 
 func _fuse(dt:float) -> void:
-    if boost<=0. and (d.v>.5 or melt>0.):melt+=dt*.17*level
+    # It is lit in sight of the first puddle, so nobody loses one before they can do anything.
+    if boost<=0. and (not hay or d.s>hay[0].s-32.):melt+=dt*.17*level
     var pool:=_reached(.45)
     if pool and pool.on:
         melt=maxf(0.,melt-.5)
-        pay(3.,"Splash")
+        pay(2.,"Splash")
         d.emit("puddle",pool)
     if melt>=1.:
         melt=.25
@@ -564,7 +682,7 @@ func _glass() -> void:
     var hole:=_reached(-.4+.3*level)
     if not hole:return
     if not hole.on:
-        pay(3.,"Dodged")
+        pay(2.,"Dodged")
         return
     d.emit("pothole",hole)
     d.pitch_rate-=.45
@@ -588,4 +706,4 @@ func _ice(dt:float) -> void:
         drop("melt")
 
 func result() -> Dictionary:
-    return {"stars":clampi(left,1,FULL),"tip":roundi(tip),"line":words(d.job,"said")[clampi(left,1,FULL)]}
+    return {"stars":clampi(left,1,FULL),"tip":roundi(tip),"finale":finale,"line":words(d.job,"said")[clampi(left,1,FULL)]}

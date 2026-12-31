@@ -116,6 +116,7 @@ func pace(dt:float) -> void:
         if l.feel and l.sway.dot(l.spin)>0.:
             goal=lerpf(1.,.45,smoothstep(.74,.95,l.sway.length()/Drive.Balance.FALL))
         if twist and not d.twist.leap.is_empty():goal=minf(goal,.72)
+    elif phase==PARK and seconds<.16 and twist:goal=.3 # one breath over the line
     elif phase==SPILL and not hit:goal=.6 if _sliding>.0 else .85
     tempo=move_toward(maxf(tempo,.3),goal,dt*5.)
     if _freeze>.0:
@@ -495,6 +496,14 @@ func _events() -> void:
                 camera.shake(.5)
                 camera.punch=4.
             "catch":camera.punch=4.
+            "bust":
+                camera.shake(.45)
+                _freeze=maxf(_freeze,.06)
+            "bank":camera.punch=maxf(camera.punch,1.5+.3*value[1])
+            "kick":camera.punch=-3.*value
+            "whoosh":
+                camera.shake(.24)
+                camera.punch=maxf(camera.punch,2.)
             "lap":
                 camera.snap=true
                 road.reset()
@@ -532,6 +541,7 @@ func _events() -> void:
             "rut":camera.jolt(float(value)*1.3)
             "saved":
                 camera.punch=5.
+                if twist and value>1.02:_freeze=.08
                 if is_instance_valid(rig.cargo):effects.spark(rig.cargo.global_transform*rig.cargo_center+Vector3.UP*rig.height*.3,16)
             "collision","gate","near":
                 camera.shake(.57 if key!="near" else .36)

@@ -19,7 +19,7 @@ func trip(d:Drive,style:String,seed0:=0) -> int:
     var hand:=Player.new(style,seed0+7)
     while d.state==Drive.RUNNING and d.time<150.:
         hand.read(d,DT)
-        d.tick(DT,hand.gas,hand.brake,hand.steer,false,hand.horn)
+        d.tick(DT,hand.gas,hand.brake,hand.steer,hand.fire,hand.horn)
         d.requests.clear()
     return d.twist.left if d.state==Drive.ARRIVED else 0
 

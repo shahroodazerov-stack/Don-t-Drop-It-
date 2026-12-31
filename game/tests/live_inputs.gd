@@ -132,9 +132,11 @@ func drive() -> void:
     await play_for(.133)
     verify(game.bindings.steer()<-.8,"arrow steering")
     send(KEY_LEFT,false)
+    d.twist.pay(3.,"Test")
+    d.twist.charged=true
     send(KEY_SPACE,true)
     await play_for(.35)
-    verify(d.load_state.holding and d.load_state.brace<.99,"brace")
+    verify(d.twist.boosts==1 and d.twist.tip>=3.,"boost banks the pile")
     send(KEY_SPACE,false)
     send(KEY_H,true)
     await play_for(.391)

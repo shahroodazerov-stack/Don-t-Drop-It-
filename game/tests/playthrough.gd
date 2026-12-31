@@ -72,7 +72,7 @@ func _process(dt:float) -> bool:
             if rest<1.2:return false
             if hand is Player:hand.read(d,dt)
             else:hand.read(d)
-            drive({KEY_W:hand.gas>.3,KEY_S:hand.brake>.3,KEY_A:hand.steer< -.3,KEY_D:hand.steer>.3,KEY_H:hand.horn})
+            drive({KEY_W:hand.gas>.3,KEY_S:hand.brake>.3,KEY_A:hand.steer< -.3,KEY_D:hand.steer>.3,KEY_H:hand.horn,KEY_SPACE:hand.fire})
         "opening","garage","ticket","jobs","paid","pause":
             # A person reads for a moment, then presses the big button.
             if rest>(5. if view=="paid" else 3.):

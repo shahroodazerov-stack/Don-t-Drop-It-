@@ -59,6 +59,8 @@ var tractor_angle := .0
 var trailer_pitch := .0
 ## Radians the tail hangs out in a fast bend. Looks only, the line is unchanged.
 var drift := .0
+## Which way the player is holding a slide: tap the brake while turning, straighten up to stop.
+var sliding := .0
 var yaw_goal := .0
 var height_front := .0
 var height_back := .0
@@ -193,6 +195,8 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     var prior_v := v
     var prior_s := s
     if twist:
+        twist.button(grip)
+        grip = false
         var feet := twist.pedals(gas,foot)
         gas = feet.x
         foot = feet.y
@@ -208,6 +212,8 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     if aid<80. and throttle>0.:
         control=maxf(control,clampf((v-aid-.39)*.315,0.,.8))
         throttle*=pacer
+    _slide(control)
+    if sliding: control*=.25
     _acceleration(dt,control,handbrake)
     _turn(dt,grip)
     if state!=RUNNING: return
@@ -249,6 +255,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
         if arc.lost:
             fail(arc.broken)
             return
+        if twist: twist.arrive()
         state = ARRIVED
         emit("arrived",result())
 
@@ -333,6 +340,14 @@ func _acceleration(dt:float, stop:float, park:bool) -> void:
 func grip_requested() -> bool:
     return load_state.holding and v>9.
 
+func _slide(foot:float) -> void:
+    if not twist or route.wide or tune.articulated or airborne:
+        sliding = 0.
+    elif sliding:
+        if input_axis*sliding<.3 or v<6.: sliding = 0.
+    elif foot>.3 and absf(input_axis)>.5 and v>8.:
+        sliding = signf(input_axis)
+
 func _turn(dt:float,grip:bool) -> void:
     var road_turn := route.bend(s,clampf(1.98+absf(v)*.119,2.,4.2))
     var wheelbase := maxf(axles.x-axles.y,1.25)
@@ -354,7 +369,7 @@ func _turn(dt:float,grip:bool) -> void:
         var rate := 9. if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 4.6
         wheel = move_toward(wheel,input_axis,dt*rate)
         command = wheel*(.55+.45*absf(wheel))
-        max_turn = minf(max_turn,atan(wheelbase*7.4/maxf(9.,speed*speed)))
+        max_turn = minf(max_turn,atan(wheelbase*(10.6 if sliding else 7.4)/maxf(9.,speed*speed)))
     if steering_assist == TRAINING:
         max_turn *= .86
     var desired := atan(road_turn*wheelbase)*assist + max_turn*command
@@ -380,6 +395,7 @@ func _turn(dt:float,grip:bool) -> void:
     if twist:
         # The tail steps out when the truck is thrown at a bend, and catches again.
         var loose := smoothstep(5.2,10.,absf(measured))*signf(measured)*(0. if airborne else .3)
+        if sliding: loose = .47*sliding
         drift = lerpf(drift,loose,1.-exp(-dt*(5. if absf(loose)>absf(drift) else 7.5)))
     side_speed = lerpf(side_speed,force*.33+slide,1.-exp(-dt*5.5*damp))
     var ds := v*cos(yaw)/maxf(.58,1.-x*road_turn)
@@ -617,7 +633,7 @@ func _encounters(dt:float,previous:float) -> void:
             # Straight through it. That is what a boost is for.
             e.hit=true
             e.hit_time=time
-            twist.pay(4.,"Smash")
+            twist.pay(2.,"Smash")
             emit("smash",e)
             continue
         if absf(v)<.21 or grace>.0: continue

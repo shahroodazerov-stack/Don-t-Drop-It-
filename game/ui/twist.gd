@@ -13,6 +13,9 @@ var goal_time:=9.
 var rank_time:=9.
 var rank_bonus:=0
 var lap_time:=9.
+var note_text:=""
+var note_safe:=true
+var note_time:=9.
 
 func _rules() -> Rules:
     var j:Journey=host.journey
@@ -27,10 +30,14 @@ func delivery_notice(what:String,details) -> void:
             lost_time=.0
             incident=.396
             say(details[1],RUST,2.1)
+            if details[3]>0:_note("-%d"%details[3],false)
         "tip":
-            tip_note="+%d  %s"%[details[0],details[1]]
+            tip_note="%s  +%d"%[details[1],details[0]]
             tip_time=1.5
         "coin":coin_time=.16
+        "bank":_note("+%d"%details[0],true)
+        "bust":_note("-%d"%details,false)
+        "regain":coin_time=.16
         "lap":lap_time=.0
         "boost":
             blaze=1.
@@ -47,6 +54,12 @@ func delivery_notice(what:String,details) -> void:
             tip_time=.0
             signal_time=.0
             lost_time=9.
+            note_time=9.
+
+func _note(words:String,safe:bool) -> void:
+    note_text=words
+    note_safe=safe
+    note_time=.0
 
 ## One of the three goals was just finished.
 func goal(words:String) -> void:
@@ -59,6 +72,7 @@ func gauges(dt:float) -> void:
     lap_time+=dt
     rank_time+=dt
     lost_time+=dt
+    note_time+=dt
     tip_time=maxf(.0,tip_time-dt)
     coin_time=maxf(.0,coin_time-dt)
     blaze=maxf(.0,blaze-dt*.8)
@@ -121,6 +135,11 @@ func _driving() -> void:
     if incident>.0:
         fade(true,.29,incident*.46)
         fade(false,.27,incident*.68)
+    var fear:=t.danger()
+    if fear>.0:
+        # The edges close in with every heartbeat.
+        var pulse:=fear*(.55+.45*sin(age*(9.+7.*fear)))*float(host.profile.prefs.shake)
+        for top in [true,false]:fade(top,.2+.1*fear,.62*pulse)
     if t.tries==0 and d.time<3.4 and t.boost<=.0:
         _briefing(t)
     # What is left, and what it is worth.
@@ -144,8 +163,9 @@ func _driving() -> void:
     if t.boost>.0:_boosting(t)
     _goal_card()
     if t.rush:_laps(t)
-    if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
+    _pile(t,fear)
+    _booster(t)
     _corner("pause",Vector2(w-56.,57.),0)
     # On a wildlife trail the animal is the errand, so its button stays.
     if host.loan:_wild_shot(j,d)
@@ -164,23 +184,58 @@ func _boosting(t:Rules) -> void:
         var near:=h*(.52+.12*sin(i*3.1+floorf(age*18.)))
         poly(PackedVector2Array([home0+way*near,home0+way.rotated(.016)*h*1.2,home0+way.rotated(-.016)*h*1.2]),trim(IVORY,.34*fade_in*peak))
     var pop:=1.+.5*blaze*blaze+.03*sin(age*30.)*peak
-    var p:=Vector2(mid,h*.2)
+    var p:=Vector2(mid,h*.29)
     turn(p,-.05,pop)
     text_at("BOOST!",Vector2(0.,5.),74,COCOA,.5,500.,false,20,COCOA)
     text_at("BOOST!",Vector2.ZERO,74,SUN.lerp(FLAME,.5+.5*sin(age*16.)),.5,500.,false,9,Color("7a2314"))
     begin_print()
     bar(Rect2(p+Vector2(-120.,48.),Vector2(240.,12.)),t.boost/Rules.BOOST_TIME,FLAME,BLACK,STEEL)
 
-## How many tricks in a row, and how long is left to add another.
-func _chain(t:Rules,p:Vector2) -> void:
-    var hot:=float(t.chain)/Rules.CHAIN
-    var hue:=SUN.lerp(FLAME,hot)
-    var r:=23.+3.*hot+5.*smoothstep(1.2,1.5,tip_time)
-    dot(p,r+5.,INK)
-    arc(p,r,-PI*.5,-PI*.5+TAU*clampf(t.chain_left/Rules.CHAIN_TIME,0.,1.),hue,6.,true)
-    text_at("x%d"%t.chain,p,roundi(r*1.05),hue)
-    # Say what the ring is for, until it has been used once.
-    if t.boosts==0:text_at("Boost next!" if t.chain>=Rules.CHAIN-1 else "x5 = boost",p+Vector2(0.,r+24.),21,IVORY,.5,150.,false,6,COCOA)
+## The winnings that are not safe yet, how far they are multiplied and how long before they
+## bank themselves. It reddens and shakes when the load is about to take them along.
+func _pile(t:Rules,fear:float) -> void:
+    var p:=Vector2(mid,122.)
+    if note_time<1.:
+        # Safe ones fly to the purse. Lost ones drop off the screen.
+        var u:=note_time
+        var at:=p.lerp(Vector2(330.,55.),smoothstep(.12,.55,u)) if note_safe else p+Vector2(30.*u,-190.*u+760.*u*u)
+        var alpha:=1.-smoothstep(.5,.62,u) if note_safe else 1.-smoothstep(.75,1.,u)
+        if not note_safe:turn(at,.5*u)
+        text_at(note_text,Vector2.ZERO if not note_safe else at,roundi(56.*(1.+.3*maxf(.0,1.-u*7.)) if not note_safe else lerpf(54.,30.,smoothstep(.12,.55,u))),
+            trim(Color("ff5a3c") if not note_safe else SUN,alpha),.5,600.,false,14,trim(COCOA,alpha))
+        begin_print()
+    if t.chain<1 or t.worth()<1 or note_time<.4:return
+    var shake:=float(host.profile.prefs.shake)*fear*Vector2(sin(age*61.),cos(age*53.))*6.
+    p+=shake
+    var hot:=float(t.chain)/Rules.TOP
+    var pop:=1.+.22*smoothstep(1.2,1.5,tip_time)+.12*hot
+    var words:=str(t.worth())
+    var size:=roundi(50.*pop)
+    var hue:=IVORY.lerp(SUN,minf(1.,hot*2.)).lerp(Color("ff5a3c"),fear)
+    var width:=measure(words,size)
+    text_at(words,p+Vector2(-26.,0.),size,hue,.5,400.,false,13,COCOA)
+    var q:=p+Vector2(width*.5+18.,0.)
+    var r:=24.+5.*hot
+    dot(q,r+5.,INK)
+    arc(q,r,-PI*.5,-PI*.5+TAU*clampf(t.chain_left/Rules.CHAIN_TIME,0.,1.),SUN.lerp(FLAME,hot),6.,true)
+    text_at("x%d"%t.chain,q,roundi(r*1.02),SUN.lerp(FLAME,hot),.5,60.)
+
+## Five tricks fill it. Then it is the player's to spend: now, or when the load is going.
+func _booster(t:Rules) -> void:
+    var touch:=host.touch() as bool
+    var p:=Vector2(w-346.,h-104.) if touch else Vector2(w-96.,h-104.)
+    var r:=54. if touch else 48.
+    var full:=t.charged
+    if full:r*=1.05+.06*sin(age*9.)
+    if touch and full:drive_buttons["brace"]=Rect2(p-Vector2(72.,72.),Vector2(144.,144.))
+    dot(p,r+7.,BLACK)
+    dot(p,r,FLAME if full else INK)
+    if not full:
+        for i in Rules.CHAIN:
+            var a:=-PI*.5+TAU*(i+.09)/Rules.CHAIN
+            arc(p,r-4.,a,a+TAU*.82/Rules.CHAIN,(SUN.lerp(FLAME,float(i)/Rules.CHAIN) if i<t.fuel or t.boost>.0 else STEEL),8.)
+    symbol("flame",p-Vector2(0.,3.),r*.55,SUN if full else trim(IVORY,.35),FLAME if full else INK)
+    if full:text_at("Boost" if touch else host.key_name("brace"),p+Vector2(0.,-r-20.),28,SUN,.5,200.,false,9,COCOA)
 
 func _laps(t:Rules) -> void:
     var best:int=host.profile.rush.best
@@ -214,7 +269,7 @@ func _goal_card() -> void:
     if goal_time>2.6:return
     var slide_in:=smoothstep(.0,.22,goal_time)-smoothstep(2.3,2.6,goal_time)
     var width:=clampf(measure(goal_note,24)+150.,300.,480.)
-    var p:=Vector2(mid,lerpf(-50.,112.,slide_in))
+    var p:=Vector2(mid,lerpf(-50.,190.,slide_in))
     board(Rect2(p-Vector2(width*.5,29.),Vector2(width,58.)),18.,PINE,PINE.darkened(.35),4.)
     symbol("check",p+Vector2(34.-width*.5,0.),16.,IVORY,PINE)
     text_at(goal_note,p+Vector2(62.-width*.5,0.),24,IVORY,.0,width-140.)
@@ -254,9 +309,17 @@ func _nudge(d:Drive,t:Rules) -> void:
         text="Under it!" if absf(gap)<Rules.CATCH.x else "Catch it!"
         tone=PINE if absf(gap)<Rules.CATCH.x else RUST
         icon="check" if absf(gap)<Rules.CATCH.x else ("right" if gap>.0 else "back")
+    elif l.feel and l.sway.length()>.6 and absf(l.sway.y)>absf(l.sway.x):
+        # Steering does nothing for a load that hangs over the tail or the cab.
+        text="Ease off the gas" if l.sway.y<.0 else "Ease off the brake"
+        icon="down" if l.sway.y<.0 else "up"
     elif l.feel and l.sway.length()>.6:
         text="Steer left to catch it" if l.sway.x>.0 else "Steer right to catch it"
         icon="back" if l.sway.x>.0 else "right"
+    elif t.charged and t.boosts==0 and not t.wanted:
+        text="Boost: bank it all, nothing falls" if host.touch() else "%s to boost: bank it all, nothing falls"%host.key_name("brace")
+        tone=PINE
+        icon="flame"
     elif t.kind=="bear" and d.throttle>.1 and l.heat>.6:
         text="Let go of the gas"
         icon="quiet"
@@ -318,6 +381,7 @@ func _crash() -> void:
     var short:=maxi(1,roundi(d.route.finish-d.lost_at))
     var record:=t.tries==0 or d.lost_at>t.best_s+1.
     var line1:="%d m from the door"%short
+    if t.at_stake>=20. and not t.rush:line1+="   •   %d coins gone"%roundi(t.at_stake)
     if t.rush:
         record=host.rush_pay.beaten
         line1="%s   •   best %d   •   +%d coins"%["1 drop" if t.laps==1 else "%d drops"%t.laps,host.profile.rush.best,host.rush_pay.cash]
@@ -380,5 +444,6 @@ func _payment() -> void:
     round_button("photo",Vector2(w-57.,59.),"photo","Photo mode")
     chip("home",Vector2(w-110.,h-59.),Vector2(172.,55.),"Garage","home",FOAM,COCOA,25)
     if age>.9 and rank_bonus<=0:_goals(Vector2(w-346.+(1.-smoothstep(.9,1.15,age))*380.*peak,h-318.))
+    if int(result.get("finale",0))>=20:badge(Vector2(w-185.,128.),"Big finish x2   +%d"%result.finale,"star",290.,FLAME)
     if purse.get("daily",0)>0:badge(Vector2(w-185.,h-342.),"Daily order  +%d"%purse.daily,"star",270.,RUST)
     _rank_up()

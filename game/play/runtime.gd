@@ -311,7 +311,7 @@ func touch_held(tag:String) -> bool:
 
 func key_name(tag:String,physical:=false) -> String:
     if touch() and not physical and not is_pad():
-        return {"gas":"Go","brake":"Brake","horn":"Horn","brace":"Brace"}.get(tag,"Button")
+        return {"gas":"Go","brake":"Brake","horn":"Horn","brace":"Boost"}.get(tag,"Button")
     return bindings.key_name(tag,physical)
 
 func jobs() -> void:
@@ -446,6 +446,9 @@ func _event(key:String,data) -> void:
             if data>.2:bindings.rumble(.12,.045)
         "sway":bindings.rumble(.16,.11)
         "saved":bindings.rumble(.3,.09)
+        "bust","lose":bindings.rumble(.8,.25)
+        "kick","whoosh","charged":bindings.rumble(.28,.08)
+        "bank":bindings.rumble(.2,.06)
         "stamp":bindings.rumble(.18,.041)
         "coin":bindings.rumble(.07,.02)
         "ramp","smash":bindings.rumble(.5,.12)

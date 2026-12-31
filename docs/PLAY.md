@@ -21,7 +21,7 @@ Choose **Open garage** and **Hit the road**. On a new profile this loads *Someth
 | Accelerate | W or ↑ | Right trigger |
 | Brake and reverse | S or ↓ | Left trigger |
 | Steer | A / D or ← / → | Left stick |
-| Brace the load | Space | A |
+| Boost | Space | A |
 | Handbrake | Shift | B |
 | Horn | H | X |
 | Look behind | Hold B | Hold left bumper |
@@ -60,9 +60,15 @@ Every job has three things to save, and every one that arrives is a star. Losing
 | Glass and china | Weave between the potholes |
 | The aquarium | The fish jump. Drive under the ring to catch them |
 
-The tip is the score to beat. Saves, slides, close shaves and stamps each add to it. Do the next one within a few seconds and it is worth more, up to five times as much. Losing something breaks the chain and costs a quarter of the tip.
+The tip is the score to beat, and it is not yours until it is banked. Saves, slides, near misses, jumps and stamps go on a **pile** in the middle of the screen, and each one within three seconds of the last multiplies the whole pile, up to ten times. Three quiet seconds bank it. A crash spills it, and a drop spills it along with a quarter of the tip. Eight coins roll down the road ahead, so some of it can be caught again. Whatever is still on the pile when you reach the door counts double.
 
-Coins mark the best way through. Each one adds to the tip and keeps the chain alive, and a whole line counts as a trick. Trampolines throw the truck into the air. Straighten up before you land. The fifth trick in a row lights the **boost**: for a few seconds the truck is faster, coins fly to it, crates break and the load cannot fall.
+**Slides** start with a tap of the brake in a bend. Hold the wheel until the sparks turn yellow, then straighten up for a kick of speed. Orange sparks give a longer one. The load leans harder while you do it.
+
+**Near misses** are anything passed at speed with less than 80 cm to spare. Oncoming traffic pays the most.
+
+**Boost** fills with every fifth trick and waits for you. Light it to bank the pile, go faster, smash crates and pull in coins. The load cannot fall while it burns, so it can also rescue one that is already going. Drop something first and the boost is lost.
+
+Coins mark the best way through, and a whole line counts as a trick. Trampolines throw the truck into the air. Straighten up before you land.
 
 ## Reasons to go again
 

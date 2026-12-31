@@ -26,8 +26,8 @@ const DESK:=["touch","fullscreen"]
 const COURSE_NOTES:=[
     ["Three things","Every job has three things that can go wrong, and each one you save is a star. Lose the last and the trip is over. Going again is instant."],
     ["Keep it upright","When the load leans, steer the same way to get back under it. Slow down before a bend and drive off gently."],
-    ["Tricks pay","Saves, slides, jumps and whole lines of coins add to your tip. Do five in a row for a boost. Nothing can fall while it burns."],
-    ["Read the ticket","Each job has one rule of its own. A bear that must not wake, a truck without brakes, a goat behind you that hates the horn."],
+    ["Tricks pay","Tricks pile up coins, and each one in a row multiplies the whole pile. Take a breather and it is safe. Drop something or crash first and it is all over the road."],
+    ["Slide and boost","Tap the brake in a bend to slide. Straighten up for a kick of speed. Five tricks fill the boost: it saves the pile, and nothing falls while it burns."],
     ["A truck that fits","Try parts on the lift before buying. If a job needs a different truck, you can borrow one for free. Your own build stays in the garage."],
     ["Find more work","Finish four jobs in a district to unlock the next one. The freight board lets you drive any cargo right away, including the bear, fish and magnet."]]
 

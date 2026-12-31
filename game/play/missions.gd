@@ -8,7 +8,7 @@ const POOL := [
     ["air","Catch big air %d times",3,2], ["perfect","Finish %d jobs with three stars",1,1], ["slides","Hold %d long slides",3,2],
     ["shaves","Have %d close shaves",3,2], ["stamps","Collect %d stamps",15,6], ["ramps","Bounce on %d trampolines",3,2]]
 ## Which trick counts for which goal.
-const TRICKS := {"Nice save":"saves","Full line":"lines","Big air":"air","Nice slide":"slides","Close shave":"shaves","Stamp":"stamps"}
+const TRICKS := {"Nice save":"saves","Full line":"lines","Big air":"air","Nice slide":"slides","Long slide":"slides","Miracle save":"saves","Close shave":"shaves","Stamp":"stamps"}
 const LONGEST := 12 ## targets stop growing here
 const FEE := 60
 var rank := 0

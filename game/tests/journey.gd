@@ -42,7 +42,9 @@ func _initialize() -> void:
 ## tests/player.gd behind the five buttons that this loop reads.
 class Hand extends "res://tests/player.gd":
     var grip:=false
-    func read(d,dt:=5./60.) -> void:super(d,dt)
+    func read(d,dt:=5./60.) -> void:
+        super(d,dt)
+        grip=fire
 
 func expect(value:bool,text:String)->void:
     checks+=1

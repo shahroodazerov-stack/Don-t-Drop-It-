@@ -13,12 +13,45 @@ func rush(d:Drive,style:String,seed0:int) -> int:
     var hand:=Player.new(style,seed0)
     while d.state==Drive.RUNNING and d.time<LIMIT:
         hand.read(d,DT)
-        d.tick(DT,hand.gas,hand.brake,hand.steer,false,hand.horn)
+        d.tick(DT,hand.gas,hand.brake,hand.steer,hand.fire,hand.horn)
         d.requests.clear()
     return d.twist.laps
 
-func _init() -> void:
+## Winnings are only safe once they are banked.
+func stakes() -> int:
     var bad:=0
+    var d:=make(board.all[2])
+    var t=d.twist
+    for i in 4:t.pay(5.,"Test")
+    bad+=expect(t.worth()==80 and t.tip==0. and not t.charged,"four tricks multiply the pile and nothing is safe yet")
+    t.bank()
+    bad+=expect(t.tip==80. and t.worth()==0,"banked")
+    for i in 3:t.pay(5.,"Test")
+    bad+=expect(t.charged,"five tricks fill the boost, across banks")
+    t._bust()
+    bad+=expect(t.tip==80. and t.worth()==0 and t.charged and t.spilled.size()==t.SPILL,"a crash spills the pile and nothing else")
+    var back:=0
+    for coin in t.spilled:back+=coin.value
+    bad+=expect(back>0 and back<45,"some of it can be caught again")
+    t.pay(5.,"Test")
+    t.button(true)
+    t._boost(DT)
+    bad+=expect(t.boost>0. and t.tip==85. and not t.charged,"the button lights it and banks")
+    t.boost=0.
+    d.grace=0.
+    for i in 6:t.pay(5.,"Test")
+    t.button(false)
+    t.drop("lean")
+    t.button(true)
+    t._boost(DT)
+    bad+=expect(t.left==2 and t.worth()==0 and t.tip==63.75 and t.boost<=0.,"a drop takes the pile, a quarter of the tip and the boost")
+    t.pay(5.,"Test")
+    t.arrive()
+    bad+=expect(t.tip==73.75 and t.finale==10,"the door pays double")
+    return bad
+
+func _init() -> void:
+    var bad:=stakes()
     for key:int in Profile.RUSH:
         var d:=make(board.all[key])
         d.twist.rush=true

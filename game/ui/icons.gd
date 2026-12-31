@@ -157,4 +157,10 @@ func symbol(kind:String,p:Vector2,r:float,ink:=COCOA,cut:=PAGE) -> void:
                 for j in 3:
                     var q:=p+Vector2(-11+i*6.,-15.+j*6.)*u
                     soft(Rect2(q,Vector2.ONE*6.1*u),0.,ink if (i+j)%2==0 else cut)
+        "flame":
+            for tongue:Array in [[1.,ink],[.52,cut]]:
+                var k:float=tongue[0]
+                var foot:=p+Vector2(0.,16.)*u
+                poly(PackedVector2Array([foot+Vector2(-9,0)*u*k,foot+Vector2(-14,-10)*u*k,foot+Vector2(-9,-21)*u*k,foot+Vector2(-5,-15)*u*k,
+                    foot+Vector2(1,-34)*u*k,foot+Vector2(8,-22)*u*k,foot+Vector2(14,-11)*u*k,foot+Vector2(9,0)*u*k]),tongue[1])
         "star":star(p,r*.851,ink,ink,.0)
