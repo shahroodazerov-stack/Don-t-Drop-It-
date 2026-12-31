@@ -209,6 +209,7 @@ func _opening_camera() -> void:
     var at:=Vector3(-.81,1.397,-.09)
     var from:=Vector3(.75+sun,2.3+sun*.37,7.81+wide)
     camera.set_shot(from,at,42.+wide*.47)
+    barn.beside(1./60.)
 
 func problem(message:String) -> void:
     push_error(message)

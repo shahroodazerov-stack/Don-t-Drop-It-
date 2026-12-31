@@ -54,6 +54,8 @@ var _loose: Node3D
 var _start_pose := {}
 var _live_pivots := {}
 const Actor := preload("res://play/actor.gd")
+const REGRETS := ["drop", "rage", "kneel"]
+var _blame := 0
 ## The courier climbs down to look at the damage.
 var hero: Node3D
 var _walk: Array[Vector3] = []
@@ -136,6 +138,7 @@ func _climb_down(d: Drive) -> void:
     _walk = [_surface(d, d.s + 0.35, door).origin, _surface(d, d.s + spot.z + 0.55, x).origin]
     _regret = (landing.origin + d.frame.basis * Vector3(-side * 1.1, 0.0, -1.5) - _walk[1]).slide(Vector3.UP)
     hero = Actor.make("courier", 3)
+    _blame = randi() % REGRETS.size()
     add_child(hero)
     _hero_time = 0.0
 
@@ -146,7 +149,7 @@ func _run_back(t: float) -> void:
     var face := way.slide(Vector3.UP).normalized().slerp(_regret.normalized(), smoothstep(0.86, 1.0, u))
     hero.global_transform = Transform3D(Basis.looking_at(face, Vector3.UP, true), _walk[0] + way * u)
     if u < 1.0: hero.play("walk", 0.1, 2.3)
-    else: hero.play("drop", 0.12)
+    else: hero.play(REGRETS[_blame], 0.12)
 
 ## Runs on presented time, so the courier keeps moving behind the recovery menu.
 func animate(dt: float) -> void:

@@ -12,6 +12,9 @@ const Camera := preload("res://play/camera.gd")
 const Yard := preload("res://play/yard.gd")
 const Service := preload("res://play/service.gd")
 const Contact := preload("res://play/contact.gd")
+const Actor := preload("res://play/actor.gd")
+## The courier's round of the garage: clip, seconds, face.
+const CHORES:=[["wave",2.1,"Cheer"],["polish",4.8,"Happy"],["stretch",3.4,"Blink"],["tap",4.8,"Basis"],["polish",3.6,"Basis"],["floss",3.6,"Cheer"],["idle",4.,"Happy"]]
 const HOME:=0
 const WORK:=1
 const BOARD:=2
@@ -35,6 +38,9 @@ var lift:Node3D
 var vehicle:Rig
 var contact:Contact
 var trinket:Node3D
+var hero:Actor
+var chore:=-1
+var chore_left:=.0
 var service:=Service.new()
 var dragging:=false
 var model:Node3D
@@ -88,6 +94,8 @@ func install(save:Profile) -> bool:
     add_child(camera)
     camera.current=true
     display_prize()
+    hero=Actor.make("courier",3)
+    add_child(hero)
     if not rebuild(profile.build): return false
     goto(HOME,true)
     tick(.0)
@@ -302,6 +310,7 @@ func tick(dt:float) -> void:
     camera.set_shot(from,aim,angle)
     service.tick(dt,camera,dragging,profile.prefs.shake)
     snap=false
+    _work(dt)
     if day-last_tick>.035:
         last_tick=day
         if trinket: trinket.rotation.y=-.71+sin(day*.711)*.23
@@ -312,6 +321,31 @@ func tick(dt:float) -> void:
             if item:Motion.pose(item,db.assets[445],"Bell",swing*sin(day*.865+item.position.x)*2.)
         vehicle.roll(.0,.0,day,sin(appear*17.)*exp(-appear*7.)*.044)
         vehicle.pose(Vector2.ZERO,Vector2.ZERO,day,.0)
+
+## The courier's small jobs around the truck, one after another.
+func _work(dt:float) -> void:
+    hero.visible=mode==HOME
+    if not hero.visible:return
+    chore_left-=dt
+    if chore_left<=0.:
+        chore=(chore+1)%CHORES.size()
+        var next:Array=CHORES[chore]
+        hero.play(next[0],.25)
+        hero.mood=next[2]
+        chore_left=next[1]
+    beside(dt)
+    hero.advance(dt)
+
+## By the tailgate, turned to the bodywork for the polishing and to you for the rest.
+## The title moves the truck after tick(), so it calls this again.
+func beside(dt:float) -> void:
+    var axes:=vehicle.basis
+    var spot:=vehicle.position+axes*Vector3(-side*.5-.46,0.,rear*.32)
+    spot.y=.004
+    var out:=camera.position-spot
+    var goal:=atan2(axes.x.x,axes.x.z) if hero.player.assigned_animation=="polish" else atan2(out.x,out.z)
+    hero.position=spot
+    hero.rotation.y=lerp_angle(hero.rotation.y,goal,1.-exp(-6.*dt)) if dt>0. else goal
 
 func point(tag:String) -> Vector3:
     return ICONS.get(tag,Vector3.ZERO)

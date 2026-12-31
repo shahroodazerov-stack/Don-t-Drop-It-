@@ -6,6 +6,8 @@ const Journey:=preload("res://play/journey.gd")
 const Depot:=preload("res://play/depot.gd")
 const Board:=preload("res://play/dispatch.gd")
 const Profile:=preload("res://play/profile.gd")
+const Actor:=preload("res://play/actor.gd")
+const CAST:={"courier":1065,"bride":1075,"groom":1076}
 const Wreckage:=preload("res://inspection/wreckage.gd")
 
 class Ledger extends "res://play/assets.gd":
@@ -36,6 +38,9 @@ func _initialize() -> void:
         root.add_child(trip)
         trip.ticket(profile,job,depot.resolve(job,Depot.Factory),null)
         for step in 5:trip.prepare()
+        # Skinned people come from authoring/crowd.py and authoring/puppets.py, not the catalogue files.
+        for person in trip.find_children("*","Node3D",true,false):
+            if person is Actor:db.seen[int(CAST.get(person.who,person.who))]=1
         trip.queue_free()
         await process_frame
     var broken:=Wreckage.new(db)
