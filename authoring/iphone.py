@@ -5,6 +5,7 @@ from pathlib import Path
 import plistlib
 import re
 import struct
+from xml.etree import ElementTree
 import zipfile
 
 PROJECT = "DontDropIt.xcodeproj"
@@ -56,6 +57,22 @@ def archive(folder: Path, output: Path):
                 zf.write(path, path.relative_to(folder).as_posix())
 
 
+def verify_launch(zf: zipfile.ZipFile):
+    # Godot appends an artwork hash to the imageset. Follow the image view's
+    # real reference so that stray, unreferenced artwork cannot pass the test.
+    storyboard = ElementTree.fromstring(zf.read("DontDropIt/Launch Screen.storyboard"))
+    view = storyboard.find(".//imageView[@image]")
+    require(view is not None and view.get("contentMode") == "center", "Missing centered launch image")
+    folder = f"{ASSETS}/{view.attrib['image']}.imageset"
+    variants = json.loads(zf.read(f"{folder}/Contents.json"))["images"]
+    by_scale = {v["scale"]: v["filename"] for v in variants if "filename" in v}
+    for scale in (2, 3):
+        raw = zf.read(f"{folder}/{by_scale[f'{scale}x']}")
+        require(raw[:8] == b"\x89PNG\r\n\x1a\n" and
+                struct.unpack(">II", raw[16:24]) == (316 * scale, 221 * scale),
+                f"Incorrect @{scale}x launch artwork")
+
+
 def verify(zf: zipfile.ZipFile) -> str:
     """Check the actual Xcode handoff, including artwork and the privacy manifest."""
     text = zf.read(SETTINGS).decode()
@@ -71,9 +88,7 @@ def verify(zf: zipfile.ZipFile) -> str:
     require(info["UIFileSharingEnabled"] and info["LSSupportsOpeningDocumentsInPlace"],
             "Postcards unavailable in Files")
     require(info["UILaunchStoryboardName"] == "Launch Screen", "Missing launch screen")
-    require(zf.getinfo("DontDropIt/Launch Screen.storyboard").file_size, "Missing storyboard")
-    for scale in (2, 3):
-        require(zf.getinfo(f"{ASSETS}/SplashImage.imageset/splash@{scale}x.png").file_size, "No launch art")
+    verify_launch(zf)
     privacy = plistlib.loads(zf.read("PrivacyInfo.xcprivacy"))
     require(privacy["NSPrivacyTracking"] is False and privacy["NSPrivacyAccessedAPITypes"],
             "Unexpected privacy manifest")
@@ -81,8 +96,11 @@ def verify(zf: zipfile.ZipFile) -> str:
     require(any(i["size"] == "1024x1024" for i in icons), "Missing store icon")
     for icon in icons:
         raw = zf.read(f"{ICONS}/{icon['filename']}")
-        pixels = int(icon["size"].split("x")[0]) * int(icon["scale"].removesuffix("x"))
-        require(raw[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", raw[16:24]) == (pixels, pixels),
+        # A universal catalogue includes an 83.5 pt @2x icon. The 1024 px
+        # single-size store image doesn't need a scale attribute.
+        scale = int(icon.get("scale", "1x").removesuffix("x"))
+        pixels = tuple(float(side) * scale for side in icon["size"].split("x"))
+        require(raw[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", raw[16:24]) == pixels,
                 f"Incorrect icon size for {icon['filename']}")
         require(raw[25] == 2, f"Expected opaque RGB in {icon['filename']}")
     sdk = plistlib.loads(zf.read("DontDropIt.xcframework/Info.plist"))

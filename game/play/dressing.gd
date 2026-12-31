@@ -76,7 +76,9 @@ var each: Dictionary = {}
 var reserved: Array[Vector3] = []
 var radii := PackedFloat32Array()
 var sheep: Array = []
-var birds: Array = []
+const FlightPath:=preload("res://play/flight_path.gd")
+var birds:Array[FlightPath]=[]
+var skins:=preload("res://play/wildlife_skin.gd").new()
 var animated: Array = []
 var lamps: Array[Dictionary] = []
 const Actor := preload("res://play/actor.gd")
@@ -127,6 +129,10 @@ func install(floor_field:Valley) -> void:
     add_child(sky)
     var plan:=valley.plan()
     ground_shade=GroundShade.new(plan)
+    if job.key==0:
+        # The trees frame the pavilion. Keep the field behind the couple open.
+        var field:=r.at(r.finish,-62.)
+        sky.glade=Vector2(field.x,field.z)
     sky.setup(zone,rng.seed,scenery,valley.sky.soil,plan,valley.brink,valley.lake_height,int(job.key))
     _reserve()
     _post()
@@ -649,7 +655,6 @@ func _animal(id:int,s:float,x:float) -> bool:
         if absf(s-w.at)<w.length*.5+2.:return false
     var node := wildlife.animal(id)
     if not node: return false
-    _cull(node,57.)
     var face := _face(s,-signf(x)*rng.randf_range(.41,1.96))
     face=Basis(Quaternion(Vector3.UP,up.normalized()))*face
     # Stand on the slope. Where two field triangles meet, bed the lowest
@@ -663,6 +668,8 @@ func _animal(id:int,s:float,x:float) -> bool:
     p.y+=maxf(-.12,rest)-.009
     node.transform=Transform3D(face,p)
     add_child(node)
+    if id==1020:skins.dress(node,db.assets[id])
+    _cull(node,57.)
     scenery.watch(id,node,20.,57.)
     ground_shade.oval(p,face,Vector2(size.x,size.z)*.61+Vector2.ONE*.36,1.)
     sheep.append([node,p,rng.randf(),id])
@@ -689,10 +696,12 @@ func _wildlife() -> void:
             var s := r.start+r.distance*(.133+n*.288)+i*1.71
             var bird := wildlife.animal(bird_id)
             if not bird: continue
-            _cull(bird,94.)
             add_child(bird)
-            scenery.watch(bird_id,bird,19.,94.,true)
-            birds.append([bird,r.at(s),rng.randf()*TAU,rng.randf_range(2.13,3.63),rng.randf_range(5.38,8.66),n*2.7+i*.23])
+            skins.dress(bird,db.assets[bird_id])
+            _cull(bird,94.)
+            birds.append(FlightPath.new(bird,bird_id,r.at(s),_face(s),n,i,rng))
+            var close:bool=job.key==0 and n==0
+            scenery.watch(bird_id,bird,43. if close else 19.,94.,true)
 
 # A string of lamps on the harbour road, a run of telephone wire in the
 # desert. Find room along the shoulder for both supports and their span.
@@ -792,6 +801,11 @@ func _fence(id:int,s:float,x:float) -> void:
     if minf(a.y,b.y)<p.y-.68 or _taken(a,.43) or _taken(b,.43): return
     var tr := Basis.looking_at((b-a).normalized()).scaled_local(Vector3(1.,.88 if id==680 else 1.,span))
     _stamp(id,Transform3D(tr,p),86.,.19)
+    if job.key==0 and id==680 and x>.0 and s<r.start+22. and birds.size()>=2:
+        # These are the two middle post caps on the timber rail.
+        for i in 2:
+            var post:=p+tr*Vector3(.0,1.141,.96-1.92*i)
+            birds[i].perch(post,tr.orthonormalized(),r.start_pose.origin,i)
 
 func _forest() -> void:
     var species: Array = WOODS[zone]
@@ -1039,17 +1053,9 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     for spring in springs:spring.tick(seconds)
     var gusts := Vector3(.24+gust*.24,seconds*2.3,.17)
     for material in breeze: material.set_shader_parameter("wind",gusts)
-    for entry in birds:
-        var bird:Node3D=entry[0]
-        var near:Vector3=entry[1]
-        if origin.distance_squared_to(near)>12200.: continue
-        var t := seconds*.216+float(entry[5])
-        var off := Vector3(sin(t)*14.,entry[4]+sin(seconds*1.41+entry[2])*.18,cos(t)*11.)
-        var face := Vector3(cos(t),.02,-sin(t))
-        bird.transform=Transform3D(Basis.looking_at(face,Vector3.UP,true),near+off)
-        if bird.visible:
-            if job.night:wildlife.cycle(bird,seconds*1.17+entry[2])
-            else:wildlife.flight(bird,.92,seconds*2.415+entry[2])
+    for path in birds:
+        path.tick(wildlife,seconds,origin)
+        skins.pose(path.bird)
     for actor in guests:
         if origin.distance_squared_to(actor.position)<3600.: actor.advance(clampf(seconds-guest_time,0.,.1))
     guest_time=seconds
@@ -1064,8 +1070,24 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
         var anchor:Vector3=entry[1]
         if entry[0].visible and origin.distance_squared_to(anchor)<1730.:
             var phase := seconds*.188+float(entry[2])
-            wildlife.cycle(entry[0],phase)
+            if not wildlife.cycle(entry[0],phase):
+                _watch_truck(entry[0],db.assets[entry[3]],origin,phase*TAU)
             wildlife.blink(entry[0],maxf(.0,1.-absf(fmod(phase*5.6,3.797)-2.86)*11.))
+            skins.pose(entry[0])
     for l in lamps:
         for bulb:Light3D in l.body.find_children("*","Light3D",true,false):
             bulb.visible=origin.distance_squared_to(l.body.position)<1600.
+
+# In the near view the flock turns to follow a passing truck. Those with
+# authored cycles keep their own motion instead.
+func _watch_truck(model:Node3D,row:Dictionary,driver:Vector3,t:float) -> void:
+    var local:=model.basis.transposed()*(driver-model.position)
+    var glance:=(1.-smoothstep(6.,18.,local.length()))*smoothstep(-.78,.04,local.normalized().z)
+    var aim:=clampf(rad_to_deg(atan2(local.x,absf(local.z)+1.2)),-23.,23.)
+    var rest:=8.5*sin(t+.47*sin(2.*t))
+    if row.motion.has("Head"):Motion.pose(model,row,"Head",lerpf(rest,aim,glance))
+    if row.motion.has("Ear_L"):
+        Motion.pose(model,row,"Ear_L",-15.*smoothstep(.94,1.,cos(t*2.1)))
+        Motion.pose(model,row,"Ear_R", 13.*smoothstep(.95,1.,cos(t*2.1-.38)))
+    if row.motion.has("Tail"):
+        Motion.pose(model,row,"Tail",sin(t*5.)*smoothstep(-.4,.45,cos(t*.91))*16.)

@@ -131,7 +131,69 @@ func check_yard() -> void:
     yard.free()
     sky.free()
 
+func check_skin() -> void:
+    var wildlife:=preload("res://inspection/animals.gd").new(db)
+    var skins:=preload("res://play/wildlife_skin.gd").new()
+    for id in [1020,1060,1061,1062,1063,1064]:
+        var model:=wildlife.animal(id)
+        root.add_child(model)
+        skins.dress(model,db.assets[id])
+        expect(skins.live.has(model),"pasture skin "+str(id))
+        if skins.live.has(model):
+            var body:=skins.live[model]
+            var mesh:=skins.cache[id]
+            expect(mesh.get_surface_count() in [1,2],"one draw per finish")
+            var near_count:=0
+            var total:=0
+            for part:MeshInstance3D in body.parts:
+                for k in part.mesh.get_surface_count():total+=part.mesh.surface_get_array_len(k)
+            for k in mesh.get_surface_count():
+                near_count+=mesh.surface_get_array_len(k)
+                expect(mesh.surface_get_material(k)!=null,"keeping the paint")
+                var levels:Array=RenderingServer.mesh_get_surface(mesh.get_rid(),k).get("lods",[])
+                expect(levels.size()>=2,"keeping the lower levels")
+            expect(near_count==total,"all original vertices")
+            for phase in [.14,.42,.86]:
+                if not wildlife.flight(model,.96,phase):wildlife.cycle(model,phase)
+                skins.pose(model)
+                for i in body.parts.size():
+                    var expected:Transform3D=body.parts[i].global_transform
+                    var actual:=body.skeleton.get_bone_pose(i)
+                    expect(actual.is_equal_approx(expected),"joint pose "+str(id))
+        model.free()
+
+func check_flight() -> void:
+    var wildlife:=preload("res://inspection/animals.gd").new(db)
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=1024
+    for id in range(1060,1065):
+        var model:=wildlife.animal(id)
+        var wing:=model.find_child("Wing_L",true,false) as Node3D
+        var path:=preload("res://play/flight_path.gd").new(model,id,Vector3.ZERO,Basis.IDENTITY,1,0,rng)
+        path.tick(wildlife,1.,Vector3.ZERO)
+        var old:=wing.transform
+        var moved:=false
+        for t in 30:
+            var p:=model.position
+            path.tick(wildlife,1.+(t+1)*.04,Vector3.ZERO)
+            var forward:=(model.position-p).normalized()
+            expect(model.basis.z.dot(forward)>.996,"flight tangent "+str(id))
+            moved=moved or not wing.transform.is_equal_approx(old)
+        expect(moved,"wing cycle "+str(id))
+        if id==1060:
+            var post:=Vector3(4.,.9,-17.)
+            path.perch(post,Basis.IDENTITY,Vector3.ZERO,0)
+            path.tick(wildlife,3.,Vector3.ZERO)
+            expect(model.position.is_equal_approx(post),"sitting on rail")
+            for t in [3.1,4.3]:path.tick(wildlife,t,Vector3.FORWARD*9.)
+            expect(model.position.y>4.,"clears the lane")
+            path.tick(wildlife,4.5,Vector3.ZERO)
+            expect(model.position.is_equal_approx(post),"retry restores rail")
+        model.free()
+
 func run()->void:
+    check_flight()
+    check_skin()
     check_yard()
     check_imprints()
     for quality in 3:

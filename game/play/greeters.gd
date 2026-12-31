@@ -15,6 +15,7 @@ var kerb:=0. ## how far from the road's middle the truck reaches
 var tail:=0. ## a loading machine does the lifting, the courier guides it in past here
 var arm:=0. ## from the middle of the load to its forward face
 var light:=true ## one person could plausibly carry this
+var launch:=false
 
 func _init(stop:Node3D,key:int,customer:=true,zone:=0) -> void:
     hero=Actor.make("courier",3)
@@ -22,7 +23,11 @@ func _init(stop:Node3D,key:int,customer:=true,zone:=0) -> void:
     hero.on_foot()
     if not customer:return
     var local:Array=Crowd.LOCALS[clampi(zone,0,6)]
-    host=Actor.make(["gran",str(local[key%local.size()]),"guest",str(local[(key+3)%local.size()])][key%4],key%17+7)
+    var name0:String=["gran",str(local[key%local.size()]),"guest",str(local[(key+3)%local.size()])][key%4]
+    # At the pad, an engineer takes the stage. The pilot is already
+    # standing at the launch console in the same shot.
+    launch=key==55
+    host=Actor.make("1105" if launch else name0,key%17+7)
     stop.add_child(host)
     host.on_foot()
 

@@ -295,4 +295,26 @@ func inside(t:float) -> Transform3D:
 func settle(till:float,joy:int) -> void:
     people.hero.rotation.y=_viewer()
     if till>.22:Porter.party(people.hero,till-.22,joy)
-    _host(b,["clap","cheer","flag"][joy-1] if till<4. else ("clap" if joy>2 and till<7. else "sway"),"Cheer" if till<4. else "Happy",1.)
+    var clip:String=["clap","cheer","flag"][joy-1] if till<4. else ("clap" if joy>2 and till<7. else "sway")
+    if people.launch and till>1.64:
+        _lookout(till,clip)
+    else:_host(b,clip,"Cheer" if till<4. else "Happy",1.)
+
+## When the nose cone clears the deck, walk to the courier's end to
+## watch the launch. Ease into a steady stride, then back out to a stop.
+func _lookout(till:float,clip:String) -> void:
+    var t:=clampf((till-1.88)/4.6,.0,1.)
+    var walking:=t>.0 and t<1.
+    _host(b,"walk" if walking else clip,"Happy",1.)
+    var host:=people.host
+    var travel:=Vector3(-.78,.0,people.hero.position.z+1.34-host.position.z)
+    var ease:=.08
+    var progress:=t-ease*.5
+    if t<ease:progress=t*t/(2.*ease)
+    elif t>1.-ease:progress=1.-ease-(1.-t)*(1.-t)/(2.*ease)
+    host.position+=travel*progress/(1.-ease)
+    var turn:=smoothstep(1.64,2.,till)*(1.-smoothstep(6.29,6.72,till))
+    host.rotation.y=lerp_angle(host.rotation.y,atan2(travel.x,travel.z),turn)
+    if walking:
+        var speed:=travel.length()/(4.6*(1.-ease))*minf(1.,minf(t,1.-t)/ease)
+        host.player.speed_scale=maxf(.38,speed/Greeters.Actor.STRIDE)

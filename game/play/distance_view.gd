@@ -45,6 +45,7 @@ var land := FastNoiseLite.new()
 var scenery: Scenery
 var brink: Callable ## where a point lies: [metres from the near ground's middle line, height there, side]
 var box := Rect2()
+var glade:=Vector2.INF
 var base := Vector2.ZERO
 var wide := 0
 var rows := 0
@@ -213,7 +214,10 @@ func _stand(sea: float) -> void:
         var id: int = TREES[zone][rng.randi_range(0,TREES[zone].size()-1)]
         for k in 3:
             var q := p+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.,8.)*k
-            _add(id,q,rng.randf()*TAU,Vector3.ONE*rng.randf_range(1.05,1.9),.3)
+            var yaw:=rng.randf()*TAU
+            var size:=rng.randf_range(1.05,1.9)
+            if q.distance_squared_to(glade)<14.*14.:continue
+            _add(id,q,yaw,Vector3.ONE*size,.3)
 
 ## Islands and boats on the open side of the coast road.
 func _bay(sea: float) -> void:

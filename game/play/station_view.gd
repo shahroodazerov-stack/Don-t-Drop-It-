@@ -231,11 +231,14 @@ func _launch(camera: Lens, stop: Dock, aspect: float, center: Vector3, bounds: A
     var pad:=stop.model.global_transform
     if time>=Pad.RETURN:
         # The returning camera catches the person who ordered this cargo.
-        var seat:=pad*(rig.watch+Vector3(.0,1.16,-.22))
-        var eye:=Vector3(1.,.142,.21+.122*sway*sin(time*.434))
-        var axis:=_axes(pad.basis*eye,39.,aspect,.407)
-        var distance:=lerpf(4.21,3.84,smoothstep(Pad.RETURN,Pad.RETURN+2.25,time))
-        _place(camera,axis,seat,distance,39.,aspect,.407)
+        # Keep the engineer to the far side of the waving hand. The
+        # console and boots have to share this shot with the prize tray.
+        var seat:=pad*(rig.watch+Vector3(.0,1.16,-.31))
+        var eye:=Vector3(1.,.153,.085-.15*maxf(.0,aspect-1.6)+.025*sway*sin(time*.434))
+        var offset:=.292+.054*(1.-smoothstep(1.1,1.7,aspect))
+        var axis:=_axes(pad.basis*eye,39.,aspect,offset)
+        var distance:=lerpf(4.28,4.02,smoothstep(Pad.RETURN,Pad.RETURN+2.25,time))
+        _place(camera,axis,seat,distance,39.,aspect,offset)
         rig.focus=seat
         return
     var from:=_axes(stop.global_basis*dir,42.,aspect,.407)

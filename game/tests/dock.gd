@@ -238,8 +238,16 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
             var pad:=dock.final_pad
             view.aim(camera,dock,d,rig,1.,.0,1.)
             check(pad.connected and pad.cradle.visible,"wait for crane")
-            for second in [0.,1.,3.,4.4,5.,7.,8.9,11.,12.,13.7,16.,27.,1.]:
+            check(dock.greeters.host.who=="1105" and pad.pilot.get_meta("resident_id")==1106,"engineer and pilot")
+            var before:=pad.switch.position.y
+            for second in [0.,1.,3.,3.25,4.4,5.,5.25,6.25,7.,8.9,11.,12.,13.7,16.,18.5,21.,27.,1.]:
+                dock.settled(second,1.)
                 view.aim(camera,dock,d,rig,1.,second,1.)
+                var live:bool=second>=pad.IGNITION
+                check((pad.display.uv1_offset.x>.0)==live,"telemetry at %.2f s"%second)
+                check((pad.switch.position.y<before)==live,"switch at %.2f s"%second)
+                for i in 3:
+                    check(pad.buttons[i].emission_enabled==(second>=pad.IGNITION-3.+i),"lamp %d at %.2f s"%[i,second])
                 var rise := pad.altitude(second)
                 var original := Library.vector(dock._row.pivots.LaunchStack)
                 check(absf(stack.position.y-original.y-rise)<.002,"lift at %.2f s" % second)
@@ -252,11 +260,45 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
                 elif second>=pad.RETURN:
                     check(not stack.visible and not pad.stage.visible,"left pad")
                     _visible(pad.pilot.global_position+Vector3.UP*1.42,.41,.88)
+                    var face:=camera.to_local(pad.pilot.global_position+Vector3.UP*1.5)
+                    var engineer:=camera.to_local(dock.greeters.host.global_position+Vector3.UP*1.5)
+                    var separation:=engineer.x/-engineer.z-face.x/-face.z
+                    check(separation>1.45/-face.z+.18/-engineer.z,"engineer clear of console")
                 elif second<=5.:
                     _visible(pad.stage.global_transform*pad.CRADLE,.41,.95)
             view.aim(camera,dock,d,rig,1.,.0,1.)
             check(pad.cradle.visible and pad.stage.visible and pad.stage.transform.is_equal_approx(Transform3D.IDENTITY),"rewound")
             check(_near(inv*item.global_transform,poses[count]),"launch lost freight")
+            _flight_path(dock)
+
+func _flight_path(stop:Dock) -> void:
+    var pad:=stop.final_pad
+    # Keep both ends of the crane clear of a rising booster, even in
+    # projection when the camera tilts up and the tower leaves the shot.
+    var weight:=AABB(Vector3(-.725,-.59,-4.845),Vector3(1.45,1.86,1.81))
+    var truss:=AABB(Vector3(-.48,.0,.0),Vector3(.96,1.1,14.))
+    for aspect in [1.33,1.78,2.165,2.4]:
+        for second in [6.55,7.3,8.,8.4,9.,9.5,10.,10.5,11.,11.5]:
+            view._launch(camera,stop,aspect,Vector3.ZERO,AABB(),Vector3.BACK,second,1.)
+            var plate:=camera.global_transform.affine_inverse()*stop.model.global_transform
+            var core:=plate*Vector3(0.,33.5,0.)
+            var arm:=plate*pad.arm.transform
+            for box:AABB in [weight,truss]:
+                var clearance:=INF
+                for k in 8:
+                    var p:=arm*box.get_endpoint(k)
+                    clearance=minf(clearance,core.x-p.x*core.z/p.z)
+                check(clearance>2.85,"crane clear of boosters at %.1f s"%second)
+        for second in [15.45,18.,21.,24.]:
+            stop.settled(second,1.)
+            view._launch(camera,stop,aspect,Vector3.ZERO,AABB(),Vector3.BACK,second,1.)
+            var host:=stop.greeters.host
+            var pos:=camera.to_local(host.global_position+Vector3.UP*1.34)
+            check(pos.x-.56>-pos.z*aspect*tan(deg_to_rad(camera.fov*.5)),"clear portrait")
+            var deck:=stop.greeters
+            check(absf(host.position.x-deck.deck.x)<deck.span.x*.5-.32,"engineer on deck")
+    stop.settled(.0,1.)
+    pad.seek(.0)
 
 func _entrance(toss:Dock.Toss) -> void:
     var p:=toss.b

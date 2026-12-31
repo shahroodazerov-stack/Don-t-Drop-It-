@@ -54,9 +54,38 @@ func run() -> void:
     pavement()
     tracks()
     ballistic()
+    liftoff()
     j.free()
     print("Wake: ",checks," checks, ",errors," issues.")
     quit(int(errors>0))
+
+func liftoff() -> void:
+    var stack:=Node3D.new()
+    stack.name="LaunchStack"
+    j.add_child(stack)
+    var jets:=preload("res://play/liftoff.gd").new()
+    jets.install(j,wake)
+    var reference:=[]
+    for hz:int in [60,15,30,90,120]:
+        wake.reset()
+        jets.step(.0,.0)
+        expect(not jets.visible and jets.heat.light_energy==.0 and jets.light_shake==.0,"Cold pad on rewind")
+        var trail:=[]
+        var dt:=1./hz
+        for frame in 9*hz:
+            var t:=6.+(frame+1)*dt
+            stack.position.y=jets.Pad.altitude(t)
+            jets.step(t,dt)
+            for jet in wake.active:trail.append(jet.p)
+            wake.active.clear()
+            if frame==hz:
+                expect(jets.visible and jets.heat.light_energy>1. and jets.flames.size()==5,"Five bells lit")
+        expect(trail.size()>800 and trail[-1].y>100.,"Continuous trail at %d Hz"%hz)
+        if not reference:reference=trail
+        else:expect(trail==reference,"Same exhaust spacing at %d Hz"%hz)
+    jets.step(17.,.1)
+    expect(not jets.visible and jets.heat.light_energy==.0,"Clear for the portrait")
+    stack.free()
 
 func trial(hz:int) -> Vector2i:
     var dt:=1./hz

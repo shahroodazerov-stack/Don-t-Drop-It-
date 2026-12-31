@@ -230,6 +230,9 @@ func center_camera() -> void:
         barn.distance=1.
     mix.varied(&"press",-12.)
 
+func settings_pages() -> int:
+    return 3 if OS.has_feature("mobile") else 4
+
 func flip(tag:String,delta:int) -> void:
     match tag:
         "zone":change_district(zone+delta)
@@ -250,7 +253,7 @@ func flip(tag:String,delta:int) -> void:
         "filter":change_filter(delta)
         "tools":parts_page(delta)
         "exhibit":exhibit(matches[posmod(matches.find(showing)+delta,matches.size())])
-        "tab":settings_tab=posmod(settings_tab+delta,4)
+        "tab":settings_tab=posmod(settings_tab+delta,settings_pages())
         "song":
             var list:=Bank.SONGS.keys()
             mix.music(list[posmod(list.find(mix.song)+delta,list.size())])
@@ -328,6 +331,7 @@ func command(tag:String) -> void:
             popup("help","lesson+1")
             mix.varied(&"page",-8.)
         "tab":
+            if id<0 or id>=settings_pages():return
             settings_tab=id
             mix.varied(&"page",-8.)
         "opt","more","less","slider":adjust(value, -1 if tag.begins_with("less") else 1)

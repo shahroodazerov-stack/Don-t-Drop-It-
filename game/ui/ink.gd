@@ -136,12 +136,16 @@ func text_at(t:String,p:Vector2,sz:int,ink:=COCOA,align:=.5,limit:=.0,body:=fals
     if limit>.0 and width>limit:
         font_size=maxi(12,floori(float(font_size)*limit/width))
         width=measure(t,font_size,body)
+        # A rounded font size can still be a pixel too wide per letter.
+        while width>limit and font_size>12:
+            font_size-=1
+            width=measure(t,font_size,body)
     if not body:font_size=roundi(font_size*1.13)
     var pos:=(p+Vector2(-align*width,(face.get_ascent(font_size)-face.get_descent(font_size))*.5)).round()
     if outline:draw_string_outline(face,pos,t,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,outline,stroke_ink)
     draw_string(face,pos,t,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,ink)
 
-func paragraph(t:String,p:Vector2,span:float,sz:int,ink:=COCOA,align:=.0,spacing:=1.17,body:=true) -> float:
+func paragraph(t:String,p:Vector2,span:float,sz:int,ink:=COCOA,align:=.0,spacing:=1.17,body:=true,center_y:=false) -> float:
     var lines:=PackedStringArray()
     for piece in t.split("\n"):
         var line:=""
@@ -154,6 +158,7 @@ func paragraph(t:String,p:Vector2,span:float,sz:int,ink:=COCOA,align:=.0,spacing
                 line=next
         lines.append(line)
     var step:=sz*spacing
+    if center_y:p.y-=(lines.size()-1)*step*.5
     for line in lines:
         text_at(line,p,sz,ink,align,span,body)
         p.y+=step

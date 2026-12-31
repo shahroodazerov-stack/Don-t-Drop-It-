@@ -33,6 +33,7 @@ func run() -> void:
             await drive(key)
         await rewards()
         await dispatch(true)
+        await ticket_fit()
     print("Interface ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
     game.free()
@@ -247,10 +248,11 @@ func sheet() -> void:
                 var p:=area.position+area.size*Vector2(fx,fy)
                 hit=hit and ui.target_at(p)==tag
         expect(hit,"unobstructed "+tag)
-        if game.view=="garage":
+        if game.view in ["garage","jobs","ticket"]:
             var padded:=true
-            for x in [-56.,.0,56.]:
-                for y in [-56.,.0,56.]:
+            var radius:=48. if game.view=="jobs" and ui.w<1452. else 56.
+            for x in [-radius,.0,radius]:
+                for y in [-radius,.0,radius]:
                     var p:=area.get_center()+Vector2(x,y)
                     padded=padded and page.has_point(p) and ui.target_at(p)==tag
             expect(padded,"44-point thumb area for "+tag)
@@ -307,3 +309,30 @@ func fish_hints() -> void:
         d.x=sample[0]
         d.v=sample[1]
         expect(game.ui._fish_arrow(t)==sample[2],"fish cue "+str(sample))
+
+## Both the long launch trailer and a house on wheels must clear the
+## delivery slip and the action row without the player adjusting the view.
+func ticket_fit() -> void:
+    for key in [1,2,3,40,41,42,43,48,49,50,51]:
+        game.profile.scores[key]={"stars":1}
+    for id in [7,55]:
+        game.activate_order(id,"garage")
+        await draw()
+        if not expect(game.view=="ticket" and game.order_id==id,"wide load "+str(id)):return
+        advance(1.)
+        await draw()
+        sheet()
+        var room:=game.barn
+        var area:=room.ticket_window.grow(.008)
+        var size:=game.ui.get_viewport_rect().size
+        var meshes:=0
+        var clear:=true
+        for node:MeshInstance3D in room.vehicle.find_children("*","MeshInstance3D",true,false):
+            if not node.is_visible_in_tree() or not node.mesh:continue
+            meshes+=1
+            var box:=node.get_aabb()
+            for i in 8:
+                var p:=node.to_global(box.get_endpoint(i))
+                clear=clear and area.has_point(room.camera.unproject_position(p)/size)
+        expect(meshes>0 and clear,"full truck visible on job "+str(id))
+        expect(game.ui.focus_default()=="drive","drive from ticket")

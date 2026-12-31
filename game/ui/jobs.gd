@@ -194,92 +194,100 @@ func _grid(cols:int,rows:int,items:Array,index:int,span:int,origin:Vector2,cell:
             if id in host.profile.prizes:star(Vector2(box.end.x-18,box.position.y+18),10.)
 
 func _ticket() -> void:
-    var job:Dictionary=host.board.all[host.order_id]
+    var job:Dictionary=host.current_order
     var spec:Dictionary=host.spec
     var route:Road=host.route
-    var zone:int=job.zone
-    var courier:Profile=host.profile
-    var hue:Color=SWATCHES[zone]
-    var receipt:=Rect2(Vector2(maxf(49.,mid-672.),cy-331.),Vector2(507.,657.))
-    var p:=receipt.position
-    var center:=p+Vector2(253.5,0.)
-    fade(true,.18,.37)
-    fade(false,.17,.42)
-    board(receipt,25.,FOAM,CRUST)
-    soft(Rect2(p+Vector2(11.,11.),Vector2(485.,120.)),18.,hue)
-    var file:="SPECIAL" if job.key>=3000 else "JOB %02d"%(job.key+1) if job.key<1000 else "FREIGHT %04d"%job.cargo
-    text_at(file,p+Vector2(30.,39.),19,FOAM,.0,193.,true)
-    var medals:=courier.medals(job.key)
-    if medals:
-        stars(p+Vector2(408.,39.),medals,14.,3.)
-    else:
-        text_at(Board.REGIONS[zone],p+Vector2(475.,39.),20,FOAM,1.,255.,true)
-    text_at(job.title,center+Vector2(0,88.),43,IVORY,.5,449.,false,4,hue.darkened(.31))
-    var cut_y:=p.y+253.
-    dot(p+Vector2(64.,192.),39.,BISCUIT)
-    if job.key==0:
-        draw_texture_rect(BRIDE,Rect2(p+Vector2(25.,153.),Vector2(78.,78.)),false)
-    else:
-        stamp(job.npc,p+Vector2(65.,192.),Vector2(93.,104.))
-    paragraph("“"+job.note+"”",p+Vector2(120.,164.),357.,20,COCOA,0.,1.16,true)
-    dash(Vector2(p.x+22.,cut_y),Vector2(p.x+485.,cut_y),CRUST,1.9,7.)
+    var player:Profile=host.profile
+    var hue:Color=SWATCHES[job.zone]
+    var docket:=Rect2(Vector2(maxf(40.,w*.056),cy-305.),Vector2(554.,670.))
+    var page:=get_viewport_rect().size.max(Vector2.ONE)
+    var top:=to_screen(Vector2(docket.end.x+24.,165.))/page
+    var lower:=to_screen(Vector2(w-24.,h-(216. if host.ticket_from=="wildlife" else 155.)))/page
+    host.barn.ticket_window=Rect2(top,lower-top)
+    var p:=docket.position
+    var center:=Vector2(docket.get_center().x,p.y)
+    var key:=int(job.key)
+    var daily:=key==Profile.daily_order() and not player.daily_done()
+    var medals:=player.medals(key)
+    fade(true,.2,.47)
+    fade(false,.2,.51)
+    back("Back",Vector2(p.x+85.,60.))
+    round_button("help",Vector2(w-58.,58.),"help","Driving school",35.)
+    board(docket,25.,FOAM,CRUST,7.)
+    var band:=Rect2(p+Vector2(12.,12.),Vector2(530.,114.))
+    soft(band,18.,hue)
+    var index:="Job %02d"%(key+1)
+    if key>=3000:index="House special"
+    elif key>=1000:index="Daily" if daily else "Freight %04d"%job.cargo
+    var file:=index+"   •   "+str(Board.REGIONS[job.zone])
+    text_at(file,p+Vector2(32.,40.),22,IVORY,.0,362. if medals else 482.,true)
+    if medals:stars(p+Vector2(462.,40.),medals,16.,5.)
+    text_at(job.title,center+Vector2(0.,84.),45,IVORY,.5,486.)
+    dot(p+Vector2(69.,191.),43.,BISCUIT)
+    if key==0:draw_texture_rect(BRIDE,Rect2(p+Vector2(25.,147.),Vector2(88.,88.)),false)
+    else:stamp(job.npc,p+Vector2(69.,191.),Vector2(109.,109.))
+    paragraph("“"+job.note+"”",p+Vector2(132.,190.),392.,22,COCOA,0.,1.14,true,true)
+    dash(p+Vector2(24.,253.),p+Vector2(530.,253.),CRUST,2.3,8.)
+    var head:=p+Vector2(45.,287.)
+    dash(head+Vector2(0.,17.),head+Vector2(0.,29.),NUT,2.,3.)
     for k in 2:
-        var at:=p+Vector2(35.,283.+54.*k)
-        var message:=str(host.board.label(int(job.origin if k==0 else job.end)))
-        var tag:="From" if k==0 else "To"
-        symbol("pin" if k==0 else "flag",at+Vector2(0.,9.),17.,hue,FOAM)
-        text_at(tag,at+Vector2(30,-3.),16,UMBER,.0,376.,true)
-        text_at(message,at+Vector2(30.,19.),24,COCOA,.0,407.)
-    var summary:=p+Vector2(0,409.)
-    badge(summary+Vector2(86.,0.),"%d m"%roundi(route.distance),"road",128.,PINE,IVORY,21)
-    if not job.get("twist",""):
-        badge(summary+Vector2(227.,0.),timer(route.par),"clock",127.,STEEL,IVORY,21)
-    badge(summary+Vector2(395.,0.),_tag_line(job),"",174.,hue,IVORY,21)
-    var top:=p+Vector2(43.,463.)
-    if job.get("twist",""):
-        text_at(Twists.words(job,"goal"),center+Vector2(0.,470.),30,COCOA,.5,452.)
-        text_at(Twists.words(job,"how"),center+Vector2(0.,514.),21,PINE,.5,452.,true)
+        var at:=head+Vector2(0.,k*48.)
+        var name0:String=host.board.label(int(job.origin if k==0 else job.end))
+        symbol("pin" if k==0 else "flag",at,18.,hue,FOAM)
+        text_at("From" if k==0 else "To",at+Vector2(31.,0.),21,UMBER,.0,66.,true)
+        text_at(name0,at+Vector2(108.,0.),27,TARMAC,.0,361.)
+    var post:=center+Vector2(0.,391.)
+    var handmade:=not str(job.get("twist","")).is_empty()
+    var gap:=109. if handmade else 176.
+    badge(post-Vector2(gap,0.),"%d m"%roundi(route.distance),"road",163.,TARMAC,IVORY,24)
+    if not handmade:badge(post,timer(route.par),"clock",157.,STEEL,IVORY,23)
+    badge(post+Vector2(gap-9.,0.),_tag_line(job),"",181.,hue,IVORY,24)
+    if handmade:
+        text_at(Twists.words(job,"goal"),center+Vector2(0.,460.),34,TARMAC,.5,501.)
+        var how:String=Twists.words(job,"how")
+        text_at(how,center+Vector2(0.,507.),23,PINE,.5,502.,true)
     else:
         var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
         for k in 3:
-            var loc:=top+Vector2(0.,33.*k)
-            star(loc,12.6,Color("ffca31"),Color("c7782c"),.11)
-            var t:String=["Reach the finish","Keep at least 84% intact",target+" by "+timer(route.par)][k]
-            text_at(t,loc+Vector2(24.,0),20,COCOA,0.,406.,true)
-    dash(p+Vector2(24.,555.),p+Vector2(483.,555.),CRUST,1.7,7.)
-    var pay:int=job.pay if not medals else roundi(float(job.pay)*.37)
-    coin(p+Vector2(53.,601.),22.)
-    text_at("%d + tips"%pay,p+Vector2(86.,601.),26,UMBER,.0,166.)
+            var at:=p+Vector2(53.,448.+35.*k)
+            print_tile(Tile.WON,at,15.)
+            var test:String=["Reach the finish","Keep at least 84% intact",target+" by "+timer(route.par)][k]
+            text_at(test,at+Vector2(27.,0.),22,TARMAC,.0,434.,true)
+    dash(p+Vector2(24.,554.),p+Vector2(530.,554.),CRUST,2.3,8.)
+    var amount:=int(job.pay) if not medals else roundi(float(job.pay)*.37)
+    var foot:=p+Vector2(56.,608.)
+    coin(foot,27.)
+    text_at("%d + tips"%amount,foot+Vector2(42.,0.),31,TARMAC,.0,192.)
     if job.reward:
-        stamp(job.reward,p+Vector2(447.,596.),Vector2(79.,73.))
-        text_at("Earned" if medals else "Prize",p+Vector2(366.,600),22,COCOA,1.,87.)
+        stamp(job.reward,p+Vector2(477.,606.),Vector2(92.,79.))
+        text_at("Earned" if medals else "Prize",p+Vector2(416.,607.),25,UMBER,1.,104.)
+    elif daily:
+        badge(p+Vector2(420.,608.),"Daily +%d"%player.daily_bonus(),"",191.,PINE,IVORY,27)
     else:
-        var record:=int(courier.scores.get(job.key,{}).get("tip",0))
-        if record:text_at("Best tip %d"%record,p+Vector2(466.,600.),22,PINE,1.,190.)
-    var at:=Vector2(lerpf(receipt.end.x,w,.5),79.)
-    var right_len:=minf(w-receipt.end.x-52.,690.)
-    var cargo_label:String=host.board.label(job.cargo)
-    text_at(cargo_label,at,42,IVORY,.5,right_len-26.,false,6,COCOA)
-    var cab_name:=str(host.depot.name_of(int(spec.truck)))
+        var record:=int(player.scores.get(key,{}).get("tip",0))
+        if record:text_at("Best tip %d"%record,p+Vector2(509.,608.),25,PINE,1.,207.)
+    _truck_info(job,spec,docket.end.x)
+
+func _truck_info(job:Dictionary,spec:Dictionary,left:float) -> void:
+    var available:=w-left
+    var at:=Vector2(w-available*.5,75.)
+    var cargo:String=host.board.label(job.cargo)
+    text_at(cargo,at,47,IVORY,.5,available-241.,false,7,TARMAC)
+    var cab:=str(host.depot.name_of(int(spec.truck)))
     var borrowed:=bool(spec.loan)
-    if spec.trailer:cab_name+=" + "+str(host.depot.name_of(int(spec.trailer)))
-    var tip:=("Loaner   •   " if borrowed else "Yours   •   ")+cab_name
-    var cab_width:=clampf(measure(tip,22)+66.,256.,right_len)
-    badge(at+Vector2(0.,53.),tip,"truck",cab_width,PINE if not borrowed else SEA,IVORY,22)
-    var bottom:=Vector2(at.x,h-86.)
+    if spec.trailer:cab+=" + "+str(host.depot.name_of(int(spec.trailer)))
+    var tip:=("Free loaner   •   " if borrowed else "Yours   •   ")+cab
+    var width:=clampf(measure(tip,24)+70.,270.,available-100.)
+    badge(at+Vector2(0.,57.),tip,"truck",width,TARMAC,IVORY,24)
+    var bottom:=Vector2(at.x,h-88.)
+    var swap:=bottom-Vector2(201.,0.)
     var choice:=bool(host.can_switch)
-    var swap_at:=bottom-Vector2(205.,1.)
-    var launch_at:=bottom+Vector2(83.,0.)
     if choice:
-        chip("switch",swap_at,Vector2(200.,63.),"My truck" if borrowed else "Loaner","truck",FOAM,COCOA,25)
+        chip("switch",swap,Vector2(223.,78.),"My truck" if borrowed else "Loaner","truck",FOAM,COCOA,29)
     else:
-        chip("modify",swap_at,Vector2(191.,64.),"Tune","work",FOAM,COCOA,25,"Visit the workshop")
-    chip("drive",launch_at,Vector2(314.,75.),"Start delivery","play",YOLK,COCOA,32)
-    if host.tip_extra:
-        hint_line(host.tip_extra,Vector2(at.x,h-172.),minf(679.,right_len))
-    var x:=receipt.position.x+68.
-    chip("back",Vector2(x,cy-373.),Vector2(161,49),"Back","back",FOAM,COCOA,23)
-    round_button("help",Vector2(w-49.,48.),"help","Controls",27.)
+        chip("modify",swap,Vector2(223.,78.),"Workshop","work",FOAM,COCOA,29)
+    chip("drive",bottom+Vector2(128.,0.),Vector2(359.,86.),"Start delivery","play",BUTTER,COCOA,36)
+    if host.ticket_from=="wildlife" and host.tip_extra:hint_line(host.tip_extra,Vector2(at.x,h-176.),minf(667.,available-57.))
 
 func _packing() -> void:
     # On a retry or in Rush the selected job can differ from the active one.

@@ -21,6 +21,7 @@ const BOARD:=2
 const FLEET:=3
 const BOOK:=4
 const TICKET:=5
+const TICKET_FOV:=40.2
 const TITLE:=6
 const ICONS:={
     "road":Vector3(0,3.09,-4.53),"work":Vector3(-4.612,2.21,-.57),
@@ -65,6 +66,9 @@ var side:=.0
 var height:=.0
 var rear:=.0
 var size_hint:=Vector3.ZERO
+## The ticket supplies a safe slot in normalised screen coordinates.
+## Use a provisional frame until the first page draw.
+var ticket_window:=Rect2(.46,.20,.51,.61)
 var tune:=.0
 var arrival:=.0
 var old_podium:=-1
@@ -267,6 +271,26 @@ func _cover() -> void:
     eye=Vector3(.75+breath,2.45+breath*.37,8.02)
     aperture=rad_to_deg(2.*atan(tan(deg_to_rad(21.))*maxf(1.,1.78/ratio)))
 
+## Fit the assembled rig, including its load and trailer, between
+## the four edges of the preview. Each edge gives a plane in truck
+## coordinates. Opposite planes give a minimum distance and a centre.
+func _ticket_fit(aspect:float,axes:Basis,camera_axes:Basis,minimum:float) -> Vector3:
+    var slope:=tan(deg_to_rad(TICKET_FOV)*.5)
+    var a:=(ticket_window.position.x*2.-1.)*aspect*slope
+    var b:=(ticket_window.end.x*2.-1.)*aspect*slope
+    var c:=(1.-ticket_window.end.y*2.)*slope
+    var d:=(1.-ticket_window.position.y*2.)*slope
+    var view:=axes.transposed()*camera_axes
+    var half:=size_hint*.5
+    var left:=(view.x+view.z*a).abs().dot(half)
+    var right:=(view.x+view.z*b).abs().dot(half)
+    var lower:=(view.y+view.z*c).abs().dot(half)
+    var upper:=(view.y+view.z*d).abs().dot(half)
+    var depth:=maxf(minimum,maxf((left+right)/(b-a),(lower+upper)/(d-c)))
+    var x:=(right-left-depth*distance*(a+b))*.5
+    var y:=(upper-lower-depth*distance*(c+d))*.5
+    return Vector3(x,y,depth)
+
 func _pose() -> void:
     if mode==TITLE:
         _cover()
@@ -323,11 +347,13 @@ func _pose() -> void:
                 dist+=.66
                 aim.y-=.074*dist+.115*huge
             if mode==TICKET:
-                aim-=right*(dist*.287)
-                dist*=1.18
+                var up:=base.cross(right)
+                var fit:=_ticket_fit(aspect,axes,Basis(right,up,base),dist*1.18)
+                aim+=right*fit.x+up*fit.y
+                dist=fit.z
             target=aim
             eye=aim+base*dist*distance
-            aperture=41.4 if mode==WORK else (42.6 if mode==FLEET else 40.2)
+            aperture=41.4 if mode==WORK else (42.6 if mode==FLEET else TICKET_FOV)
         _:
             var addback:=maxf(.0,(front-rear-4.83)*.449)
             eye=Vector3(.93+pulse*2.43,2.982+.51*huge+pulse,7.875+addback)

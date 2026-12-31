@@ -12,6 +12,14 @@ func run() -> void:
     await process_frame
     advance(1.)
     game.home()
+    game.command("settings")
+    game.navigate_book(-1)
+    expect(game.settings_tab==(2 if OS.has_feature("mobile") else 3),"Wrap back to the last visible options page")
+    game.navigate_book(1)
+    expect(game.settings_tab==0,"Wrap forward to the first page")
+    game.command("tab.4")
+    expect(game.settings_tab==0,"Reject an unavailable tab")
+    game.command("back")
     game.activate_order(0,"jobs")
     game.command("drive")
     game.phone_upright=true
