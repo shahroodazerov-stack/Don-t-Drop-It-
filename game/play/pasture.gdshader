@@ -8,6 +8,9 @@ uniform vec3 low : source_color = vec3(.4,.56,.2);
 uniform vec3 high : source_color = vec3(.8,.9,.3);
 uniform vec3 stone : source_color = vec3(.44,.36,.28);
 uniform vec3 verge : source_color = vec3(.83,.68,.37);
+// Metres of pavement beside the road, in towns.
+uniform float paved = 0.;
+uniform vec3 slab : source_color = vec3(.74,.67,.60);
 uniform vec3 thread : source_color = vec3(.96,.92,.80);
 uniform sampler2D felt_shade : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D felt_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -47,8 +50,11 @@ void fragment() {
     // Turn each patch its own way.
     float a = floor(id*4.)*.7854;
     mat2 turn = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
-    vec2 w = turn*p;
-    float knitted = step(.52,kind)*(1.-smoothstep(.2,.5,COLOR.r));
+    // Pavement uses the same two felt reads as the patches do.
+    float walk = step(UV.y,paved);
+    turn = walk>0. ? mat2(1.) : turn;
+    vec2 w = turn*p*(1.+.47*walk);
+    float knitted = (1.-walk)*step(.52,kind)*(1.-smoothstep(.2,.5,COLOR.r));
     vec3 tint = mix(texture(felt_shade,w*.34).rgb,texture(knit_shade,w*.24).rgb,knitted);
     vec2 bump = mix((texture(felt_normal,w*.34).xy*2.-1.)*1.3,(texture(knit_normal,w*.24).xy*2.-1.)*1.1,knitted);
     bump = bump*turn;
@@ -61,6 +67,19 @@ void fragment() {
     col *= mix(.62,1.,dip);
     vec2 pull = (gap.x<gap.y ? vec2(f.x<.5 ? -1. : 1.,0.) : vec2(0.,f.y<.5 ? -1. : 1.))*(1.-dip)*.55;
     float sewn = stitch(vec2((fract(along*1.15)-.5)*2.6,(seam-.27)*13.))*near;
+
+    // Pavement: felt squares laid in courses beside the kerb.
+    if (walk>0.) {
+        vec2 t = vec2(UV.x/1.15,UV.y/.95);
+        t.x += .5*mod(floor(t.y),2.);
+        vec2 e = min(fract(t),1.-fract(t))*vec2(1.15,.95);
+        float joint = smoothstep(.015,.07,min(e.x,e.y));
+        col = slab*(.84+.28*scatter(floor(t)))*mix(.66,1.,joint);
+        float trim = smoothstep(paved-.22,paved-.18,UV.y);
+        col = mix(col,slab*.62,trim);
+        pull = vec2(0.);
+        sewn = trim*stitch(vec2((fract(UV.x*1.6)-.5)*2.6,(UV.y-paved+.11)*22.))*near;
+    }
 
     // Shoulder of the road, folded over the hill and tacked down.
     float hem = 1.-smoothstep(.62,.70,UV.y+.05*sin(UV.x*1.7));

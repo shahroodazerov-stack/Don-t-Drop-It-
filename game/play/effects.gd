@@ -7,6 +7,7 @@ const Camera := preload("res://play/camera.gd")
 const Course := preload("res://play/course.gd")
 const CLOUD := preload("res://play/puffs.gdshader")
 const RAIN := preload("res://play/rain.gdshader")
+const DRIFT := preload("res://play/drift.gdshader")
 const INK := ["ff7850","ffd447","68efff","ee356d","4dd477","d89bff","fffed5"]
 const DUST := ["f4c08c","dcad84","e6af78","ffe5b0"]
 var rng := RandomNumberGenerator.new()
@@ -16,6 +17,10 @@ var camera:Camera
 var pool:MultiMesh
 var drops:MultiMeshInstance3D
 var drizzle:ShaderMaterial
+var drift:ShaderMaterial
+var blown:=Vector3.ZERO
+## What the wind carries in each district: petals, leaves, sand, blossom.
+const AIR:=[["fff0f4","ffc861"],["d98a35","b9502c"],["ffb3c7","fff6ea"],["ffffff","dcebff"],["f0c07c","cf7f4b"],["f3b13f","d8643c"],["f2d39a","a9c26a"]]
 var active:Array[Dictionary]=[]
 var clock:=.0
 var wheels := []
@@ -69,11 +74,16 @@ func install(d:Drive,vehicle:Rig,cam:Camera,q:int) -> void:
         drops=_cloud(int([410,1100,1760][q]),RAIN,true)
         drizzle=drops.material_override
         drizzle.set_shader_parameter("snow",snow)
-        var mm:=drops.multimesh
-        for i in mm.instance_count:
-            mm.set_instance_transform(i,Transform3D.IDENTITY)
-            mm.set_instance_color(i,Color.WHITE)
-            mm.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()*TAU))
+    else:
+        drops=_cloud(int([130,340,520][q]),DRIFT,true)
+        drift=drops.material_override
+        drift.set_shader_parameter("glow",0. if days else 1.)
+        for n in 2:drift.set_shader_parameter(["first","second"][n],Color(AIR[int(drive.job.zone)][n]) if days else Color(["ffe08a","d9ff8f"][n]))
+    var mm:=drops.multimesh
+    for i in mm.instance_count:
+        mm.set_instance_transform(i,Transform3D.IDENTITY)
+        mm.set_instance_color(i,Color.WHITE)
+        mm.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()*TAU))
     var strip:=MultiMeshInstance3D.new()
     var ink0:=StandardMaterial3D.new()
     ink0.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -188,13 +198,19 @@ func _road_dust() -> void:
 
 func tick(dt:float) -> void:
     clock+=dt
+    var exposure := 0. if drive.route.road(drive.s).id in Course.TUNNELS else 1.
+    under=move_toward(under,exposure,dt*2.2)
     if drizzle:
-        var exposure := 0. if drive.route.road(drive.s).id in Course.TUNNELS else 1.
-        under=move_toward(under,exposure,dt*2.2)
         drizzle.set_shader_parameter("focus",camera.position)
         drizzle.set_shader_parameter("time",clock)
         drizzle.set_shader_parameter("intensity",under)
         drizzle.set_shader_parameter("gale",drive.wind*.23+1.3)
+    if drift:
+        drift.set_shader_parameter("focus",camera.position)
+        drift.set_shader_parameter("time",clock)
+        drift.set_shader_parameter("intensity",under)
+        blown+=dt*(Vector3(-1.5-drive.wind*.23,-.45,.7) if days else Vector3(-.2,0.,.15))
+        drift.set_shader_parameter("blown",blown)
     _skid()
     trail+=dt
     if trail>(.046 if level==0 else .029):
