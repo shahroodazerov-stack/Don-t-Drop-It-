@@ -149,6 +149,57 @@ func opening_slide() -> void:
     advance(.35)
     expect(not d.input_axis and d.twist.left==3 and d.clean,"three tiers through the bend")
 
+func books() -> void:
+    game.zone=0
+    game.command("jobs")
+    await draw()
+    if not expect(game.view=="jobs" and game.ui.buttons.has("job.0"),"first noticeboard"):return
+    var card:Vector2=game.ui.buttons["job.0"].get_center()
+    var across:=Vector2(game.ui.w*.19,20.)
+    for edge:Vector2 in [Vector2(12.,game.ui.cy),Vector2(game.ui.mid,game.ui.h-8.)]:
+        finger(1,edge,true)
+        glide(1,edge+across)
+        finger(1,edge+across,false)
+        expect(game.zone==0 and game.view=="jobs","leave screen edges to the system")
+    finger(1,card,true)
+    glide(1,card+across)
+    finger(1,card,false,true)
+    expect(game.zone==0 and game.view=="jobs","cancelled swipe")
+    finger(1,card,true)
+    glide(1,card+Vector2(0.,72.))
+    finger(1,card+across,false)
+    expect(game.zone==0 and game.view=="jobs","vertical drag stays cancelled")
+    finger(1,card,true)
+    glide(1,card+across)
+    finger(1,card,false)
+    expect(game.zone==0 and game.view=="jobs","dragging back cannot open a card")
+    finger(1,card,true)
+    finger(2,card+across,true)
+    finger(2,card+across,false)
+    finger(1,card,false)
+    expect(game.zone==0 and game.view=="jobs","two fingers cancel the card")
+    finger(1,card,true)
+    glide(1,card-across*.6)
+    glide(1,card-across)
+    expect(game.zone==0 and not game.ui.down,"let go of the card before turning the page")
+    finger(1,card-across,false)
+    expect(game.zone==1 and game.view=="jobs","turn once on release")
+    await draw()
+    finger(1,card,true)
+    finger(1,card+across,false)
+    expect(game.zone==0 and game.view=="jobs","a quick swipe with no intermediate events")
+    await draw()
+    finger(1,card,true)
+    finger(1,card+Vector2(7.,6.),false)
+    if not expect(game.view=="ticket","a small slip still opens a ticket"):return
+    await draw()
+    var middle:=game.ui.home
+    var before:=game.barn.yaw
+    finger(1,middle,true)
+    glide(1,middle-across)
+    finger(1,middle-across,false)
+    expect(game.view=="ticket" and game.barn.yaw!=before,"dragging a preview still rotates the truck")
+
 func run() -> void:
     if "--qa" not in OS.get_cmdline_user_args():
         quit(2)
@@ -171,6 +222,7 @@ func run() -> void:
             if not expect(game.view=="drive","start job %d"%key):break
             if key==0:opening_slide()
             else:await pedals()
+        await books()
     print("Thumbs ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
     game.free()

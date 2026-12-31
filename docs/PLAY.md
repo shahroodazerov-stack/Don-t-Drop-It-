@@ -33,15 +33,17 @@ Choose **Open garage** and **Hit the road**. On a new profile this loads *Someth
 | Go back | Esc | B |
 | Change pages | Page Up / Page Down | Bumpers |
 
-The truck follows a road from pickup to handoff. You control speed, braking, steering and the balance of the load. Ease off before the bend. A tall load keeps moving after you steer back. When it leans, steer the same way to get back under it.
+Ease off before a bend. A tall load keeps moving as you straighten up. If it leans left, steer left to get the truck back under it. If it tips toward the tail, lift off the gas.
 
 ![Driving the cake over the orchard approach](play/cake.jpg)
 
 Stop at closed crossings. Pass animals slowly.
 
-**Training** helps with steering and slows for corners. **Classic** helps follow the road. **Manual** leaves cornering to you. Find these in Settings → Driving.
+**Training** limits speed and helps you turn. **Classic** helps the truck hold a line when you let go of the wheel. On your first cake delivery it eases you into the opening bends. **Manual** leaves cornering to you. Change this in Settings → Driving → Steering.
 
-On a phone, steer with the left thumb and drive with the right. The buttons keep clear of the camera notch.
+On a phone, tap an arrow with your left thumb to nudge the truck. Hold it for a tighter turn. Slide between the arrows for finer control. The middle releases the wheel. Roll your right thumb from **Go** to **Brake** to slow down, or lift it to coast.
+
+Swipe left across a job card to see the next district, or right to go back. The same gesture turns the pages of the toy box, freight board, prize shelf and photo album.
 
 ![The milk round on a phone, with the steering arrows and pedals](play/phone.jpg)
 
@@ -53,22 +55,26 @@ Every job has three things to save, and every one that arrives is a star. Losing
 |---|---|
 | Most loads | Three straps. Steer toward the side the load leans, or one snaps |
 | Sleeping bears and nervous loads | The engine upsets them. Let go and coast |
-| Something edible | An animal is after it. Stay ahead and honk to scare it |
+| Something edible | Honk as the animal closes in. Give the horn seven seconds to recharge |
 | Runaway trucks | No brakes. Hit the hay to slow down |
 | Ice and ice cream | Keep it in the shade of the cloud |
-| Hot and explosive loads | They heat up. Splash through puddles to cool them |
-| Glass and china | Weave between the potholes |
-| The aquarium | The fish jump. Drive under the ring to catch them |
+| Hot and explosive loads | Cool them in the puddles. Aim the launch rig’s front wheels under the spray |
+| Glass and china | Steer around the potholes or slow below 18 km/h (11 mph) to cross them |
+| The aquarium | Steer under the yellow ring, then match the jumping fish’s speed. A check mark means you are on course |
 
 The tip is the score to beat, and it is not yours until it is banked. Saves, slides, near misses, jumps and stamps go on a **pile** in the middle of the screen, and each one within three seconds of the last multiplies the whole pile, up to ten times. Three quiet seconds bank it. A crash spills it, and a drop spills it along with a quarter of the tip. Eight coins roll down the road ahead, so some of it can be caught again. Whatever is still on the pile when you reach the door counts double.
 
-**Slides** start with a tap of the brake in a bend. Hold the wheel until the sparks turn yellow, then straighten up for a kick of speed. Orange sparks give a longer one. The load leans harder while you do it.
+**Slides** start with a quick tap of **Brake** while you steer into a bend at speed. Release the brake and keep steering. At the first chime the sparks turn yellow. Straighten up or steer the other way for a kick of speed. Orange sparks and a second chime give a bigger kick. Hold the brake longer for an ordinary stop. Extra-wide and articulated trucks cannot slide.
 
 **Near misses** are anything passed at speed with less than 80 cm to spare. Oncoming traffic pays the most.
 
-**Boost** fills with every fifth trick and waits for you. Light it to bank the pile, go faster, smash crates and pull in coins. The load cannot fall while it burns, so it can also rescue one that is already going. Drop something first and the boost is lost.
+**Boost** fills every fifth trick. Light it to bank the pile, go faster, smash crates and pull in coins. The load stays on while the boost burns, even if it was about to fall. If a gate is closed ahead or a fish is in the air, your boost waits until the way is clear. Drop something before it starts and you lose the charge.
 
-Coins mark the best way through, and a whole line counts as a trick. Trampolines throw the truck into the air. Straighten up before you land.
+Coins mark a line through bends and over jumps. A full line counts as a trick.
+
+**Jumps** start on trampolines. Line up with the coins before takeoff. Once the truck leaves the ground its path is set. Steer in midair to point the cab into the next turn. The tyres grip as you land.
+
+On *Brick by brick*, aim left for the first jump and right for the second. Follow the stamps down the final straight to carry your multiplier over the line.
 
 ## Reasons to go again
 

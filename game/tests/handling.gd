@@ -237,10 +237,30 @@ func markers() -> void:
     glass._glass()
     expect(glass.spot_gap(hole)>0. and not hole.hit,"the approaching pothole stays marked")
     milk.s+=.08
+    milk.x=hole.x
+    milk.v=5.
     glass._glass()
     expect(hole.hit and glass.next_spot()!=hole,"mark the next pothole after contact")
+    expect(hole.on and glass.left==3,"crawl over a pothole at 18 km/h without a crack")
+    var next:=glass.next_spot()
+    milk.s=next.s-milk.nose+.04
+    milk.x=next.x
+    milk.v=9.
+    glass._glass()
+    expect(next.on and glass.left==2,"crossing the next pothole at speed costs a piece")
     for spot in glass.hay:spot.hit=true
     expect(glass.next_spot().is_empty(),"no markers after the last one")
+
+    var sheets:=make(board.all[1257])
+    var t:=sheets.twist
+    expect(t.hay.size()==6 and t.pads.size()==1 and t.pads[0].s>t.hay[0].s and t.pads[0].s<t.hay[1].s
+        and absf(t._line(t.hay[0].s)-t.pads[0].x)<.5,"the opening dodge leads to the ramp")
+    sheets.v=12.
+    for pit in t.hay:
+        sheets.s=pit.s-sheets.nose+.04
+        sheets.x=t._line(pit.s)
+        t._glass()
+    expect(t.next_spot().is_empty() and t.left==3,"the coin line clears the Glass Sheets potholes")
 
 func rocket() -> void:
     var d:=make(board.orders[55])

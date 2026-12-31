@@ -239,27 +239,30 @@ func _placing(key:String,id:int,target:Vector2,fitted:bool,locked:bool,price:int
     badge(where,instruction,"",304.,TARMAC,IVORY,24)
 
 func _studio() -> void:
-    var entry:Dictionary=host.db.assets[host.showing]
-    var id:=int(entry.id)
+    var id:int=host.showing
+    var entry:Dictionary=host.db.assets[id]
     var title:String=host.board.label(id)
     var index:int=host.matches.find(id)
-    var span:=host.matches.size() as int
+    var span:int=host.matches.size()
     var act:String=host.gallery.exhibit.action_label()
-    var book:=str(entry.book).capitalize()
-    text_at(title,Vector2(mid,54.),43,INK,.5,w-518.)
-    text_at(book,Vector2(mid,98.),22,STEEL,.5,w-482.,true)
+    var group:=str(entry.book).capitalize()
+    var info:="%s   •   No. %04d"%[group,id]
+    text_at(title,Vector2(mid,48.),42,TARMAC,.5,w-801.)
+    text_at(info,Vector2(mid,96.),24,TARMAC,.5,w-801.,true)
     back("Toy box")
-    round_button("center",Vector2(w-59.,58.),"again","Reset view",29.)
-    round_button("photo",Vector2(w-133.,58.),"camera","Save picture",29.)
+    chip("photo",Vector2(w-263.,62.),Vector2(247.,63.),"Save photo","photo",FOAM,TARMAC,26)
+    round_button("center",Vector2(w-65.,62.),"again","Reset view",31.)
     round_button("exhibit-1",Vector2(72.,cy),"prev","Previous toy",37.)
     round_button("exhibit+1",Vector2(w-72.,cy),"next","Next toy",37.)
-    badge(Vector2(136,h-59.),"%d / %d"%[index+1,span],"cube",191.,INK,IVORY,22)
+    var y:=h-66.
+    badge(Vector2(153.,y),"%d / %d"%[index+1,span],"cube",237.,INK,IVORY,25)
     if act:
-        var width:=clampf(measure(act,28)+113.,224.,484.)
-        chip("demo",Vector2(mid,h-72.),Vector2(width,65.),act,"play",SUN,COCOA,28)
+        var width:=clampf(measure(act,30)+98.,254.,433.)
+        chip("demo",Vector2(mid,y),Vector2(width,72.),act,"play",BUTTER,TARMAC,30)
     else:
-        text_at("Drag to rotate",Vector2(mid,h-68.),25,STEEL,.5,300.,true)
-    round_button("plus",Vector2(w-58.,h-141.),"plus","Zoom in",29.)
-    round_button("minus",Vector2(w-58.,h-64.),"minus","Zoom out",29.)
+        var guide:="Right stick to rotate" if host.is_pad() else "Drag to rotate"
+        text_at(guide,Vector2(mid,y),25,STEEL,.5,322.,true)
+    round_button("plus",Vector2(w-65.,y-124.),"plus","Zoom in",31.)
+    round_button("minus",Vector2(w-65.,y),"minus","Zoom out",31.)
     if host.board.all.has(id+1000):
-        chip("take",Vector2(w-252.,h-62.),Vector2(211.,52.),"Deliver it","truck",PINE,IVORY,23)
+        chip("take",Vector2(w-277.,y),Vector2(266.,64.),"Deliver it","truck",PINE,IVORY,27)

@@ -80,6 +80,9 @@ const PESTS := [1023,1033,1061,1025,1049,1058,1035]
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
 const POOL_RADIUS := .95
+## Glass Sheets. The line around the first hole leads to the ramp.
+## Two on the left, two on the right, then a switch at the last bend.
+const GLASS_SHEETS := [1.2,-.7,-.9,1.1,1.1,-.9]
 const FLIGHT := 1.35 ## seconds a fish is in the air
 const CATCH := Vector2(.92,2.4) ## how near the tank must be, across and along
 const SHADE := Vector2(1.42,4.2)
@@ -187,6 +190,8 @@ func _init(drive) -> void:
         while a<b+10.:
             if not (kind=="glass" and absf(d.route.bend(a))>.035 or d.route.is_bridge(a) or d.route.road(a).id in d.Course.TUNNELS):
                 var x:=_pool_lane(hay.size()) if wide_fuse else side*rng.randf_range(.75 if kind=="fuse" else .4,1.)*LANE
+                # Keep the seeded distances and leave a line through each hairpin.
+                if d.job.key==1257 and hay.size()<GLASS_SHEETS.size():x=GLASS_SHEETS[hay.size()]
                 hay.append({"s":a,"x":x,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)

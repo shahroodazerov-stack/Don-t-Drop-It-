@@ -10,19 +10,45 @@ const Shaders = {
 	used: 0,
 	missed: 0,
 
-	// Calls started once the programs for the usual detail setting are ready, or
-	// have had three seconds.
+	// Only the shaders visible at the title get to hold up the download.
+	// Build the rest a program at a time as the player gets going.
 	async open(started) {
+		let gl, timer, released = false;
+		const made = new Map();
+		const release = () => {
+			if (released) return;
+			released = true;
+			clearTimeout(timer);
+			started();
+		};
+		const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+		const next = async () => {
+			while (document.hidden) await new Promise((resolve) =>
+				document.addEventListener('visibilitychange', resolve, { once: true }));
+			await wait(Shaders.playing ? 90 : 12);
+			if (Shaders.playing && window.requestIdleCallback) await new Promise((resolve) =>
+				window.requestIdleCallback(resolve, { timeout: 160 }));
+		};
 		try {
-			const { attributes, first, parts, sources, programs } = await (await fetch('shaders.json', { cache: 'no-cache' })).json();
-			// Godot later asks the same canvas and receives this very context.
-			const gl = document.getElementById('canvas').getContext('webgl2', attributes);
-			if (!gl) return started();
-			const parallel = gl.getExtension('KHR_parallel_shader_compile');
+			const response = await fetch('shaders.json', { cache: 'no-cache' });
+			if (!response.ok) return release();
+			const { attributes, first, title = Math.min(first, 48), parts, sources, programs } = await response.json();
+			if (!Array.isArray(programs) || !Number.isInteger(first) || !Number.isInteger(title) ||
+					title < 1 || title > first || first > programs.length) return release();
 			const text = sources.map((runs) => runs.map(([from, count]) => parts.slice(from, from + count).join('\n\n')).join('\n\n'));
+			// On touch devices, keep the less common quality settings on demand.
+			const count = matchMedia('(pointer: coarse)').matches ? first : programs.length;
+			for (const [v, f] of programs.slice(0, count)) {
+				if (!text[v] || !text[f]) return release();
+				if (!Shaders.ready.has(text[v])) Shaders.ready.set(text[v], new Map());
+				Shaders.ready.get(text[v]).set(text[f], null);
+			}
+			// Godot later asks the same canvas and receives this very context.
+			gl = document.getElementById('canvas').getContext('webgl2', attributes);
+			if (!gl) return release();
+			const parallel = gl.getExtension('KHR_parallel_shader_compile');
 			const raw = {};
-			for (const name of ['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'linkProgram']) raw[name] = gl[name].bind(gl);
-			const made = new Map();
+			for (const name of ['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'linkProgram', 'getProgramParameter']) raw[name] = gl[name].bind(gl);
 			const compile = (i, type) => {
 				if (!made.has(i)) {
 					const shader = raw.createShader(type);
@@ -32,44 +58,37 @@ const Shaders = {
 				}
 				return made.get(i);
 			};
-			// The first question about a program waits for the graphics process, so ask
-			// before the game does, about finished ones only.
-			const query = gl.getProgramParameter.bind(gl);
-			const ask = gl.getUniformBlockIndex.bind(gl);
-			const settle = async (making) => {
-				while (making.length) {
-					const finished = making.filter((program) => !parallel || query(program, parallel.COMPLETION_STATUS_KHR));
-					for (const program of finished) {
-						if (query(program, gl.LINK_STATUS)) ask(program, '');
-						making.splice(making.indexOf(program), 1);
-						await new Promise((done) => setTimeout(done, Shaders.playing ? 60 : 0));
-					}
-					await new Promise((done) => setTimeout(done, 50));
-				}
-			};
-			const making = [];
 			Shaders.lend(gl);
-			for (const [n, [vertex, fragment]] of programs.entries()) {
-				// Handing over a source takes a few milliseconds. Leave room for the
-				// progress bar, and later for the game itself.
-				if (n === first) {
-					settle(making).then(started);
-					setTimeout(started, 3000); // Slow graphics drivers finish during the game.
+			timer = setTimeout(release, 3000);
+			const making = [];
+			for (let n = 0; n < count; n++) {
+				if (n === title) {
+					// Never make a blocking query on a driver without the extension.
+					while (parallel && !released && !Shaders.playing && !gl.isContextLost() &&
+							making.some((p) => !raw.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) await wait(40);
+					release();
 				}
-				if (Shaders.playing) await new Promise((done) => setTimeout(done, 250));
-				else if (n % 6 === 5) await new Promise((done) => setTimeout(done));
+				if (released || Shaders.playing) await next();
+				else if (n % 6 === 5) await wait(0);
+				if (gl.isContextLost()) return release();
+				const [v, f] = programs[n];
+				const row = Shaders.ready.get(text[v]);
+				// Godot may already have compiled it while we were yielding.
+				if (!row.has(text[f])) continue;
 				const program = raw.createProgram();
-				raw.attachShader(program, compile(vertex, gl.VERTEX_SHADER));
-				raw.attachShader(program, compile(fragment, gl.FRAGMENT_SHADER));
+				raw.attachShader(program, compile(v, gl.VERTEX_SHADER));
+				raw.attachShader(program, compile(f, gl.FRAGMENT_SHADER));
 				raw.linkProgram(program);
-				if (!Shaders.ready.has(text[vertex])) Shaders.ready.set(text[vertex], new Map());
-				Shaders.ready.get(text[vertex]).set(text[fragment], program);
-				Shaders.known.add(text[vertex]).add(text[fragment]);
-				if (n < first) making.push(program);
+				row.set(text[f], program);
+				Shaders.known.add(text[v]).add(text[f]);
+				if (n < title) making.push(program);
 			}
 		} catch (error) {
-			console.warn(error); // Only slower.
-			started();
+			console.warn(error); // Unknown programs still compile normally.
+		} finally {
+			release();
+			// Attached shaders live until the last borrowing program is gone.
+			for (const shader of made.values()) gl.deleteShader(shader);
 		}
 	},
 
@@ -122,12 +141,13 @@ const Shaders = {
 			const [vertex, fragment] = program.parts;
 			const row = program.streams ? undefined : Shaders.ready.get(vertex.text);
 			const done = row && row.get(fragment.text);
+			if (row) row.delete(fragment.text); // It carries state, so it is lent once.
 			if (done && ask(done, gl.LINK_STATUS)) {
-				row.delete(fragment.text); // It carries state, so it is lent once.
 				program.lent = done;
 				Shaders.used++;
 				return;
 			}
+			if (done) remove(done);
 			Shaders.missed++;
 			program.parts.forEach(build);
 			link(program);

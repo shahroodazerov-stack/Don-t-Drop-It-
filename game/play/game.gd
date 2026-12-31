@@ -2,8 +2,10 @@
 ## the drawn buttons. Touch steering and pedals can be pressed at once.
 extends "res://play/actions.gd"
 const ORBIT_SCREENS:=["shop","fleet","ticket","studio","photo"]
+const BOOK_SCREENS:=["jobs","help","collection","freight","shelf","wildlife","licenses","album","print"]
 const MOUSE:=-2 # -1 means no contact owns the menu
 var pointer_position:=Vector2.ZERO
+var swipe_armed:=false
 
 func _input(event:InputEvent) -> void:
     if not bindings or closed or phone_upright or shutter or view in ["splash","packing"]:return
@@ -87,11 +89,49 @@ func _touch(index:int,p:Vector2,pressed:bool,canceled:bool,secondary:=false) -> 
     if touch_owner==-1:
         touch_owner=index
         _pointer(p,true,secondary)
+    elif index>=0 and touch_owner>=0 and view in BOOK_SCREENS:
+        # A second finger cancels the page turn and the card underneath.
+        press_reset()
+
+## Cards and the paper around them both turn a page. Keep the edges
+## clear for system gestures and leave buttons and search to their taps.
+func _can_swipe(p:Vector2,tag:String) -> bool:
+    if touch_owner<0 or view not in BOOK_SCREENS or typing:return false
+    if tag and tag.get_slice(".",0) not in ["job","show","prize","trail","enlarge"]:return false
+    if p.x<56. or p.x>ui.w-56. or p.y<44. or p.y>ui.h-76.:return false
+    match view:
+        "collection","freight","shelf":return matches.size()>capacity()
+        "album":return album.pages()>1
+        "print":return album.entries.size()>1
+        "licenses":return licenses.size()>1
+    return true
+
+## Once a finger leaves the tap area it cannot open a card, even if
+## it comes back over the same one. A vertical drag stays cancelled.
+func _book_drag(p:Vector2) -> bool:
+    if touch_owner<0 or view not in BOOK_SCREENS:return false
+    if drag:return true
+    var travel:=p-ui.press_at
+    if travel.length_squared()<30.*30.:return false
+    if absf(travel.y)>absf(travel.x):swipe_armed=false
+    drag=true
+    pressed_tag=""
+    ui.down=""
+    ui.hover=""
+    ui.queue_redraw()
+    return true
 
 func _pointer(p:Vector2,pressed:bool,secondary:=false) -> void:
+    if not pressed and _book_drag(p):
+        var travel:=p-ui.press_at
+        var horizontal:=absf(travel.x)>maxf(106.,ui.w*.075) and absf(travel.x)>1.6*absf(travel.y)
+        press_reset()
+        if swipe_armed and horizontal:navigate_book(1 if travel.x<0. else -1)
+        return
     ui.pointer(p)
     var target:=ui.target_at(p)
     if pressed:
+        swipe_armed=_can_swipe(p,target)
         if typing and target!="search":edit_search(false)
         if secondary:target=""
         ui.down=target
@@ -119,6 +159,7 @@ func _pointer(p:Vector2,pressed:bool,secondary:=false) -> void:
     if tag and target==tag:command(tag)
 
 func _move(p:Vector2) -> void:
+    if _book_drag(p):return
     ui.pointer(p)
     if pressed_tag.begins_with("slider."):slider(pressed_tag,p.x)
     if view=="shop" and pressed_tag.begins_with("preview") and (p-ui.press_at).length()>22.:drag=true

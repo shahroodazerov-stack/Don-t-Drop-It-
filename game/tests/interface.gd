@@ -41,6 +41,7 @@ func run() -> void:
         await dispatch(true)
         await ticket_fit()
         await catalogues()
+        await field_guide()
         await workbench()
     print("Interface ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
@@ -260,7 +261,7 @@ func sheet() -> void:
                 var p:=area.position+area.size*Vector2(fx,fy)
                 hit=hit and ui.target_at(p)==tag
         expect(hit,"unobstructed "+tag)
-        if game.view in ["garage","jobs","ticket","freight","collection","shelf","shop","fleet","settings","pause","photo","drive"]:
+        if game.view in ["garage","jobs","ticket","freight","collection","shelf","shop","fleet","settings","pause","photo","drive","wildlife","album","studio"]:
             var padded:=true
             var radius:=48. if game.view in ["jobs","shop","fleet"] and ui.w<1452. else 56.
             for x in [-radius,.0,radius]:
@@ -590,3 +591,48 @@ func field_trip() -> void:
         expect("wild_shot" not in game.ui.buttons,"only offer unseen subjects")
         guide.seen.erase(found)
     game.profile.scores.erase(0)
+
+## The empty album links to two places a player can earn their first
+## picture. Try both with the same tap path as an ordinary release.
+func field_guide() -> void:
+    game.home()
+    await draw()
+    tap("album")
+    await draw()
+    if not expect(game.view=="album","open album"):return
+    sheet()
+    tap("wildlife")
+    await draw()
+    if not expect(game.view=="wildlife","open field guide"):return
+    for i in game.profile.safari.TITLES.size():
+        sheet()
+        expect(game.profile.safari.page==i,"wildlife chapter "+str(i))
+        tap("wild_page+1")
+        await draw()
+    expect(game.profile.safari.page==0,"return to the woods")
+    tap("trail.1028")
+    await draw()
+    if not expect(game.view=="ticket" and game.spec.loan,"wildlife loaner"):return
+    tap("back")
+    await draw()
+    expect(game.view=="wildlife","leave the ticket in the guide")
+    tap("back")
+    await draw()
+    tap("collection")
+    await draw()
+    if not expect(game.view=="collection","album opens the toy box"):return
+    tap("search")
+    game.search_input.text_changed.emit("0210")
+    await draw()
+    tap("show.210")
+    advance(.4)
+    await draw()
+    if not expect(game.view=="studio" and game.showing==210,"photograph the cake"):return
+    sheet()
+    expect("photo" in game.ui.buttons,"save photo in the studio")
+    tap("plus")
+    tap("minus")
+    tap("center")
+    tap("back")
+    await draw()
+    expect(game.view=="collection","leave the studio")

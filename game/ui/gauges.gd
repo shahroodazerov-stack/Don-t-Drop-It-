@@ -401,8 +401,8 @@ func _photo() -> void:
         var id:int=guide.subject()
         var title:String=host.board.label(id) if id else "Vehicle"
         var active:bool=id and guide.framed(host.journey.camera,host.journey.earth)==id
-        var swap:="D-pad" if pad else ("Tap" if touch else "[   ]")
-        chip("catch",Vector2(mid-149. if id else mid,62.),Vector2(369.,64.),swap+"    "+title,"next",FOAM,TARMAC,27,"Switch subject")
+        var swap:="D-pad" if pad else ("Switch" if touch else "[   ]")
+        chip("catch",Vector2(mid-149. if id else mid,62.),Vector2(369.,64.),title+"   •   "+swap,"next",FOAM,TARMAC,27,"Switch subject")
         if id:
             var check:String="In frame" if guide.seen.has(id) else "In frame    +%d"%guide.FEE
             badge(Vector2(mid+190.,62.),check if active else "Reframe subject","photo",263.,PINE if active else RUST,IVORY,24)

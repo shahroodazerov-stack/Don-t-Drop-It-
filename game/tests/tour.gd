@@ -12,6 +12,10 @@ func _ready() -> void:
     while not game or game.view=="splash":
         await get_tree().process_frame
         game=get_tree().root.get_node_or_null("DontDropIt")
+    # Count the real cold start separately from the garage and roads.
+    await frames(3)
+    JavaScriptBridge.eval("window.Programs.title = window.Programs.pairs.length")
+    print("TOUR title")
     game.qa=true # no saving, and no pause when the window loses focus
     game.profile.prefs.graphics=int(plan[0])
     game._settings()
@@ -31,6 +35,9 @@ func visit(key:int) -> void:
     await frames(2)
     game.command("drive")
     while game.view=="packing":await frames(1)
+    if not game.journey or game.journey.job.key!=key:
+        push_error("Wrong route on the shader tour: %d"%key)
+        return
     await frames(2)
     game.command("skip")
     var j:Journey=game.journey
@@ -48,15 +55,26 @@ func visit(key:int) -> void:
         j.toggle_photo()
         await frames(2)
         j.toggle_photo()
-        if j.twist:j._fail()
-        else:j._lose()
-        for i in 60:j.advance(1./60.)
+        # Use a real spill so the normal goals and recovery receipt exist.
+        j.d.fail("Spill")
+        j.advance(1./60.,1.)
+        for i in 72:j.advance(1./60.)
         j.present(.016)
         await frames(2)
-    if not j.scored:j._finish()
+    if j.phase in [Journey.RECOVER,Journey.SPILL]:j.rescue()
+    if not j.scored:
+        j.d.s=j.route.finish
+        j.d._pose(.016,true)
+        j._finish()
     for i in 5:
         for k in 60:j.advance(1./60.)
         j.present(.016)
         await frames(2)
+    if key==55:
+        if j.phase==Journey.HANDOFF:j.skip()
+        for t in [7.4,9.6,15.9]:
+            j.seconds=t
+            j.present(.05)
+            await frames(2)
     game.set_process(true)
     print("TOUR ",key)
