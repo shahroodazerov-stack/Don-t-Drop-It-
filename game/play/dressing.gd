@@ -24,32 +24,32 @@ const RangeView := preload("res://play/distance_view.gd")
 const Nature := preload("res://inspection/nature.gd")
 const Architecture := preload("res://inspection/architecture.gd")
 const WOODS := [
-    [730,731,732,737,742,741,745,746], [730,731,732,733,736,745], [748,749,750,751,752,739],
-    [734,734,733,755,732,735],[840,840,843,756,757,844],[753,741,746,750,747,742],[754,733,756,753,735,750]
+    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,739,740,758],
+    [734,734,733,755,732,735],[840,840,843,756,757,844,758],[753,741,746,750,747,742],[754,733,756,753,735,750]
 ]
 const LEAVES := [
-    [775,786,777,788,767,790,791], [782,783,784,775,768,797,790],
-    [765,764,769,779,775,796,791], [789,773,848,849,781,797,732],
-    [842,843,844,841,846,774,792], [778,779,765,760,775,791,746],[778,844,846,764,791,792,800]
+    [775,786,777,788,767,790,791,776,780,793], [782,783,784,775,768,797,790,762,763,833,834,836],
+    [765,764,769,779,775,796,791,766,787,795], [789,773,848,849,781,797,732],
+    [842,843,844,841,846,774,792,845], [778,779,765,760,775,791,746,787,761],[778,844,846,764,791,792,800,845]
 ]
-const STONE := [[802,803,804,816],[802,803,804,816],[800,807,802,804],[802,830,817,848],[812,817,815,804],[802,816,803,800],[803,810,809,818]]
+const STONE := [[802,803,804,816],[802,803,804,816,838],[800,807,802,804],[802,830,817,848],[812,817,815,804,847],[802,816,803,800],[803,810,809,818]]
 const VILLAGE := [
-    [485,486,487,489,496,505,506,509,511,520,502,593],
-    [490,491,497,500,578,576,577,531,579,580,538],
-    [501,523,524,518,519,525,568,569,570,572,574,567],
+    [485,486,487,489,496,505,506,509,511,520,502,593,493,494,498,499,510,512,513,514,515,543],
+    [490,491,497,500,578,576,577,531,579,580,538,533],
+    [501,523,524,518,519,525,568,569,570,572,574,567,548,560,565,566,571,573],
     [490,581,576,554,577,582,502,495,581],
-    [503,506,507,509,521,527,528,530,534,542,545],
-    [521,522,523,524,526,504,555,556,557,561,562,559,593,592,594,590,547,561,564],
+    [503,506,507,509,521,527,528,530,534,542,545,532],
+    [521,522,523,524,526,504,555,556,557,561,562,559,593,592,594,590,547,561,564,558,563,591],
     [529,551,583,584,585,586,587,588,552,540,542]
 ]
 const HIGH := [[1270,1273,1274,1276,1277],[1281,1284,1279,1280,577,1283,1285],[1286,1287,1292,1293],[1294,1295,1297,1299,1296],[1303,1304,1307,1306,1308],[1314,1316,1310,1312],[1319,1321,1323,1324]]
 const PROPS := [
-    [912,932,940,943,944,945,948,950,951,953,949,955],
-    [980,981,982,983,985,987,989,832,837,815,988,990],
-    [901,909,910,938,963,964,966,967,964,968,935,903],
+    [912,932,940,943,944,945,948,950,951,953,949,955,878,920],
+    [980,981,982,983,985,987,989,832,837,815,988,990,759,820],
+    [901,909,910,938,963,964,966,967,968,935,903,939,889],
     [970,972,973,974,975,977,979,853,980,982,988],
-    [991,992,993,994,995,996,948,947,956,915],
-    [894,899,900,902,903,904,905,906,907,908,909,913,915,918,919,921,926,934,936],
+    [991,992,993,994,995,996,948,947,956,915,799,893],
+    [894,899,900,902,903,904,905,906,907,908,909,913,915,918,919,921,926,934,936,876,879,619],
     [1000,1001,1002,1003,1004,1005,1006,1007,995,892,895,896]
 ]
 const HERD := [[1020,1020,1022,1023,1024,1026,1030],[1031,1032,1034,1037,1038,1039],[1029,1054,1059,1061],[1042,1025,1031,1036],[1048,1047,1049,1027],[1059,1060,1058],[1030,1058,1044,1033]]
@@ -85,6 +85,7 @@ var amount := 0
 var buildings := 0
 var quality := 0
 var last_tick := -5.
+var dealt := {}
 var span := 1.
 var sentry := false
 var bridges := []
@@ -118,13 +119,14 @@ func install(floor_field:Valley) -> void:
     woods=Nature.new(db)
     sky=RangeView.new()
     add_child(sky)
-    sky.setup(zone,rng.seed,scenery,valley.sky.soil,valley.plan(),valley.brink,valley.lake_height)
+    sky.setup(zone,rng.seed,scenery,valley.sky.soil,valley.plan(),valley.brink,valley.lake_height,int(job.key))
     _reserve()
     _post()
     _falls()
     add_child(overhead)
     overhead.build(valley,self)
     valley.turnout.install(self)
+    valley.corners.install(self)
     _town()
     _encounters()
     shore.install(self)
@@ -137,6 +139,12 @@ func install(floor_field:Valley) -> void:
 
 func _pick(sources:Array) -> int:
     return int(sources[rng.randi_range(0,sources.size()-1)])
+
+## Deal through a list before repeating anything. Each job starts further down it.
+func _deal(sources:Array) -> int:
+    var turn:int=dealt.get(sources,int(job.key)*5)
+    dealt[sources]=turn+1
+    return int(sources[turn%sources.size()])
 
 func _coin() -> float:
     return 1. if rng.randf()>.5 else -1.
@@ -160,6 +168,10 @@ func _reserve() -> void:
         if rec.id==694:
             for axis in range(-5,6):
                 used(r.at(rec.x,axis*5.5),3.55)
+        if rec.id in Course.JUNCTIONS:
+            var reach:=.5*maxf(db.assets[rec.id].size[0],db.assets[rec.id].size[2])
+            for u:float in [-.7,0.,.7]:
+                for v:float in [-.7,0.,.7]: used(rec.pose*Vector3(u*reach,0.,v*reach),reach*.36)
         if rec.id in Course.TUNNELS and rec.id!=654: used(r.at(rec.x),6.)
     for s in [r.start,r.finish]:
         var apron := 1. if int(job.key)%2 else -1.
@@ -187,8 +199,11 @@ func used(point:Vector3,radius:float) -> void:
     reserved.append(point)
     radii.append(radius)
 
+func _taken(p:Vector3,radius:float) -> bool:
+    return valley.turnout.inside(p,radius) or valley.corners.inside(p,radius)
+
 func space(point:Vector3,radius:float,buffer:float=.0) -> bool:
-    if point.y<-50. or valley.turnout.inside(point,radius) or overhead.corridor(point,radius): return false
+    if point.y<-50. or _taken(point,radius) or overhead.corridor(point,radius): return false
     if valley.from_path(point)<(3.17*span+radius+buffer): return false
     for k in reserved.size():
         var p := reserved[k]
@@ -427,13 +442,13 @@ func _town() -> void:
         if s<r.start+25. or s>r.finish-23.: continue
         var x := ((rng.randf_range(11.,14.) if cluster else rng.randf_range(13.,27.))+3.*(span-1.))*side
         var near_street:bool = cluster or k%6==0
-        var id := _pick(VILLAGE[zone])
+        var id := _deal(VILLAGE[zone])
         if _house(id,s,x, (.97 if cluster else rng.randf_range(.66,.97)),not cluster):
             if near_street:
                 var p := valley.ground(s-1.3,side*5.5*span)
                 if space(p,.59): _person(1066+(k+int(job.key)*3)%46,p,_face(s,-side*PI*.37))
         if cluster and k%3!=0:
-            _house(_pick(VILLAGE[zone]),s+3.,-side*(12.+3.*(span-1.)),.91,false)
+            _house(_deal(VILLAGE[zone]),s+3.,-side*(12.+3.*(span-1.)),.91,false)
     # Give each route a recognisable distant destination as the driver crests a hill.
     for mark in [.24,.53,.78]:
         var s := r.start+float(mark)*r.distance
@@ -552,6 +567,7 @@ func _wildlife() -> void:
 func _markers() -> void:
     for part in r.stretches:
         var s := float(part.x)
+        if part.id in Course.JUNCTIONS: _junction(part)
         if part.id in Course.BRIDGES or part.id in Course.TUNNELS:
             var id := 870 if part.id in Course.BRIDGES else 873
             var before := float(part.a)-8.4
@@ -564,7 +580,7 @@ func _markers() -> void:
         if s<r.start+12. or s>r.finish-21.: continue
         if part.id in [694,644,645] or part.kind!="lane": continue
         if rng.randf()<.64:
-            var id := _pick(PROPS[zone])
+            var id := _deal(PROPS[zone])
             var side := _coin()
             var width := maxf(.44,float(db.assets[id].size[0])*.48)
             var x := side*(rng.randf_range(4.27,6.95)*span+width)
@@ -580,13 +596,28 @@ func _markers() -> void:
                 _fence(rails,part.a+3.*span,side*3.97*span)
                 _fence(rails,part.a+9.*span,side*3.97*span)
 
+## Side roads end at a barrier, and the lay-bys have somebody waiting in them.
+func _junction(part:Dictionary) -> void:
+    var row:Dictionary=db.assets[part.id]
+    for key:String in row.anchors:
+        var at:Vector3=part.pose*Library.vector(row.anchors[key])
+        if key.ends_with("Axis") or at.distance_to(r.at(part.a))<1. or at.distance_to(r.at(part.b))<1.: continue
+        if key in ["Stop","Wait","Slot_1"]:
+            var parked:int={"Stop":1166,"Wait":1180,"Slot_1":1179}[key]
+            _single(parked,at-(part.pose.basis*Vector3.UP)*float(db.assets[parked].minimum[1]),part.pose.basis,96.)
+        elif row.links.has(key):
+            var back:Vector3=(part.pose.basis*Library.vector(row.links[key].normal)).normalized()
+            var facing:=Basis.looking_at(-back,Vector3.UP)
+            _stamp(722,Transform3D(facing,at+back*.8),110.)
+            _stamp([861,862,876,871][int(part.index)%4],Transform3D(facing,at+back*2.2+facing.x*3.3),90.)
+
 func _fence(id:int,s:float,x:float) -> void:
     var p := valley.ground(s,x)
     if p.y<r.at(s).y-.47: return
-    if not space(p,.19): return
+    if not space(p,.19) or valley.corners.inside(p,3.2): return
     var a := valley.ground(s-2.98*span,x)
     var b := valley.ground(s+2.98*span,x)
-    if minf(a.y,b.y)<p.y-.68 or valley.turnout.inside(a,.43) or valley.turnout.inside(b,.43): return
+    if minf(a.y,b.y)<p.y-.68 or _taken(a,.43) or _taken(b,.43): return
     var tr := Basis.looking_at((b-a).normalized()).scaled_local(Vector3(1.,.88 if id==680 else 1.,span))
     _stamp(id,Transform3D(tr,p),86.,.19)
 
@@ -646,7 +677,7 @@ func _forest() -> void:
                 var size := Library.vector(db.assets[id].size)
                 var rock_scale := radius*3.53/maxf(size.x,size.z)
                 var tr := Basis(Vector3.UP,n*3.816).scaled_local(Vector3.ONE*rock_scale)
-                _stamp(id,Transform3D(tr,p-Vector3.UP*radius*.29),87.,radius)
+                _stamp(id,Transform3D(tr,p-Vector3.UP*radius*(.29 if id not in [809,818] else .85)),87.,radius)
 
 func _grass() -> void:
     var gap := 1.68 if quality>0 else 3.1
@@ -669,7 +700,7 @@ func _grass() -> void:
             var p := valley.ground(s,x)
             var d := r.at(s).y
             if p.y<d-1. or p.y>d+.78 or valley.from_path(p)<3.21*span: continue
-            if valley.turnout.inside(p,.4) or shore.in_view(p,.35):continue
+            if _taken(p,.4) or shore.in_view(p,.35):continue
             var posture := Basis(Vector3.UP,angle)
             var scale_factor := rng.randf_range(.69,1.21)
             if zone==0 and n%3==1: flag=791
@@ -687,7 +718,7 @@ func _grass() -> void:
                     var pos := valley.ground(sx,dx)
                     if pos.y<d-1.13 or pos.y>d+1.72 or valley.from_path(pos)<3.32*span: continue
                     if id in [746,732] and absf(dx)<4.63: continue
-                    if valley.turnout.inside(pos,.68) or shore.in_view(pos,1.):continue
+                    if _taken(pos,.68) or shore.in_view(pos,1.):continue
                     var tint := rng.randf_range(.45,1.07) * (.68 if id in [746,732,848,849,765] else 1.)
                     var tr := Basis(Vector3.UP,rng.randf()*TAU).scaled_local(Vector3.ONE*tint)
                     _stamp(id,Transform3D(tr,pos-Vector3.UP*.029),45. if id<800 else 62.)
@@ -808,6 +839,7 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     if absf(seconds-last_tick)<.041: return
     last_tick=seconds
     valley.turnout.animate(self,seconds,origin)
+    valley.corners.tick(seconds,origin)
     shore.update(seconds,origin)
     for entry in animated:
         if entry[0].visible and origin.distance_squared_to(entry[1])<7600.: villages.animate(entry[0],seconds)
