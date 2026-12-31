@@ -351,6 +351,10 @@ func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
 
 func event(key:String,data) -> void:
     match key:
+        "lap":
+            _refill()
+            _sound(&"winner",-9.,1.1)
+            effects.celebrate(d.frame*Vector3(0.,1.2,rig.front+3.),1.1,40)
         "coin":
             grabbed.append(Vector2(data[0],clock))
             var coin:Dictionary=t.coins[data[0]]
@@ -640,6 +644,7 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
+    coins.visible_instance_count=0 if hero else -1 # not over the wreck
     _shine(dt)
     for b in loose:
         if b.stuff=="fish" and b.age<9.:
@@ -678,7 +683,7 @@ func draw(dt:float,driving:bool) -> void:
             ring.visible=true
             ring.transform=d.route.frame(bale.s,bale.x).translated_local(Vector3.UP*.1)
             break
-    flag.visible=t.tries>0 and t.best_s>d.route.start+12.
+    flag.visible=t.tries>0 and not t.rush and t.best_s>d.route.start+12.
     if flag.visible:
         flag.transform=d.route.frame(t.best_s,d.route.width(t.best_s)-.25)
         flag.rotate_object_local(Vector3.UP,sin(clock*3.)*.12)
@@ -781,13 +786,15 @@ func mourn() -> void:
     focus=at.lerp(far,.5) if at.distance_to(far)<9. else at
     focus.y=d.frame.origin.y+(.9 if loose else 1.3)
 
-## Put every piece back. The mess stays where it fell.
-func reset() -> void:
+func _refill() -> void:
     first_coin=0
     grabbed.clear()
+    for i in t.coins.size():_coin(i)
+
+## Put every piece back. The mess stays where it fell.
+func reset() -> void:
+    _refill()
     burn=0.
-    if coins:
-        for i in t.coins.size():_coin(i)
     loose.clear()
     var order:=homes.keys()
     order.reverse() # parents were taken last

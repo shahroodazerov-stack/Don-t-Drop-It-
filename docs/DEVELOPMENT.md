@@ -42,6 +42,7 @@ test_game stress
 test_game feel
 test_game handmade
 test_game handmade career
+test_game rush
 test_game usage
 test_game game --qa - career fast
 mkdir -p build/reports
@@ -54,6 +55,8 @@ test_game live_inputs --qa "$PWD/build/reports/signal.wav"
 ```
 
 `handmade` plays each job a dozen times with a stand-in beginner and a practised player. It fails when the beginner cannot get anything home, when the practised player cannot save everything, or when simply holding the gas does. `level` measures how hard each job may push and prints the rows of [levels](../game/play/levels.gd). Run it again after changing `Balance.FEEL`, a route or a rule. `playthrough` drives the shipped game with key presses and can be recorded with Godot Movie Maker.
+
+`rush` drives the endless mode until it ends and checks the [goals](../game/play/missions.gd), the daily order and their saves.
 
 `usage` lists every model the game can load during play and fails if any of the 1,500 has no place. Give a homeless model a spot in a roadside scene in [corners](../game/play/corners.gd), in the prop lists of [dressing](../game/play/dressing.gd), or as a road piece in [roadbook](../game/play/roadbook.gd).
 

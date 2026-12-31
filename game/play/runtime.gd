@@ -91,6 +91,8 @@ var menu_music:=&"first_light"
 var closed:=false
 var armed:=false
 var replay:=false
+var rush:=false
+var rush_pay:Dictionary={}
 var real_time:=.0
 
 func _ready() -> void:
@@ -328,6 +330,7 @@ func activate_order(id:int,source:="garage",direct:=false) -> void:
         return
     if not direct and not _new_home():return
     ticket_from=source
+    rush=false
     order_id=id
     zone=Board.page(id) if id<56 or id>=3000 else int(job.zone)
     current_order=job
@@ -361,6 +364,15 @@ func _show_ticket() -> void:
     screen("ticket","drive")
     mix.varied(&"card",-7.)
 
+## Today's rush: no counter, no ticket, just go.
+func start_rush() -> void:
+    rush=true
+    ticket_from="rush"
+    current_order=board.all[Profile.rush_order()]
+    loan=false
+    _order()
+    start_route()
+
 func start_route() -> void:
     # A second go at the same job starts on the road, not at the counter.
     replay=view in ["paid","confirm"] and journey!=null and int(journey.job.key)==int(current_order.key)
@@ -371,6 +383,7 @@ func start_route() -> void:
     load_ratio=.027
     screen("packing")
     journey=Journey.new()
+    journey.rush=rush
     scene=journey
     add_child(journey)
     journey.ticket(profile,current_order,spec,mix)
@@ -394,8 +407,32 @@ func _loading() -> void:
     ui.veil=.92
     if replay:journey.skip()
 
+## Goals count the moment they happen, so a trip that ends badly still helps.
+func _tally(key:String,amount:=1) -> void:
+    var words:=profile.missions.count(key,amount)
+    if not words:return
+    profile.coins+=Profile.Missions.FEE
+    ui.goal(words)
+    mix.play(&"award",-6.)
+
+func _rank() -> void:
+    var bonus:=0
+    if profile.missions.cleared():
+        bonus=profile.missions.promote()
+        profile.coins+=bonus
+        mix.play(&"unlock",-5.)
+    ui.rank_bonus=bonus
+    ui.rank_time=.0
+    profile.save()
+
 func _event(key:String,data) -> void:
     ui.delivery_notice(key,data)
+    match key:
+        "coin":_tally("coins")
+        "boost":_tally("boosts")
+        "ramp":_tally("ramps")
+        "lap":_tally("home")
+        "tip":_tally(Profile.Missions.TRICKS.get(data[1],""))
     match key:
         "impact","collision","gate":bindings.rumble(.71,.226)
         "rut":
@@ -414,9 +451,17 @@ func _state(state:int) -> void:
         Journey.PARK,Journey.HANDOFF,Journey.SPILL:screen("loading","skip")
         Journey.RECOVER:
             armed=false
+            if journey.rush:
+                _tally("tip",roundi(journey.d.twist.tip))
+                rush_pay=profile.record_rush(journey.d.twist.laps,roundi(journey.d.twist.tip))
+            _rank()
             screen("crash","again" if journey.d.twist else "rescue")
         Journey.PAID:
             if current_order.key<56 or current_order.key>=3000:order_id=profile.selected
+            _tally("home")
+            if int(journey.stats.stars)==3:_tally("perfect")
+            _tally("tip",int(journey.stats.get("tip",0)))
+            _rank()
             screen("paid","next")
             if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
 

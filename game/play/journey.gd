@@ -60,6 +60,7 @@ var contact:Contact
 var crash:Accident
 var effects:Effects
 var twist:TwistView
+var rush:=false
 var phase:=OFF
 var seconds:=.0
 var day:=.0
@@ -154,6 +155,7 @@ func prepare() -> bool:
                 push_error("Could not prepare truck for order "+str(job.key))
                 return false
             d=Drive.new(route,depot.tune(job,spec),profile.prefs.assist,rig)
+            if rush:d.twist.rush=true
             d.induction=profile.medals(0)==0 and job.key==0
             rig.transform=d.frame
             rig.handmade=job.handmade
@@ -483,6 +485,10 @@ func _events() -> void:
                 camera.shake(.5)
                 camera.punch=4.
             "catch":camera.punch=4.
+            "lap":
+                camera.snap=true
+                road.reset()
+                _curtain=.21
             "coin":camera.punch=maxf(camera.punch,.35)
             "ramp":
                 camera.punch=5.

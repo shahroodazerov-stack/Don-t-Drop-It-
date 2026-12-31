@@ -239,6 +239,9 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
         saved_hp = maxf(.72,arc.health)
         saved_thermal = arc.heat
         emit("checkpoint")
+    if s>=route.finish and twist and twist.rush:
+        loop_back()
+        return
     if s>=route.finish and not fell:
         # A rolling delivery is accepted in the flag lane. High speed cuts the score.
         if v>12. and not race_mode and not twist:
@@ -719,6 +722,22 @@ func rescue() -> void:
     requests.clear()
     _pose(1./60.,true)
     emit("rescue",s)
+
+## Rush only. The road starts over under a truck that keeps its speed.
+func loop_back() -> void:
+    s-=route.distance
+    yaw=0.
+    drift=0.
+    side_speed=0.
+    last_stamp=-1
+    for stamp in route.stamps: stamp.picked=false
+    for item in world.obstacles: item.hit=false
+    world.reset(route.start)
+    grace=maxf(grace,.6)
+    _guidance_s=-100.
+    danger_at=INF
+    _pose(1./60.,true)
+    twist.lap()
 
 ## From the top, on the same road. Nothing is loaded again.
 func again() -> void:

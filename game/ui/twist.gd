@@ -8,6 +8,11 @@ var tip_time:=.0
 var tip_shown:=.0
 var coin_time:=.0
 var blaze:=.0
+var goal_note:=""
+var goal_time:=9.
+var rank_time:=9.
+var rank_bonus:=0
+var lap_time:=9.
 
 func _rules() -> Rules:
     var j:Journey=host.journey
@@ -26,6 +31,7 @@ func delivery_notice(what:String,details) -> void:
             tip_note="+%d  %s"%[details[0],details[1]]
             tip_time=1.5
         "coin":coin_time=.16
+        "lap":lap_time=.0
         "boost":
             blaze=1.
             tip_time=.0
@@ -42,8 +48,16 @@ func delivery_notice(what:String,details) -> void:
             signal_time=.0
             lost_time=9.
 
+## One of the three goals was just finished.
+func goal(words:String) -> void:
+    goal_note=words
+    goal_time=.0
+
 func gauges(dt:float) -> void:
     super(dt)
+    goal_time+=dt
+    lap_time+=dt
+    rank_time+=dt
     lost_time+=dt
     tip_time=maxf(.0,tip_time-dt)
     coin_time=maxf(.0,coin_time-dt)
@@ -128,6 +142,8 @@ func _driving() -> void:
         var fade_out:=smoothstep(.0,.35,tip_time)
         text_at(tip_note,Vector2(mid+250.,h*.47-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.09*maxi(t.chain-1,0)),fade_out),.5,360.,false,11,trim(COCOA,fade_out))
     if t.boost>.0:_boosting(t)
+    _goal_card()
+    if t.rush:_laps(t)
     if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
@@ -166,6 +182,16 @@ func _chain(t:Rules,p:Vector2) -> void:
     # Say what the ring is for, until it has been used once.
     if t.boosts==0:text_at("Boost next!" if t.chain>=Rules.CHAIN-1 else "x5 = boost",p+Vector2(0.,r+24.),21,IVORY,.5,150.,false,6,COCOA)
 
+func _laps(t:Rules) -> void:
+    var best:int=host.profile.rush.best
+    text_at("Drop %d"%(t.laps+1),Vector2(mid-60.,92.),25,IVORY,.5,150.,false,7,COCOA)
+    text_at("New best!" if t.laps>best else "Best %d"%best,Vector2(mid+66.,92.),25,SUN if t.laps>best else IVORY,.5,150.,false,7,COCOA)
+    if lap_time>1.5:return
+    var u:=smoothstep(.0,.14,lap_time)-smoothstep(1.2,1.5,lap_time)
+    turn(Vector2(mid,h*.36),-.04,maxf(.01,u*(1.+.3*maxf(.0,1.-lap_time*4.))))
+    ribbon(Vector2.ZERO,470.,"%d delivered! Faster!"%t.laps,PINE,44)
+    begin_print()
+
 ## The whole trip as one line: the truck, the best try so far and the door.
 func _road_line(d:Drive,t:Rules) -> void:
     var a:=Vector2(mid-190.,50.)
@@ -174,7 +200,7 @@ func _road_line(d:Drive,t:Rules) -> void:
     dash(a,b,trim(CHALK,.5),2.4,6.)
     var u:=d.progress()
     line(a,a.lerp(b,u),YOLK,6.,true)
-    if t.tries>0:
+    if t.tries>0 and not t.rush:
         var best:=clampf((t.best_s-d.route.start)/d.route.distance,.0,1.)
         var at:=a.lerp(b,best)
         line(at,at-Vector2(0.,17.),IVORY,2.4,true)
@@ -182,6 +208,28 @@ func _road_line(d:Drive,t:Rules) -> void:
     if t.goose>-INF:dot(a.lerp(b,clampf((t.goose-d.route.start)/d.route.distance,.0,1.)),7.,IVORY)
     dot(a.lerp(b,u),9.,IVORY)
     symbol("flag",b+Vector2(18.,0.),13.,IVORY,BLACK)
+
+## A card that drops in under the road line, stays long enough to read, and leaves.
+func _goal_card() -> void:
+    if goal_time>2.6:return
+    var slide_in:=smoothstep(.0,.22,goal_time)-smoothstep(2.3,2.6,goal_time)
+    var width:=clampf(measure(goal_note,24)+150.,300.,480.)
+    var p:=Vector2(mid,lerpf(-50.,112.,slide_in))
+    board(Rect2(p-Vector2(width*.5,29.),Vector2(width,58.)),18.,PINE,PINE.darkened(.35),4.)
+    symbol("check",p+Vector2(34.-width*.5,0.),16.,IVORY,PINE)
+    text_at(goal_note,p+Vector2(62.-width*.5,0.),24,IVORY,.0,width-140.)
+    text_at("+%d"%Profile.Missions.FEE,p+Vector2(width*.5-22.,0.),24,SUN,1.,70.)
+
+func _rank_up() -> void:
+    if rank_bonus<=0 or rank_time>3.6:return
+    var u:=smoothstep(.0,.25,rank_time)-smoothstep(3.3,3.6,rank_time)
+    var p:=Vector2(mid,h*.5)
+    shade(.45*u)
+    turn(p,-.035,maxf(.01,u*(1.+.25*maxf(.0,1.-rank_time*3.))))
+    star(Vector2(0.,-122.),74.,SUN,Color("e08a21"),.07)
+    ribbon(Vector2(0.,-30.),430.,"Rank %d!"%(host.profile.missions.rank+1),RED,46)
+    text_at("Every tip x%.1f   •   +%d coins"%[host.profile.missions.multiplier(),rank_bonus],Vector2(0.,46.),29,IVORY,.5,600.,false,9,COCOA)
+    begin_print()
 
 func _briefing(t:Rules) -> void:
     var rise:=1.-smoothstep(.0,.3,age)
@@ -270,8 +318,12 @@ func _crash() -> void:
     var short:=maxi(1,roundi(d.route.finish-d.lost_at))
     var record:=t.tries==0 or d.lost_at>t.best_s+1.
     var line1:="%d m from the door"%short
-    if record and t.tries>0:line1="New best!  "+line1
-    text_at(line1,Vector2(mid,h-190.),36,SUN if record and t.tries>0 else IVORY,.5,w-80.,false,7,COCOA)
+    if t.rush:
+        record=host.rush_pay.beaten
+        line1="%s   •   best %d   •   +%d coins"%["1 drop" if t.laps==1 else "%d drops"%t.laps,host.profile.rush.best,host.rush_pay.cash]
+        _goals(Vector2(28.,h-240.),290.)
+    if record and (t.tries>0 or t.rush):line1="New best!  "+line1
+    text_at(line1,Vector2(mid,h-190.),36,SUN if line1.begins_with("New") else IVORY,.5,w-80.,false,7,COCOA)
     _road_line(d,t)
     var beat:=1.+.03*sin(age*6.)*float(host.profile.prefs.shake)
     var p:=Vector2(mid,h-104.)
@@ -281,6 +333,7 @@ func _crash() -> void:
     text_at("Go again",p+Vector2(24.,0.),38,COCOA,.5,220.)
     if not host.touch():text_at(host.key_name("gas"),p+Vector2(0.,58.),19,IVORY,.5,200.,true,4,COCOA)
     round_button("home",Vector2(w-57.,59.),"home","Garage",29.)
+    _rank_up()
 
 func _payment() -> void:
     var t:=_rules()
@@ -326,3 +379,6 @@ func _payment() -> void:
     chip("next",pos+Vector2(320.,500.),Vector2(202.,70.),"Next job","right",YOLK if perfect else FOAM,COCOA,28)
     round_button("photo",Vector2(w-57.,59.),"photo","Photo mode")
     chip("home",Vector2(w-110.,h-59.),Vector2(172.,55.),"Garage","home",FOAM,COCOA,25)
+    if age>.9 and rank_bonus<=0:_goals(Vector2(w-346.+(1.-smoothstep(.9,1.15,age))*380.*peak,h-318.))
+    if purse.get("daily",0)>0:badge(Vector2(w-185.,h-342.),"Daily order  +%d"%purse.daily,"star",270.,RUST)
+    _rank_up()

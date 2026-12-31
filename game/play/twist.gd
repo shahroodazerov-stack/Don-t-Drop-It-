@@ -120,6 +120,11 @@ var pads: Array[Dictionary] = []
 var boost := 0.
 var charged := false ## earned, and waiting for a clear road
 var boosts := 0
+## Rush: the finish leads straight back to the start and every drop is harder.
+var rush := false
+var laps := 0
+var gentle := 1. ## the level of the first drop
+var top := 0. ## and its top speed
 var slide := 0.
 var shave := 0.
 var rng := RandomNumberGenerator.new()
@@ -128,7 +133,9 @@ func _init(drive) -> void:
     d=drive
     kind=d.job.twist
     level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
-    if kind=="strap":
+    gentle=level
+    top=d.speed_limit
+    if kind in ["strap","cake"]:
         d.load_state.feel=d.load_state.feel.duplicate()
     var a:float=d.route.start+34.
     var b:float=d.route.finish-34.
@@ -232,7 +239,11 @@ func _blocked(s:float,x:float) -> bool:
 
 func reset() -> void:
     left=FULL
-    if kind=="strap":d.load_state.feel[4]=1./level
+    if rush:
+        laps=0
+        level=gentle
+        d.speed_limit=top
+    if kind in ["strap","cake"]:d.load_state.feel[4]=1./level
     tip=0.
     leap={}
     full=0.
@@ -248,6 +259,13 @@ func reset() -> void:
     goose=-INF
     cloud=Vector2(d.route.start+1.,0.)
     rng.seed=int(d.job.seed)+tries
+    _restock()
+    boost=0.
+    charged=false
+    boosts=0
+
+## Everything that was taken or hit is back on the road.
+func _restock() -> void:
     for bale in hay:bale.hit=false
     for pad in pads:pad.hit=false
     lines.fill(0)
@@ -256,9 +274,20 @@ func reset() -> void:
         lines[coin.line]+=1
     next_coin=0
     streak=0
-    boost=0.
-    charged=false
-    boosts=0
+
+## Over the line and straight back to the first metre, a little faster every time.
+func lap() -> void:
+    laps+=1
+    level=gentle*(1.+.07*laps+.012*laps*laps)
+    d.speed_limit=top*minf(1.+.03*laps,1.4)
+    if kind in ["strap","cake"]:d.load_state.feel[4]=(1.-.1*(FULL-left))/level
+    _restock()
+    leap={}
+    goose-=d.route.distance
+    cloud.x-=d.route.distance
+    var bonus:=25*laps
+    tip+=bonus
+    d.emit("lap",[laps,bonus])
 
 static func rule(job:Dictionary) -> Array:
     if RULES.has(int(job.key)):return RULES[int(job.key)]
