@@ -93,6 +93,7 @@ func _lane(ids:Array,size:float,s:float,till:float,side:float) -> void:
         n+=1
         if not _open(at) or _bend(at)*side>.12:continue
         var f:float=scale_by*town.rng.randf_range(.87,1.12)
+        if vows and id==746:f*=.83
         var dir:=Basis(Vector3.UP,town.rng.randf()*TAU).scaled_local(Vector3.ONE*f)
         var x:float=side*(4.52*town.span+crown+.9)
         var p:Vector3=town.verge(id,at,x,dir,2.07)

@@ -235,12 +235,46 @@ func rocket() -> void:
     d.again()
     t.hay[0].hit=true
     t.hay[1].hit=true
+    var straight:=t.spot_offset(pool)
     d.yaw=.24
     d.s=pool.s-d.axles.x*cos(d.yaw)+.01
+    expect(t.spot_offset(pool)>0. and t.spot_offset(pool)<straight,"steering toward the pool narrows the guide offset")
     var wet:=t._reached(.45)
     expect(wet==pool and wet.on,"turn the front wheel into the pool for a splash")
     d.again()
     expect(trip(d,"gas")<3,"the final delivery requires steering")
+
+func assistance() -> void:
+    var first:=make(board.orders[0])
+    first.induction=true
+    first.hint_limit=11.
+    first.s=first.route.start+76.
+    var guided:=first.assisted_speed()
+    first.s+=18.
+    var halfway:=first.assisted_speed()
+    first.s+=20.
+    expect(guided<halfway and halfway<first.assisted_speed(),"gradual handover on the first straight")
+    first.induction=false
+    first.s=first.route.start+76.
+    expect(first.assisted_speed()>first.speed_limit,"no throttle limit for a returning Classic driver")
+
+    var d:=make(board.specials[2])
+    var t:=d.twist
+    d.s=d.route.start+28.
+    var start:=d.s+d.tail-4.
+    t.goose=start
+    t._eggs(DT)
+    var normal:=t.goose-start
+    d.steering_assist=Drive.TRAINING
+    t.goose=start
+    t._eggs(DT)
+    var trained:=t.goose-start
+    expect(trained<normal,"the goose respects Training's speed limiter")
+    t.rush=true
+    t.lap()
+    t.goose=start
+    t._eggs(DT)
+    expect(t.goose-start>trained,"the chase gets harder on the next lap")
 
 func rules() -> void:
     var chase:=make(board.orders[3])
@@ -276,6 +310,7 @@ func _init() -> void:
     fish()
     markers()
     rocket()
+    assistance()
     rules()
     print("Handling ",checks," checks, ",issues," failures.")
     quit(1 if issues else 0)

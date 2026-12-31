@@ -273,12 +273,15 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
 func assisted_speed() -> float:
     if race_mode or steering_assist==MANUAL: return 99.
     # Handmade jobs let the player overcook a bend. Training only trims the top.
-    if handmade and not (induction and s-route.start<86.): return 12.9 if steering_assist==TRAINING else 99.
     var early:bool = steering_assist==CLASSIC and induction and job.key==0
+    var handoff:=115. if early else 86.
+    if handmade and not (induction and s-route.start<handoff): return 12.9 if steering_assist==TRAINING else 99.
     if steering_assist==CLASSIC and not early: return 99.
     var recommended := clampf(hint_limit,5.6,14.6)
     if early:
-        var fraction := smoothstep(86.,148.,s-route.start)
+        # Feed the accelerator back in after the first jump, over the
+        # length of the straight instead of all at once at the landing.
+        var fraction := smoothstep(78.,handoff,s-route.start)
         recommended=lerpf(minf(11.9,recommended*.91),speed_limit+1.,fraction)
         return recommended
     if job.kind in ["bear","live","quiet"]: recommended=minf(recommended,8.98)

@@ -667,6 +667,9 @@ func _eggs(dt:float) -> void:
     # Faster the longer it goes on, and never far enough behind to forget.
     var pace:float=14.1+2.5*d.progress()+.3*maxf(0.,gap-7.)
     pace*=level
+    # Match Training's speed limiter without rewarding a slow driver.
+    # Use the original top speed so Rush still gets harder on every lap.
+    if d.steering_assist==d.TRAINING:pace*=clampf(d.assisted_speed()/top,.84,1.)
     if full>0.:pace=5.
     if fright>0.:pace=5.
     goose+=pace*dt
@@ -707,18 +710,19 @@ func spot_gap(spot:Dictionary) -> float:
     var front:float=d.axles.x*cos(d.yaw+d.drift) if wide_fuse else d.nose
     return spot.s-(d.s+front)
 
+func spot_offset(spot:Dictionary) -> float:
+    # The wings overhang the lane. Only the front tyres throw up water.
+    var x:float=d.x
+    if wide_fuse:x+=d.axles.x*sin(d.yaw+d.drift)
+    return spot.x-x
+
 ## A puddle or a pothole counts once, even when the driver misses it.
 func _reached(reach:float) -> Dictionary:
     var spot:=next_spot()
     if not spot or spot_gap(spot)>0.:return {}
     spot.hit=true
-    var x:float=d.x
-    var half:float=d.width*.5+reach
-    # The wings overhang the lane. Only the front tyres throw up water.
-    if wide_fuse:
-        x+=d.axles.x*sin(d.yaw+d.drift)
-        half=d.axles.z+POOL_RADIUS
-    spot["on"]=absf(x-spot.x)<half and not d.airborne
+    var half:float=d.axles.z+POOL_RADIUS if wide_fuse else d.width*.5+reach
+    spot["on"]=absf(spot_offset(spot))<half and not d.airborne
     return spot
 
 func _fuse(dt:float) -> void:

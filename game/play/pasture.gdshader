@@ -15,6 +15,7 @@ uniform vec3 thread : source_color = vec3(.98,.905,.76);
 // The same felt and wool as the miniature props, one layer at a time.
 uniform sampler2DArray stuffs_shade : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray stuffs_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+#include "res://play/ground_shade.gdshaderinc"
 varying vec3 here;
 varying vec3 up;
 varying mat3 to_view;
@@ -99,7 +100,7 @@ void fragment() {
     sewn = max(sewn*(1.-hem)*step(1.05,UV.y),tack*step(.001,COLOR.g+hem));
 
     col = mix(col*tint,thread,sewn*.74);
-    ALBEDO = col*COLOR.b*mix(vec3(1.),vec3(.60,.68,.84),cast);
+    ALBEDO = col*COLOR.b*mix(vec3(1.),ground_shade(p),detail)*mix(vec3(1.),vec3(.60,.68,.84),cast);
     vec3 push = vec3(bump.x,0.,bump.y)*(1.-sewn)+vec3(pull.x,0.,pull.y);
     NORMAL = normalize(to_view*(normalize(up)+push*.9));
     ROUGHNESS = 1.;

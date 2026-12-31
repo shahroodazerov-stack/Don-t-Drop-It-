@@ -70,9 +70,22 @@ func prepare(road:Course, sky_light:Weather) -> void:
     _setup(hills,.009,3,5)
     _setup(cut,.096,3,11)
     margin=52. if q else 39.
-    for end in [r.start,r.finish]:
-        var center := r.at(end)
-        platforms.append({"point":center,"length":34. if r.wide else (30. if end==r.finish or int(r.job.origin)<1480 else 18.4),"rise":center.y})
+    for end:float in [r.start,r.finish]:
+        var center:=r.at(end)
+        var radius:=34. if r.wide else (30. if end==r.finish or int(r.job.origin)<1480 else 18.4)
+        platforms.append({"point":center,"length":radius,"rise":center.y})
+        # A hangar behind a long trailer can extend well beyond the usual
+        # loading yard. Level its side of the road without widening the
+        # whole clearing, especially on the final launch.
+        var site:=int(r.job.end if end==r.finish else r.job.origin)
+        var size:=Course.Library.vector(r.db.assets[site].size)
+        var rear:=9.6 if r.wide else 3.2
+        var setback:=11.9 if r.wide else 7.9
+        if Vector2(setback+size.z,rear+.5*size.x).length()>radius-1.5:
+            var side:=1. if int(r.job.key)%2 else -1.
+            var offset:=r.frame(end,.0)*Vector3(-side*(setback+.5*size.z),.0,-rear)
+            var depth:=.5*Vector2(size.x,size.z).length()+5.5
+            platforms.append({"point":offset,"length":depth,"rise":center.y,"warehouse":true})
     for g in r.stretches:
         if g.id in WATER_LEVEL:
             var high := r.at(g.a).y
@@ -251,6 +264,13 @@ func _vertex(point:Vector2i,index:int,platforms_here:Array[Dictionary],sites:Arr
     if id==645: increase= .31 if x<0. else -.78
     if id in Course.TUNNELS and id!=654:
         increase+=.678
+    # Beyond either end the nearest knot is fixed. Without this turn the
+    # transition from the high bank to the low one is a vertical knife edge.
+    if zone<5 and (at==0 or at==knots.size()-1):
+        var beyond:=minf(38.,absf(s-station[at]))
+        if beyond>2. and absf(x)<beyond:
+            var saddle:=(-.14+.07*grass) if zone==2 else (.14+.24*crown+.08*grass)
+            increase=lerpf(saddle,increase,smoothstep(.0,beyond,absf(x)))
     var rough := .23*grass+.115*slope
     var h := ground+build*clip_height*(increase*minf(29.,depth)+rough*sqrt(depth))
     if zone==5 or (r.job.cargo==314 and s<r.start+117.): h=lerpf(ground,h,smoothstep(12.,22.,d) if zone!=5 else smoothstep(17.,30.,d))

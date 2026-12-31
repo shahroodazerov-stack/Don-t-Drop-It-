@@ -87,6 +87,25 @@ func check_village(s:Scenery) -> void:
     expect(supports,"bell tower")
     village.free()
 
+# Contact is projected in world space. A quarter turn must rotate the
+# mark as well, and overlaps keep the darker print without going black.
+func check_imprints() -> void:
+    var press:=preload("res://play/ground_shade.gd").new(Rect2(-24.,-16.,48.,32.))
+    var spot:=Vector3(6.,.0,-5.)
+    var radii:=Vector2(3.,.62)
+    var axes:=Basis(Vector3.UP,PI*.5)
+    press.oval(spot,axes,radii,.8)
+    var pin:=Vector2i(((Vector2(spot.x,spot.z)-press.corner)*press.pixels).floor())
+    var middle:=pin.y*press.extent.x+pin.x
+    var width:=roundi(press.pixels)
+    expect(press.mask[middle+width]==0,"narrow footprint")
+    expect(press.mask[middle+width*press.extent.x]>40,"rotated footprint")
+    var center:=press.mask[middle]
+    press.oval(spot,axes,radii,.2)
+    expect(press.mask[middle]==center and center>150,"single contact")
+    press.oval(Vector3(-72.,0.,-64.),axes,radii,.8)
+    expect(press.mask[0]>0 and press.mask[press.extent.x-1]==0,"clipped contact")
+
 func check_yard() -> void:
     var sky:=preload("res://play/weather.gd").new()
     root.add_child(sky)
@@ -114,6 +133,7 @@ func check_yard() -> void:
 
 func run()->void:
     check_yard()
+    check_imprints()
     for quality in 3:
         var s:=Scenery.new(db,quality)
         if quality==1:

@@ -231,6 +231,7 @@ func install(town) -> void:
     for patch in patches:
         var mat:=ShaderMaterial.new()
         mat.shader=RUG
+        town.ground_shade.layers.append(mat)
         var slot:=patches.find(patch)
         var dye:String=DYES[(int(town.job.key)+slot*2)%DYES.size()]
         if town.job.key==0:dye=["74965e","a9946a","769556","b98863","a7b35d"][slot]
@@ -258,8 +259,10 @@ func _stand(town,patch:Patch,it:Dictionary,row:int) -> void:
     var turn:=Basis(Vector3.UP,it.turn*PI*.5+lean).scaled_local(Vector3.ONE*it.size)
     # Flat things lie propped up to be seen, and roofs stand on the ground they hang over.
     var low:=float(entry.minimum[1])
-    var lift:float=(-low*it.size if low<-.12 and it.id not in [400,704,720,1218,1220,1266] else 0.)
+    var lift:float=(-low*it.size if (low>0. or low<-.12) and it.id not in [400,704,720,1218,1220,1266] else 0.)
     var node:Node3D=town._single(it.id,patch.center+patch.frame*(Vector3(it.x,lift+.01,it.z)-turn*middle),patch.frame*turn,118. if row==0 else 96.)
+    var seat:=patch.center+patch.frame*Vector3(it.x,0.,it.z)
+    town.ground_shade.oval(seat,patch.frame*turn,Vector2(size.x,size.z)*.71+Vector2.ONE*.28,.91)
     if node and machines.bind(node,it.id):moving.append(node)
 
 func tick(seconds:float,eye:Vector3) -> void:

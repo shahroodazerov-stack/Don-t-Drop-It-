@@ -80,8 +80,10 @@ func show(job:Dictionary) -> void:
         houses.install(floor_mesh)
         houses.tick(1.,d.frame.origin)
         if not _clear_edges(houses):errors+=1
+        if not _grounded(houses):errors+=1
         print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.crowd.cast.size()," visitors")
     print(job.key," ",job.title, "  H ",rig.height," W ",rig.width," L ",rig.front-rig.rear,"  build ",s1-before," + ",s2-s1," + ",s3-s2," ms  ",floor_mesh.tiles.size()," tiles")
+    if not _continuous_ends(floor_mesh):errors+=1
     if not _valid_tile_meshes(floor_mesh):
         print("Terrain mesh failed on ",job.key)
         errors+=1
@@ -187,5 +189,29 @@ func _clear_edges(town:County) -> bool:
             if p.y<spring.position.y+.1:continue
             if _gap(town.valley,p)<.5:
                 print("Cascade enters road: ",town.job.key," at ",p)
+                return false
+    return true
+
+# The far hills behind the receiver used to split at the road's centerline.
+func _continuous_ends(earth:Valley) -> bool:
+    var road:=earth.r
+    for s:float in [-34.,road.total+34.]:
+        var a:=earth.ground(s,-.61)
+        var b:=earth.ground(s,.61)
+        if a.y> -90. and b.y> -90. and absf(b.y-a.y)>3.:
+            print("Split horizon on ",road.job.key," at ",s," height ",absf(b.y-a.y))
+            return false
+    return true
+
+func _grounded(town:County) -> bool:
+    for entry in town.sheep:
+        var model:Node3D=entry[0]
+        var anchors:Dictionary=db.assets[entry[3]].anchors
+        for key:String in anchors:
+            if not key.begins_with("Foot"):continue
+            var toe:=model.transform*Library.vector(anchors[key])
+            var gap:=toe.y-town.valley.elevation(toe)
+            if gap>.035:
+                print("Raised foot on ",town.job.key," model ",entry[3]," gap ",gap)
                 return false
     return true

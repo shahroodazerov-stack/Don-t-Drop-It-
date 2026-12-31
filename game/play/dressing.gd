@@ -3,6 +3,8 @@
 extends Node3D
 const Scenery := preload("res://play/scenery.gd")
 var scenery:Scenery
+const GroundShade:=preload("res://play/ground_shade.gd")
+var ground_shade:GroundShade
 const Skyline:=preload("res://play/high_line.gd")
 var overhead:=Skyline.new()
 const Cascade:=preload("res://play/cascade.gd")
@@ -123,7 +125,9 @@ func install(floor_field:Valley) -> void:
     woods=Nature.new(db)
     sky=RangeView.new()
     add_child(sky)
-    sky.setup(zone,rng.seed,scenery,valley.sky.soil,valley.plan(),valley.brink,valley.lake_height,int(job.key))
+    var plan:=valley.plan()
+    ground_shade=GroundShade.new(plan)
+    sky.setup(zone,rng.seed,scenery,valley.sky.soil,plan,valley.brink,valley.lake_height,int(job.key))
     _reserve()
     _post()
     _falls()
@@ -144,6 +148,7 @@ func install(floor_field:Valley) -> void:
     _peaks()
     if job.key==0:_orchard()
     _scatter()
+    ground_shade.apply(valley.sky.soil)
 
 func _pick(sources:Array) -> int:
     return int(sources[rng.randi_range(0,sources.size()-1)])
@@ -186,6 +191,8 @@ func _reserve() -> void:
         var length := 18. if s==r.finish or int(job.origin)<1480 else 10.5
         used(r.at(s,apron*length*.77),length+3.)
         if s==r.start: used(r.at(s,-apron*6.),7.)
+    for pad in valley.platforms:
+        if pad.has("warehouse"):used(pad.point,pad.length-1.6)
     for entry in r.events:
         if int(entry.id): used(r.at(entry.s),8.)
         if entry.tag in ["flock","stag","goat","snow","rock","dust","donut","bale"]:
@@ -262,8 +269,8 @@ func _orchard() -> void:
     var setting:=r.goal_pose.translated_local(Vector3.RIGHT*(span-1.)*3.4)
     var fence:=setting.basis*Basis(Vector3.UP,-PI*.5)
     for place in [
-        [738,23.,-14.,1.13,.3],[737,24.5,-7.6,1.2,.0],[747,23.,-1.2,1.18,-.8],
-        [737,22.5,5.4,.97,.5],[738,24.,11.,1.2,.82],[747,21.,16.6,.95,1.4],
+        [738,23.,-14.,1.13,.3],[737,24.5,-9.,1.23,.0],
+        [737,22.5,6.6,1.02,.5],[738,24.,11.,1.2,.82],[747,21.,16.6,.95,1.4],
         [770,18.8,-12.3,.85,.0],[770,18.8,10.3,.85,.0],
         [771,18.7,-8.,1.,.0],[771,18.7,6.,1.,.0],
     ]:
@@ -447,6 +454,7 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
     if id in [592,1314,1310] and gap>.3:
         _steps(center,dir,half)
     var building:=_single(id,center-dir*offset,pose,184.)
+    ground_shade.oval(center,dir,Vector2(half.x,half.z)*1.54+Vector2.ONE,.84)
     building.set_meta("frontage",id)
     if job.night: _windows(id,building)
     buildings+=1
@@ -631,19 +639,32 @@ func _animal(id:int,s:float,x:float) -> bool:
     # Both pairs of feet should be on dry, reasonably level ground.
     var size:=Library.vector(db.assets[id].size)
     var step:=minf(1.,.43*maxf(size.x,size.z))
-    for axis in [Vector3.RIGHT,Vector3.BACK]:
-        var delta:Vector3=axis*step
-        if absf(valley.elevation(p+delta)-p.y)>.36*step:return false
-        if absf(valley.elevation(p-delta)-p.y)>.36*step:return false
+    var up:=Vector3.UP
+    for axis:Vector3 in [Vector3.RIGHT,Vector3.BACK]:
+        var ahead:=valley.elevation(p+axis*step)
+        var behind:=valley.elevation(p-axis*step)
+        if maxf(absf(ahead-p.y),absf(behind-p.y))>.36*step:return false
+        up+=axis*((behind-ahead)/(2.*step))
     for w in valley.waters:
         if absf(s-w.at)<w.length*.5+2.:return false
     var node := wildlife.animal(id)
     if not node: return false
     _cull(node,57.)
     var face := _face(s,-signf(x)*rng.randf_range(.41,1.96))
+    face=Basis(Quaternion(Vector3.UP,up.normalized()))*face
+    # Stand on the slope. Where two field triangles meet, bed the lowest
+    # hoof into the felt as well instead of balancing on a single point.
+    var anchors:Dictionary=db.assets[id].anchors
+    var rest:=.0
+    for key:String in anchors:
+        if key.begins_with("Foot"):
+            var toe:=p+face*Library.vector(anchors[key])
+            rest=minf(rest,valley.elevation(toe)-toe.y)
+    p.y+=maxf(-.12,rest)-.009
     node.transform=Transform3D(face,p)
     add_child(node)
     scenery.watch(id,node,20.,57.)
+    ground_shade.oval(p,face,Vector2(size.x,size.z)*.61+Vector2.ONE*.36,1.)
     sheep.append([node,p,rng.randf(),id])
     used(p,.96)
     return true
@@ -817,7 +838,12 @@ func _forest() -> void:
                     if edged.distance_squared_to(p)>.01:
                         if not space(edged,radius) or edged.y<valley.lake_height:continue
                         p=edged
-                p.y-=minf(.26,radius*.094)
+                p.y-=minf(.35,radius*.16)
+                # Leave the first avenue in pairs, free of a second tree
+                # right behind the camera as the truck goes over the crest.
+                if job.key==0 and id==746 and depth<r.start+85.:
+                    used(p,radius)
+                    continue
                 # Keep an open sightline from the approaching bend to the water.
                 if side>0. and springs and depth>springs[0].station-42. and depth<springs[0].station+5.:
                     used(p,radius)
@@ -845,7 +871,10 @@ func verge(id:int,s:float,x:float,dir:Basis,margin:=.21) -> Vector3:
     var half:=Library.vector(db.assets[id].size)*.5
     var middle:=Library.vector(db.assets[id].minimum)+half
     var reach:=local.abs().dot(half)-local.dot(middle)
-    return valley.ground(s,side*maxf(absf(x),r.width(s)+margin+reach))
+    # An end knot can inherit the narrow bridge that plugs into it.
+    # Keep the whole plant outside the full-width lane on either side.
+    var edge:=maxf(3.*span,r.width(s))
+    return valley.ground(s,side*maxf(absf(x),edge+margin+reach))
 
 # Paired tufts frame the first sheep and pick up the buttercup-yellow
 # stitching on the approach sign. Keep the loading apron free on the left.
@@ -945,6 +974,7 @@ func _scatter() -> void:
     for key:Vector3i in pots:
         var id := key.y
         var poses: Array=pots[key]
+        ground_shade.props(id,db.assets[id],poses)
         if not templates.has(id):
             var source := db.instance(id)
             var parts := []
@@ -980,7 +1010,8 @@ func _scatter() -> void:
             piece.lod_bias=.23 if quality>1 else .156
             # The birches have particularly thin branches. Keep their crowns
             # attached to the trunks, even at the lower graphics level.
-            if id in [730,731,732,734,736,746] or id>=800:piece.lod_bias=.35 if quality else .22
+            if id in [730,731,734,736,746] or id>=800:piece.lod_bias=.35 if quality else .22
+            if id==732:piece.lod_bias=.42 if quality else .31
             if id==745:piece.lod_bias=.72 if quality else .49
             if id in [737,738,741,742,743,744,747,751,752,753,755,756,757]:
                 piece.lod_bias=.37 if quality else .28

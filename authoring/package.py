@@ -1,4 +1,4 @@
-"""Make and verify desktop builds from tracked game files at one commit.
+"""Make and verify desktop builds and unsigned iPhone projects from tracked game files at one commit.
 
 Needs Python 3.10+, Git and Godot 4.8 with matching release templates.
 See docs/DEVELOPMENT.md. No editor cache, local configuration or optional
@@ -18,11 +18,17 @@ import subprocess
 import tempfile
 import zipfile
 
+if __package__:
+    from . import iphone
+else:
+    import iphone
+
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
     "Linux": ("Linux", "DontDropIt.x86_64", "Linux-x86_64"),
     "Windows": ("Windows Desktop", "DontDropIt.exe", "Windows-x86_64"),
     "macOS": ("macOS", "DontDropIt.zip", "macOS"),
+    "iOS": ("iOS", "DontDropIt.zip", "iOS-Xcode"),
 }
 START = {
     "Linux": """Extract the whole folder and start DontDropIt.x86_64 from it.
@@ -34,6 +40,18 @@ Keep DontDropIt.pck next to it. This is an unsigned development build.""",
 Built for Apple Silicon and Intel. This is an ad hoc development build
 without Apple notarization. macOS may block it. You can also open the
 Godot project in the official editor.""",
+    "iOS": """Open DontDropIt.xcodeproj on a Mac with Xcode. Select the
+DontDropIt target and an iPhone simulator, then press Run. For an iPhone,
+select your team under Signing & Capabilities and use a bundle ID you
+control. Keep the PCK, project and engine frameworks together.
+
+This is an unsigned project. Build and test it in Xcode before distribution.
+It contains no provisioning profile or Apple developer account.
+
+Tap Deliver the cake. Hold Go with your right thumb and slide your left
+thumb across the arrows to steer. Ease off before a bend. Turn toward a
+leaning cake to catch it. Press the flame for a burst of speed. Pause in
+the top right to adjust the controls or return to the garage.""",
     "Godot": """Import game/project.godot in Godot 4.8 (standard version).
 Allow the first import to finish, then press F5 to play. Blender and
 the authoring tools are not needed for this copy.""",
@@ -41,26 +59,26 @@ the authoring tools are not needed for this copy.""",
 
 
 def welcome(target, revision):
+    controls = "" if target == "iOS" else """
+Choose Deliver the cake for the first job. Press Enter to confirm or
+Esc to go back. You can also click the signs.
+
+W / Up       Accelerate                Space   Boost or brace
+S / Down     Brake                     Shift   Handbrake
+A, D         Steer (or Left, Right)    H       Horn
+C            Switch camera             B       Look back
+P            Photo mode                R       Restart or recover
+Esc          Pause
+
+Ease off before the bend. When a load leans, steer in the same direction
+to catch it. Try Training in Settings for help with speed and steering.
+"""
     return f"""DON'T DROP IT!
 The valley delivery service
 {target}    {revision}
 
 {START[target]}
-
-Open the garage and pick Hit the road for a first delivery.
-Tap Enter to confirm, Esc to go back. You can click the signs too.
-
-W / Up       Accelerate                Space   Brace the load
-S / Down     Brake                     Shift   Handbrake
-A, D         Steer (or Left, Right)    H       Horn
-C            Switch camera             B       Look back
-P            Photo mode                R       Recover
-Esc          Pause
-
-Slow down before the bend. Aim for the little gold mark on the dial.
-Brace in short bursts and let go so the strap can recharge. Try Training
-in Settings > Driving for some help with speed and steering.
-
+{controls}
 Complete four jobs to open the next district. On the job board choose
 Freight board to try all the cargo immediately. Borrowing a vehicle is
 free. Your own build stays in the garage.
@@ -69,7 +87,7 @@ The game saves progress locally. Find the controls, sound levels,
 display options and credits in the game. Engine and third-party
 licences are available in the credits.
 
-https://github.com/Sazeri02/godot-game-3
+https://github.com/shahroodazerov-stack/Don-t-Drop-It-
 """
 
 
@@ -165,6 +183,8 @@ def verify(filename, target):
             return
         if target == "macOS":
             pack = mac_members(zf)
+        elif target == "iOS":
+            pack = iphone.verify(zf)
         else:
             exe = TARGETS[target][1]
             pack = "DontDropIt.pck"
@@ -199,9 +219,9 @@ def package(build, target, output, revision):
     temp = filename.with_suffix(".partial")
     if target == "Godot":
         shutil.copyfile(build / "source.zip", temp)
-    elif target == "macOS":
+    elif target in ("macOS", "iOS"):
         shutil.copyfile(build / target / TARGETS[target][1], temp)
-    with zipfile.ZipFile(temp, "a" if target in ("macOS", "Godot") else "w",
+    with zipfile.ZipFile(temp, "a" if target in ("macOS", "iOS", "Godot") else "w",
                          compression=zipfile.ZIP_DEFLATED, compresslevel=3) as zf:
         if target in ("Linux", "Windows"):
             for path in (TARGETS[target][1], "DontDropIt.pck"):
@@ -224,17 +244,17 @@ def run_godot(engine, project, log, *args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("targets", nargs="*", help="Linux Windows macOS Godot (default all)")
+    parser.add_argument("targets", nargs="*", help="Linux Windows macOS Godot (default) or iOS")
     parser.add_argument("--ref", default="HEAD", help="Git revision to export")
     parser.add_argument("--godot", default="godot4.8")
     parser.add_argument("--out", type=Path, default=ROOT / "build" / "dist")
     parser.add_argument("--build", type=Path, default=ROOT / "build" / "export")
     parser.add_argument("--verify", action="store_true", help="Only check the existing zips")
     args = parser.parse_args()
-    targets = args.targets or list(TARGETS) + ["Godot"]
+    targets = args.targets or ["Linux", "Windows", "macOS", "Godot"]
     for target in targets:
         if target not in TARGETS and target != "Godot":
-            parser.error("Choose Linux, Windows, macOS or Godot")
+            parser.error("Choose Linux, Windows, macOS, iOS or Godot")
     output = args.out.resolve()
     if args.verify:
         for target in targets:
@@ -262,6 +282,16 @@ def main():
                 (build / target).mkdir(exist_ok=True)
                 exe = build / target / path
                 exe.unlink(missing_ok=True)
+                if target == "iOS":
+                    # Export into a new directory. Godot emits sibling Xcode
+                    # files even when the export path ends in .zip.
+                    iphone.prepare(project)
+                    folder = project.parent / "apple"
+                    folder.mkdir()
+                    run_godot(args.godot, project, build / "iOS.log",
+                              "--export-release", preset, folder / path)
+                    iphone.archive(folder, exe)
+                    continue
                 if target in ("Linux", "Windows"):
                     exe.with_suffix(".pck").unlink(missing_ok=True)
                 run_godot(args.godot, project, build / f"{target}.log",
