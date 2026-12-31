@@ -7,7 +7,7 @@ const Library:=preload("res://inspection/library.gd")
 const Machines:=preload("res://inspection/hazards.gd")
 const RUG:=preload("res://play/rug.gdshader")
 const Handmade:=preload("res://inspection/handmade.gd")
-const DYES:=["c98c6c","7f9a84","d9ae5c","8fa3b8","b9788a"]
+const DYES:=["c98c6c","7f9a84","d9ae5c","8fa3b8","a8876f"]
 ## Everything here is a toy on a workbench, so a loose screwdriver is as tall as
 ## the courier. Nothing in a scene is smaller than this many metres.
 const LEAST:=1.75
@@ -138,12 +138,12 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
     var list:Array=SETS[zone]
     var start:=key%8 if key<56 else key*5+int(r.job.cargo)
     for n in list.size():
-        if patches.size()>=3:break
+        if patches.size()>=5:break
         var patch:=_set_out(r.db,list[(start+n)%list.size()])
         if _place(r,patch,waters,turnout):patches.append(patch)
 
 func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
-    var want:float=[.30,.56,.80][patches.size()]
+    var want:float=[.30,.56,.80,.17,.68][patches.size()]
     var best:=INF
     var reach:=Vector2(patch.half.x,patch.half.y).length()
     var s:=r.start+26.+patch.half.x
