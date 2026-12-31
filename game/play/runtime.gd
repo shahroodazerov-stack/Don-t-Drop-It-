@@ -403,6 +403,9 @@ func _event(key:String,data) -> void:
         "sway":bindings.rumble(.16,.11)
         "saved":bindings.rumble(.3,.09)
         "stamp":bindings.rumble(.18,.041)
+        "coin":bindings.rumble(.07,.02)
+        "ramp","smash":bindings.rumble(.5,.12)
+        "boost":bindings.rumble(.6,.3)
         "land","bump":bindings.rumble(clampf(data*.44,.0,.54),.105)
 
 func _state(state:int) -> void:

@@ -6,6 +6,8 @@ var lost_time:=9.
 var tip_note:=""
 var tip_time:=.0
 var tip_shown:=.0
+var coin_time:=.0
+var blaze:=.0
 
 func _rules() -> Rules:
     var j:Journey=host.journey
@@ -23,6 +25,10 @@ func delivery_notice(what:String,details) -> void:
         "tip":
             tip_note="+%d  %s"%[details[0],details[1]]
             tip_time=1.5
+        "coin":coin_time=.16
+        "boost":
+            blaze=1.
+            tip_time=.0
         "catch":say("Got it!",PINE,1.1)
         "leap":say("Jump!",SEA,1.1)
         "goose":say("HONK" if _rules().d.job.pest==1029 else "Here comes the %s!"%_rules().d.job.pest_name,RUST,1.6)
@@ -40,6 +46,8 @@ func gauges(dt:float) -> void:
     super(dt)
     lost_time+=dt
     tip_time=maxf(.0,tip_time-dt)
+    coin_time=maxf(.0,coin_time-dt)
+    blaze=maxf(.0,blaze-dt*.8)
     var t:=_rules()
     if t:tip_shown=lerpf(tip_shown,t.tip,1.-exp(-9.*dt))
 
@@ -99,7 +107,7 @@ func _driving() -> void:
     if incident>.0:
         fade(true,.29,incident*.46)
         fade(false,.27,incident*.68)
-    if t.tries==0 and d.time<3.4:
+    if t.tries==0 and d.time<3.4 and t.boost<=.0:
         _briefing(t)
     # What is left, and what it is worth.
     var card:=Rect2(Vector2(24.,22.),Vector2(196.,66.))
@@ -109,9 +117,9 @@ func _driving() -> void:
     _things(t,card.position+Vector2(42.,33. if used<.0 else 27.),18.,56.,t.left)
     if used>=.0:bar(Rect2(card.position+Vector2(20.,50.),Vector2(156.,9.)),1.-used,SKY if used<.6 else FLAME,BLACK,STEEL)
     var purse:=Vector2(250.,55.)
-    var big:=1.+.25*smoothstep(1.1,1.5,tip_time)
+    var big:=1.+.25*smoothstep(1.1,1.5,tip_time)+1.1*coin_time
     board(Rect2(purse-Vector2(12.,33.),Vector2(132.,66.)),15.,INK,BLACK,3.)
-    coin(purse+Vector2(21.,0.),18.)
+    coin(purse+Vector2(21.,0.),18.+28.*coin_time)
     text_at(str(roundi(tip_shown)),purse+Vector2(48.,0.),roundi(30.*big),SUN if tip_time>.0 else IVORY,.0,70.)
     if tip_time>.0:
         # Beside the truck, where the player is already looking.
@@ -119,6 +127,7 @@ func _driving() -> void:
         var pop:=lerpf(1.35,1.,smoothstep(.0,.16,since))*(.86+.07*t.chain)
         var fade_out:=smoothstep(.0,.35,tip_time)
         text_at(tip_note,Vector2(mid+250.,h*.47-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.09*maxi(t.chain-1,0)),fade_out),.5,360.,false,11,trim(COCOA,fade_out))
+    if t.boost>.0:_boosting(t)
     if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
@@ -126,6 +135,25 @@ func _driving() -> void:
     if host.loan:_wild_shot(j,d)
     if host.touch():_pads(t)
     _nudge(d,t)
+
+## Rays from the vanishing point, the word and a bar that burns down.
+func _boosting(t:Rules) -> void:
+    var peak:=float(host.profile.prefs.shake)
+    var fade_in:=minf(1.,t.boost*3.)*minf(1.,(Rules.BOOST_TIME-t.boost)*6.)
+    var home0:=Vector2(mid,h*.44)
+    for i in 26:
+        # A new set every few frames, so they flicker like speed and not like a pattern.
+        var a:=TAU*(i+.7*sin(i*7.3+floorf(age*18.)*2.1))/26.
+        var way:=Vector2(cos(a)*1.25,sin(a))
+        var near:=h*(.52+.12*sin(i*3.1+floorf(age*18.)))
+        poly(PackedVector2Array([home0+way*near,home0+way.rotated(.016)*h*1.2,home0+way.rotated(-.016)*h*1.2]),trim(IVORY,.34*fade_in*peak))
+    var pop:=1.+.5*blaze*blaze+.03*sin(age*30.)*peak
+    var p:=Vector2(mid,h*.2)
+    turn(p,-.05,pop)
+    text_at("BOOST!",Vector2(0.,5.),74,COCOA,.5,500.,false,20,COCOA)
+    text_at("BOOST!",Vector2.ZERO,74,SUN.lerp(FLAME,.5+.5*sin(age*16.)),.5,500.,false,9,Color("7a2314"))
+    begin_print()
+    bar(Rect2(p+Vector2(-120.,48.),Vector2(240.,12.)),t.boost/Rules.BOOST_TIME,FLAME,BLACK,STEEL)
 
 ## How many tricks in a row, and how long is left to add another.
 func _chain(t:Rules,p:Vector2) -> void:
@@ -135,6 +163,8 @@ func _chain(t:Rules,p:Vector2) -> void:
     dot(p,r+5.,INK)
     arc(p,r,-PI*.5,-PI*.5+TAU*clampf(t.chain_left/Rules.CHAIN_TIME,0.,1.),hue,6.,true)
     text_at("x%d"%t.chain,p,roundi(r*1.05),hue)
+    # Say what the ring is for, until it has been used once.
+    if t.boosts==0:text_at("Boost next!" if t.chain>=Rules.CHAIN-1 else "x5 = boost",p+Vector2(0.,r+24.),21,IVORY,.5,150.,false,6,COCOA)
 
 ## The whole trip as one line: the truck, the best try so far and the door.
 func _road_line(d:Drive,t:Rules) -> void:
@@ -204,6 +234,7 @@ func _nudge(d:Drive,t:Rules) -> void:
         icon="warning" if tone==RUST else "check"
     if host.profile.prefs.captions and host.journey.audio.caption:
         hint_line(host.journey.audio.caption,Vector2(mid,h-(172. if host.touch() else 138.)))
+    if t.boost>.0:return # nothing to warn about
     # The first word of a trip always shows. The rest are the driving tips from Options.
     if not text or host.journey.started and not host.profile.prefs.guide:return
     var at:=Vector2(mid,h-(112. if host.touch() else 78.))

@@ -109,7 +109,7 @@ var _before:=[]
 
 func pace(dt:float) -> void:
     var goal:=1.
-    if phase==DRIVING and started:
+    if phase==DRIVING and started and not d.boosting():
         var l:=d.load_state
         # Only while it is still falling. The moment it turns back, so does time.
         if l.feel and l.sway.dot(l.spin)>0.:
@@ -483,6 +483,16 @@ func _events() -> void:
                 camera.shake(.5)
                 camera.punch=4.
             "catch":camera.punch=4.
+            "coin":camera.punch=maxf(camera.punch,.35)
+            "ramp":
+                camera.punch=5.
+                camera.jolt(1.6)
+            "smash":
+                camera.shake(.45)
+                _freeze=.03
+            "boost":
+                camera.shake(.4)
+                camera.punch=-9.
             "tip":camera.punch=maxf(camera.punch,1.2+value[2]*.7)
             "hay":
                 camera.shake(.42)

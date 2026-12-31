@@ -280,10 +280,14 @@ func apparent_grip(part:Dictionary) -> void:
         "wood","timber": base *= .94
     if offroad: base *= .72
     if setup.truck==24: base = 1.18
+    if boosting(): base = 1.48
     tire_slip = clampf(base,.53,1.48)
     left_bound = -route.width(s)+width*.46
     right_bound = -left_bound
     if part.id in Course.TUNNELS: right_bound -= .035
+
+func boosting() -> bool:
+    return twist and twist.boost>0.
 
 func _acceleration(dt:float, stop:float, park:bool) -> void:
     var power := float(tune.accel)*(1.32 if twist else 1.)
@@ -307,7 +311,7 @@ func _acceleration(dt:float, stop:float, park:bool) -> void:
     elif throttle>.01:
         var pull := 1.-.45*pow(maxf(.0,v/speed_limit),2.)
         accel = throttle*power*pull - .19*rolling if v>=0. else 7.7
-        if v>speed_limit*.9:
+        if v>speed_limit*.9 and not boosting():
             accel -= 2.*smoothstep(speed_limit*.9,speed_limit*1.03,v)
     else:
         v = move_toward(v,0.,rolling*dt)
@@ -318,7 +322,7 @@ func _acceleration(dt:float, stop:float, park:bool) -> void:
     if grip_requested(): accel -= maxf(v-8.9,0.)*.44
     if twist and not airborne: accel += twist.push()
     if absf(v)<.16 and not throttle and not stop: v=.0
-    v = clampf(v+accel*dt,-4.1,speed_limit*1.07)
+    v = clampf(v+accel*dt,-4.1,maxf(speed_limit*(1.38 if boosting() else 1.07),v-12.*dt))
     low_gear = v<-.1
     braking = park or stop>.08 or (v<-.36 and throttle>.1)
     idling = idling+dt if absf(v)<.08 else 0.
@@ -343,6 +347,7 @@ func _turn(dt:float,grip:bool) -> void:
         assist = float([.80,.55,.0][steering_assist])
         # Handmade roads are yours to steer. The help only takes the edge off.
         if twist: assist = float([.72,.42,.0][steering_assist])
+        if boosting() and steering_assist!=MANUAL: assist = .92
         var rate := 9. if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 4.6
         wheel = move_toward(wheel,input_axis,dt*rate)
         command = wheel*(.55+.45*absf(wheel))
@@ -604,6 +609,13 @@ func _encounters(dt:float,previous:float) -> void:
             continue
         if kind=="traffic" and (v<.1 or grace>.0):
             e.x = signf(e.x)*maxf(absf(e.x),width*.51+float(e.w)+absf(x)+.32)
+            continue
+        if kind=="break" and boosting():
+            # Straight through it. That is what a boost is for.
+            e.hit=true
+            e.hit_time=time
+            twist.pay(4.,"Smash")
+            emit("smash",e)
             continue
         if absf(v)<.21 or grace>.0: continue
         if kind in ["park","traffic","break","rolling"]:

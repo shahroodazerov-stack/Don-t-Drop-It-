@@ -62,6 +62,8 @@ Every job has three things to save, and every one that arrives is a star. Losing
 
 The tip is the score to beat. Saves, slides, close shaves and stamps each add to it. Do the next one within a few seconds and it is worth more, up to five times as much. Losing something breaks the chain and costs a quarter of the tip.
 
+Coins mark the best way through. Each one adds to the tip and keeps the chain alive, and a whole line counts as a trick. Trampolines throw the truck into the air. Straighten up before you land. The fifth trick in a row lights the **boost**: for a few seconds the truck is faster, coins fly to it, crates break and the load cannot fall.
+
 Top tips, purchases, settings and keepsakes save locally. Finish four jobs in a district to open the next. The seventh district ends with a delivery to the launch pad.
 
 ![The two toppers, their full-size counterparts and the receipt](play/wedding.jpg)

@@ -88,6 +88,10 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         aim=height*.473-.058
         aperture=31.+speed*2.
         side=1.084
+    if d.boosting():
+        # The world stretches and the truck pulls ahead.
+        aperture+=9.*comfort
+        back+=.5
     if rig.handmade and mode==0:
         # See the road over a tall load.
         elevation+=.82

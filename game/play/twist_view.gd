@@ -35,6 +35,14 @@ var ring:Node3D
 var bales:Array[Node3D]=[]
 var cones:Array[Node3D]=[] ## one beside each pothole, seen long before the hole is
 var flag:Node3D
+var coins:MultiMesh
+var coin_home:Array[Transform3D]=[]
+var grabbed:Array[Vector2]=[] ## coin and the moment it was taken
+var first_coin:=0
+var pads:Array[Node3D]=[]
+var sprung:Array[float]=[]
+var burn:=0. ## how bright the boost is, for the eye
+var streaks:MultiMesh
 var hero:Node3D
 var eyes:Array[Node3D]=[] ## Maple opens one, then the other
 var awake:=0. ## and then lifts her head
@@ -98,6 +106,7 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 add_child(model)
                 model.transform=d.route.frame(bale.s,bale.x)
                 bales.append(model)
+    _treasure()
     flag=Node3D.new()
     add_child(flag)
     Rig.cylinder(flag,Vector3.ZERO,Vector3.UP*1.7,.035,Color("fff5dc"))
@@ -110,6 +119,108 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
     cloth.basis=Basis(Vector3.UP,PI*.5)*Basis(Vector3.BACK,PI*.5)
     flag.add_child(cloth)
     flag.hide()
+
+## All the coins are one mesh drawn many times. A few near ones move each frame.
+func _treasure() -> void:
+    var st:=SurfaceTool.new()
+    for spec:Array in [[.37,.09,"d9811f"],[.31,.12,"ffd23f"],[.16,.15,"fff3a6"]]:
+        var disc:=CylinderMesh.new()
+        disc.top_radius=spec[0]
+        disc.bottom_radius=spec[0]
+        disc.height=spec[1]
+        disc.radial_segments=18
+        disc.rings=1
+        var part:=SurfaceTool.new()
+        part.create_from(disc,0)
+        var arrays:=part.commit_to_arrays()
+        var tint:=PackedColorArray()
+        tint.resize(arrays[Mesh.ARRAY_VERTEX].size())
+        tint.fill(Color(spec[2]))
+        arrays[Mesh.ARRAY_COLOR]=tint
+        var solid:=ArrayMesh.new()
+        solid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        st.append_from(solid,0,Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.ZERO))
+    var shine:=StandardMaterial3D.new()
+    shine.vertex_color_use_as_albedo=true
+    shine.vertex_color_is_srgb=true
+    shine.roughness=.35
+    shine.metallic=.15
+    shine.emission_enabled=true
+    shine.emission=Color("ffab1f")
+    shine.emission_energy_multiplier=.32
+    st.set_material(shine)
+    coins=_many(st.commit(),t.coins.size())
+    for i in t.coins.size():
+        coin_home.append(d.route.frame(t.coins[i].s,t.coins[i].x))
+        _coin(i)
+    for pad in t.pads:
+        var model:=d.route.db.instance(377)
+        add_child(model)
+        model.transform=d.route.frame(pad.s,pad.x).scaled_local(Vector3(1.05,.62,1.05))
+        pads.append(model)
+        sprung.append(9.)
+    # Lines of wind that only show in a boost.
+    var dash:=QuadMesh.new()
+    dash.size=Vector2(.035,1.)
+    dash.orientation=PlaneMesh.FACE_Y
+    var glow:=_flat(Color(1.,.97,.8,.55))
+    glow.cull_mode=BaseMaterial3D.CULL_DISABLED
+    dash.material=glow
+    streaks=_many(dash,28)
+    streaks.visible_instance_count=1 # one stays drawn, so its shader is ready before the first boost
+    for i in 28:streaks.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(rng.randf_range(1.9,4.6)*(1. if i%2 else -1.),rng.randf_range(.4,3.6),rng.randf_range(-6.,16.))))
+
+func _many(mesh:Mesh,count:int) -> MultiMesh:
+    var item:=MultiMeshInstance3D.new()
+    var batch:=MultiMesh.new()
+    batch.transform_format=MultiMesh.TRANSFORM_3D
+    batch.mesh=mesh
+    batch.instance_count=count
+    item.multimesh=batch
+    item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(item)
+    return batch
+
+func _coin(i:int,size:=1.,rise:=0.) -> void:
+    var coin:Dictionary=t.coins[i]
+    var pose:=coin_home[i]
+    # Each one turns a little after the last, so the line ripples.
+    pose.basis=pose.basis*Basis(Vector3.UP,clock*3.4-coin.s*.32)*Basis.from_scale(Vector3.ONE*maxf(size,.001))
+    pose.origin.y+=.72+coin.up+rise+.07*sin(clock*3.+coin.s*.5)
+    coins.set_instance_transform(i,pose)
+
+func _shine(dt:float) -> void:
+    while first_coin<t.coins.size() and t.coins[first_coin].s<d.s-12.:first_coin+=1
+    var i:=first_coin
+    while i<t.coins.size() and t.coins[i].s<d.s+75.:
+        if not t.coins[i].hit:_coin(i)
+        i+=1
+    for k in range(grabbed.size()-1,-1,-1):
+        var u:=(clock-grabbed[k].y)/.24
+        _coin(int(grabbed[k].x),(1.+.25*sin(minf(u,1.)*PI))*(1.-smoothstep(.5,1.,u)),1.5*u)
+        if u>=1.:grabbed.remove_at(k)
+    for p in pads.size():
+        if sprung[p]>1.:continue
+        sprung[p]+=dt
+        # Pushed flat, then a wobble back to rest.
+        var give:=-.55*exp(-5.*sprung[p])*cos(sprung[p]*30.)
+        pads[p].transform=d.route.frame(t.pads[p].s,t.pads[p].x).scaled_local(Vector3(1.05-give*.2,.62*(1.+give),1.05-give*.2))
+    burn=move_toward(burn,1. if t.boost>0. else 0.,dt*(7. if t.boost>0. else 2.5))
+    streaks.visible_instance_count=maxi(1,int(28*burn))
+    if burn<=0.:
+        streaks.set_instance_transform(0,Transform3D(Basis.from_scale(Vector3.ONE*.002),d.frame*Vector3(0.,.5,0.)))
+        return
+    for k in streaks.visible_instance_count:
+        var pose:=streaks.get_instance_transform(k)
+        var local:=d.frame.affine_inverse()*pose.origin if pose.basis!=Basis.IDENTITY else pose.origin
+        if local.z< -9. or absf(local.x)>9. or local.z>20.:
+            local=Vector3(rng.randf_range(1.9,4.6)*(1. if k%2 else -1.),rng.randf_range(.4,3.6),rng.randf_range(10.,18.))
+        streaks.set_instance_transform(k,Transform3D(d.frame.basis*Basis.from_scale(Vector3(1.,1.,2.6)),d.frame*local))
+    # Hot air and sparks from the back.
+    if t.boost>0.:
+        for side in [-1.,1.]:
+            effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6)),
+                rng.randf_range(.3,.55),Color("ff7a1a").lerp(Color("ffe14d"),rng.randf()),1 if rng.randf()<.55 else 0,rng.randf_range(.2,.42),-1.,-99.)
 
 static func _flat(hue:Color) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
@@ -240,6 +351,23 @@ func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
 
 func event(key:String,data) -> void:
     match key:
+        "coin":
+            grabbed.append(Vector2(data[0],clock))
+            var coin:Dictionary=t.coins[data[0]]
+            effects.spark(d.route.at(coin.s,coin.x)+Vector3.UP*(.9+coin.up),2)
+        "ramp":
+            sprung[t.pads.find(data)]=0.
+            _sound(&"twang",-3.,.62)
+            _sound(&"swipe",-6.,1.15)
+            effects.thud(d.frame.origin,.7,10)
+        "smash":
+            _sound(&"splinter",-3.,1.1)
+            _crumbs(d.route.frame(data.s,data.x).origin+Vector3.UP*.5,d.frame.basis.z*4.+Vector3.UP,26)
+        "boost":
+            _sound(&"lift_off",-7.,1.7)
+            _sound(&"airhorn",-7.,1.25)
+            effects.celebrate(d.frame*Vector3(0.,1.6,rig.front),.8,30)
+        "boost_end":_sound(&"gust",-8.,.8)
         "lose","failure":
             var gone:int=Twist.FULL if key=="failure" else data[0]
             _lose(gone)
@@ -512,6 +640,7 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
+    _shine(dt)
     for b in loose:
         if b.stuff=="fish" and b.age<9.:
             # It is not happy about this.
@@ -654,6 +783,11 @@ func mourn() -> void:
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
+    first_coin=0
+    grabbed.clear()
+    burn=0.
+    if coins:
+        for i in t.coins.size():_coin(i)
     loose.clear()
     var order:=homes.keys()
     order.reverse() # parents were taken last

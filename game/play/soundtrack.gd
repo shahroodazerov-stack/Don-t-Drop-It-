@@ -6,6 +6,8 @@ const Dispatch:=preload("res://play/dispatch.gd")
 const Course:=preload("res://play/course.gd")
 const CHIME := [&"ping1",&"ping2",&"ping3",&"ping4"]
 const SLOSH := [&"slosh1",&"slosh2",&"slosh3",&"slosh4"]
+## Coins climb a scale, so a whole line plays a little tune.
+const SCALE := [0,2,4,7,9,12,14,16,19,21,24]
 const HARDWARE := ["glass","quiet","cold","stack","roll"]
 const CALLS := {1020:&"sheep",1022:&"cow",1025:&"lamb",1027:&"bark"}
 const BIRDS := [&"bird",&"eagle",&"surf_air",&"eagle",&"gust",&"dog",&"eagle"]
@@ -131,6 +133,9 @@ func event(key:String,data) -> void:
             bus.varied(&"knock" if key=="bump" else &"thump",-14.+level*7.,.095,.25)
             if level>.34: bus.varied(&"rattle",-13.,.12,.52)
         "rut":bus.varied(&"knock",-25.+data*28.,.14,.18)
+        "coin":bus.play(&"ping1",-13.,.62*pow(2.,SCALE[mini(data[1]-1,SCALE.size()-1)]/12.),0.)
+        "boost":say("Boost",2)
+        "ramp":say("Trampoline",1)
         "tip":
             if data[1]!="Stamp":bus.play(CHIME[mini(3,data[2]-1)],-8.,.94+.09*data[2])
         "sway":
