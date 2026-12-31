@@ -45,7 +45,7 @@ func _crash() -> void:
         if _take_home(pay)>0:note+="    •    +%s coins"%number(_take_home(pay))
     else:
         if t.tries>0 and d.lost_at>t.best_s+1.:note="New best!"
-        var tips:=maxi(roundi(t.at_stake),roundi(t.tip)+t.worth())
+        var tips:=roundi(t.at_stake) if t.left<=0 else roundi(t.tip)+t.worth()
         if tips:
             if note:note+="    •    "
             note+="Lost %s in tips"%number(tips)
@@ -55,7 +55,8 @@ func _crash() -> void:
     if note:text_at(note,Vector2(mid,197.),28,IVORY,.5,782.,false,6,TARMAC)
     var p:=Vector2(mid,h-97.)
     var help:bool=t.tries>=2 and not t.rush and not host.journey.training and d.steering_assist!=Drive.TRAINING
-    text_at(t.text("how"),p-Vector2(0.,94.),33,IVORY,.5,831.,false,7,TARMAC)
+    var advice:="Ease off before the bend" if d.fell else t.text("how")
+    text_at(advice,p-Vector2(0.,94.),33,IVORY,.5,831.,false,7,TARMAC)
     if help:
         chip("guidance",p-Vector2(171.,0.),Vector2(306.,78.),"Try Training","shield",FOAM,COCOA,31,
             "Steadier cargo and slower turns for this run")

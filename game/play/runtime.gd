@@ -37,6 +37,7 @@ var scene:Node3D
 var view:="splash"
 var qa:=false
 var touch_mode:=false
+var phone_upright:=false
 var boot_progress:=.0
 var boot_stage:=0
 var card_since:=0
@@ -120,6 +121,7 @@ func _ready() -> void:
         get_window().grab_focus()
     get_tree().auto_accept_quit=false
     get_window().size_changed.connect(_resized)
+    _resized()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     _boot_options()
 
@@ -173,6 +175,14 @@ func _boot() -> void:
     boot_progress=minf(1.,boot_stage/4.)
 
 func _resized() -> void:
+    if OS.has_feature("web"):
+        # A phone can rotate while a route loads, or mid-corner. Check the
+        # actual hint in our web page so a plain Godot export still works.
+        var turn=JavaScriptBridge.get_interface("document").getElementById("turn")
+        phone_upright=turn!=null and turn.offsetHeight>0
+        if phone_upright:
+            press_reset()
+            if bindings:bindings.stop()
     if profile:sharpness.start(get_viewport(),int(profile.prefs.graphics),view=="photo")
 
 func _settings() -> void:
@@ -591,6 +601,9 @@ func build_licenses() -> void:
 
 func _process(dt:float) -> void:
     if closed:return
+    # Never run a delivery behind the rotation hint. Wait for an explicit
+    # Resume after landscape is restored, as we do after losing focus.
+    if phone_upright and journey and view in ["drive","loading"]:pause_game()
     var cap:=clampf(dt,.0,.164)
     real_time+=cap
     timestamp+=cap

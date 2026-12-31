@@ -94,6 +94,16 @@ func fill_page() -> void:
             thumbs[key]=_read(key,true)
             break
 
+## Export the original camera file. The enlarged print must still be open.
+func selected_png() -> PackedByteArray:
+    if selected<0 or selected>=entries.size() or not full:return PackedByteArray()
+    var source:=FileAccess.open(directory.path_join(entries[selected].name),FileAccess.READ)
+    if not source or source.get_length()<33:return PackedByteArray()
+    source.big_endian=true
+    if source.get_32()!=SIGNATURE:return PackedByteArray()
+    source.seek(0)
+    return source.get_buffer(source.get_length())
+
 func _read(index:int,preview:bool)->ImageTexture:
     var path:=directory.path_join(entries[index].name)
     var source:=FileAccess.open(path,FileAccess.READ)

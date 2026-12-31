@@ -6,7 +6,7 @@ const MOUSE:=-2 # -1 means no contact owns the menu
 var pointer_position:=Vector2.ZERO
 
 func _input(event:InputEvent) -> void:
-    if not bindings or closed or shutter or view in ["splash","packing"]:return
+    if not bindings or closed or phone_upright or shutter or view in ["splash","packing"]:return
     # The same contact must never arrive again as a virtual click.
     if event.device==InputEvent.DEVICE_ID_EMULATION and (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag):return
     bindings.note(event)

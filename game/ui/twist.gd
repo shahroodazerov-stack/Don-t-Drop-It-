@@ -148,6 +148,8 @@ func _driving() -> void:
     if host.touch():_pads(t)
     _booster(t)
     _nudge(d,t)
+    # Training and save notices get the same space as the job prompt.
+    if host.ui.toast:return
     if not j.started or (d.time<1.75 and t.tries==0 and not t.rush):
         _briefing(t,d.time)
     elif goal_time<2.6:_goal_card()
@@ -269,8 +271,9 @@ func _goal_card() -> void:
     var width:=clampf(measure(goal_note,24)+150.,300.,480.)
     var p:=Vector2(mid,128.-12.*(1.-rise)*motion)
     var zone:=Rect2(p-Vector2(width*.5,25.),Vector2(width,50.))
-    soft(zone,17.,PINE)
-    symbol("check",p+Vector2(29.-width*.5,0.),16.,IVORY,PINE)
+    var tint:=Color("245847")
+    soft(zone,17.,tint)
+    symbol("check",p+Vector2(29.-width*.5,0.),16.,IVORY,tint)
     text_at(goal_note,p+Vector2(57.-width*.5,0.),24,IVORY,.0,width-140.)
     text_at("+%d"%Profile.Missions.FEE,p+Vector2(width*.5-22.,0.),24,BUTTER,1.,70.)
 
@@ -280,11 +283,12 @@ func _briefing(t:Rules,seconds:float) -> void:
     var rise:=(1.-smoothstep(.0,.24,age))*motion
     var center:=Vector2(mid,142.-15.*rise)
     var title:=t.text("goal")
-    text_at(title,center,39,trim(IVORY,u),.5,740.,false,10,trim(TARMAC,u))
+    var room:=minf(740.,w-2.*(_caption_width()+48.))
+    text_at(title,center,39,trim(IVORY,u),.5,room,false,10,trim(TARMAC,u))
     if not host.profile.prefs.guide:return
     var desc:=t.text("how")
     var p:=center+Vector2(0.,58.)
-    var width:=clampf(measure(desc,26,true)+52.,240.,765.)
+    var width:=clampf(measure(desc,26,true)+52.,240.,room)
     pill(p,Vector2(width,51.),19.,trim(TARMAC,u))
     text_at(desc,p,26,trim(IVORY,u),.5,width-38.,true)
 
@@ -314,13 +318,49 @@ func _hold_pedal() -> void:
     soft(zone,18.,BUTTER)
     text_at("Hold Go",p,30,TARMAC)
 
+func _caption_width() -> float:
+    if not host.profile.prefs.captions or not host.journey.audio.caption:return .0
+    return clampf(measure(host.journey.audio.caption,23,true)+38.,164.,382.)
+
 func _captions() -> void:
-    if not host.profile.prefs.captions or not host.journey.audio.caption:return
+    var width:=_caption_width()
+    if width<=.0:return
     var text:String=host.journey.audio.caption
-    var width:=clampf(measure(text,23,true)+38.,164.,382.)
     var pos:=Vector2(w-24.-width*.5,190. if host.loan or camera_time>.0 else 135.)
     pill(pos,Vector2(width,44.),14.,TARMAC)
     text_at(text,pos,23,IVORY,.5,width-27.,true)
+
+## The guide and the collision share the same wheel position. For the
+## long rig, the first pair of pools can be hit from the centre lane.
+## Teach the early lane change, then only intervene as the fuse heats.
+func _lane_arrow(t:Rules) -> String:
+    var d:Drive=t.d
+    var spot:=t.next_spot()
+    if not spot or t.spot_gap(spot)>26.:return ""
+    var off:=t.spot_offset(spot)
+    match t.kind:
+        "fuse":
+            if t.wide_fuse:
+                if d.progress()>.22 and t.melt<.45:return ""
+                if absf(off)<d.axles.z+Rules.POOL_RADIUS:return ""
+            elif t.melt<.5 or absf(off)<1.2:return ""
+        "glass":
+            if absf(off)>d.width*.5+.2:return ""
+            off=-off
+        "piano":
+            if d.v<=13. or absf(off)<=d.width*.5+.4:return ""
+    return "right" if off>.0 else "back"
+
+## Crossing the fish's lane isn't enough. Aim for the point where
+## it will land, leaving some room for the driver to react.
+func _fish_arrow(t:Rules) -> String:
+    var d:Drive=t.d
+    var across:float=t.leap.x-d.x
+    if absf(across)>=Rules.CATCH.x:return "right" if across>.0 else "back"
+    var landing:float=d.s+d.v*(Rules.FLIGHT-t.leap.t)
+    var along:float=t.leap.s-landing
+    if absf(along)>Rules.CATCH.y*.75:return "up" if along>.0 else "down"
+    return "check"
 
 func _nudge(d:Drive,t:Rules) -> void:
     _captions()
@@ -346,11 +386,14 @@ func _nudge(d:Drive,t:Rules) -> void:
         icon="clock" if d.v<1.5 else "down"
     elif t.boost>.0:return
     elif not t.leap.is_empty():
-        var gap:float=t.leap.x-d.x
-        var aligned:=absf(gap)<Rules.CATCH.x
-        words="Stay under it!" if aligned else "Catch the fish!"
-        tone=PINE if aligned else RUST
-        icon="check" if aligned else ("right" if gap>.0 else "back")
+        icon=_fish_arrow(t)
+        match icon:
+            "up":words="More gas!"
+            "down":words="Ease off"
+            "check":
+                words="Stay under it!"
+                tone=PINE
+            _:words="Catch the fish!"
     elif l.feel and l.sway.length()>.6 and absf(l.sway.y)>absf(l.sway.x):
         words="Ease off the gas" if l.sway.y<.0 else "Ease off the brake"
         icon="down" if l.sway.y<.0 else "up"
@@ -368,15 +411,13 @@ func _nudge(d:Drive,t:Rules) -> void:
         words="Faster!"
         if t.honk_wait<=.0:words="Honk now!" if touch else "Honk with %s!"%host.key_name("horn")
         icon="sound"
-    elif t.kind=="fuse" and t.melt>.5 or t.kind=="glass":
-        for spot in t.hay:
-            var gap:float=spot.s-d.s-d.nose
-            if spot.hit or gap<0.:continue
-            var off:float=spot.x-d.x
-            if gap>26. or t.kind=="fuse" and absf(off)<1.2 or t.kind=="glass" and absf(off)>d.width*.5+.2:break
-            words="Into the puddle" if t.kind=="fuse" else "Pothole!"
-            icon="right" if (off>0.)==(t.kind=="fuse") else "back"
-            break
+    elif t.kind in ["glass","fuse","piano"]:
+        icon=_lane_arrow(t)
+        if icon:
+            match t.kind:
+                "fuse":words="Aim for the pool" if t.wide_fuse else "Into the puddle"
+                "glass":words="Pothole!"
+                "piano":words="Aim for the hay"
     if sliding and not words:
         _slide(t)
         return

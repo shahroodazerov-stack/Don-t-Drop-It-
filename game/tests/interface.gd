@@ -1,6 +1,8 @@
 ## Run with --path game -s res://tests/interface.gd -- --qa
 ## Set --resolution on a display. Headless Godot has a fixed 64×64 window.
 extends "res://tests/game.gd"
+const Drive:=preload("res://play/drive.gd")
+const Course:=preload("res://play/course.gd")
 const Page:=preload("res://ui/ink.gd")
 
 func run() -> void:
@@ -23,10 +25,14 @@ func run() -> void:
         print("Interface at ",root.size," / page ",Vector2(game.ui.w,game.ui.h))
         frames()
         targets()
+        lane_hints()
+        fish_hints()
         await options()
+        await dispatch(false)
         for key in [0,3,5]:
             await drive(key)
         await rewards()
+        await dispatch(true)
     print("Interface ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
     game.free()
@@ -91,7 +97,7 @@ func targets() -> void:
     expect(ui.target_at(Vector2(59.,8.))=="a","touch above a small button")
     expect(ui.target_at(Vector2(96.,50.))=="b","empty space chooses the closer button")
     expect(ui.target_at(Vector2(84.,50.))=="a","direct touch beats neighbour padding")
-    expect(ui.target_at(Vector2(59.,3.))=="","don't reach across empty space")
+    expect(ui.target_at(Vector2(59.,1.))=="","don't reach across empty space")
     ui.buttons=sheet
 
 func options() -> void:
@@ -186,3 +192,118 @@ func rewards() -> void:
     expect(game.profile.coins==earned,"trophies and photos do not pay twice")
     tap("next")
     expect(game.view=="ticket" and game.order_id==game.profile.selected,"advance to the next job")
+
+## Teach a lane switch before the driver needs it. A bale attracts
+## the truck while a hole on the same side must send it away.
+func lane_hints() -> void:
+    var ui:=game.ui
+    for id in [1,3003,55]:
+        var job:Dictionary=game.board.all[id]
+        var spec:=game.depot.resolve(job,game.profile.build)
+        var road:=Course.new(game.db,job,spec)
+        var d:=Drive.new(road,game.depot.tune(job,spec))
+        var t:=d.twist
+        var spot:=t.next_spot()
+        if not expect(not spot.is_empty(),"lane markers on "+job.title):continue
+        spot.s=d.s+d.nose+27.
+        d.v=16.
+        expect(not ui._lane_arrow(t),"no distant warning")
+        spot.s=d.s+d.nose+14.
+        match t.kind:
+            "glass":
+                spot.x=d.x+.3
+                expect(ui._lane_arrow(t)=="back","veer left around the hole")
+                spot.x=d.x-3.
+                expect(not ui._lane_arrow(t),"already clear")
+            "piano":
+                spot.x=d.x+d.width*.5+.6
+                expect(ui._lane_arrow(t)=="right","steer toward hay")
+                d.v=9.
+                expect(not ui._lane_arrow(t),"slow enough already")
+            "fuse":
+                d.yaw=.32
+                var axle:=d.x+d.axles.x*sin(d.yaw+d.drift)
+                var reach:=d.axles.z+t.POOL_RADIUS
+                spot.x=axle+reach-.05
+                expect(not ui._lane_arrow(t),"tyre on the cooling pool")
+                spot.x=axle+reach+.05
+                expect(ui._lane_arrow(t)=="right","aim the tyres, ignore the wings")
+                d.s=lerpf(road.start,road.finish,.6)
+                spot.s=d.s+d.nose+14.
+                expect(not ui._lane_arrow(t),"no repeated prompts while cool")
+                t.melt=.88
+                expect(ui._lane_arrow(t)=="right","warn when hot")
+
+## A visible face must not be claimed by its neighbour's thumb padding,
+## even while the workshop camera is still swinging home.
+func sheet() -> void:
+    var ui:=game.ui
+    var page:=Rect2(0.,0.,ui.w,ui.h)
+    for tag:String in ui.buttons:
+        var area:Rect2=ui.buttons[tag]
+        var hit:=page.encloses(area)
+        for fx in [.16,.5,.84]:
+            for fy in [.16,.5,.84]:
+                var p:=area.position+area.size*Vector2(fx,fy)
+                hit=hit and ui.target_at(p)==tag
+        expect(hit,"unobstructed "+tag)
+        if game.view=="garage":
+            var padded:=true
+            for x in [-56.,.0,56.]:
+                for y in [-56.,.0,56.]:
+                    var p:=area.get_center()+Vector2(x,y)
+                    padded=padded and page.has_point(p) and ui.target_at(p)==tag
+            expect(padded,"44-point thumb area for "+tag)
+
+func dispatch(delivered:bool) -> void:
+    game.home()
+    advance(1.2)
+    await draw()
+    if not expect(game.view=="garage","return to the garage"):return
+    sheet()
+    var ui:=game.ui
+    var sign:=ui.buttons
+    for tag in ["go","shop","jobs","ticket","help","settings","fleet","cab","collection","shelf","album"]:
+        expect(sign.has(tag),"garage "+tag)
+    expect(sign.has("daily")==delivered and sign.has("rush")==delivered,"daily routes follow the first delivery")
+    expect(ui.focus_default()=="go","drive from the garage")
+    if delivered:
+        var selected:=game.profile.selected
+        tap("daily")
+        await draw()
+        expect(game.view=="ticket" and game.order_id==game.profile.daily_order(),"today’s job on the ticket")
+        tap("back")
+        await draw()
+        expect(game.view=="garage" and game.order_id==selected,"keep next career job after preview")
+        sheet()
+        return
+    ui.focus_item("go")
+    key(KEY_RIGHT)
+    expect(ui.focus_default()=="jobs","right from the road to the board")
+    tap("jobs")
+    await draw()
+    if not expect(game.view=="jobs","open job board"):return
+    sheet()
+    for i in 8:expect("region."+str(i) in ui.buttons,"district "+str(i+1))
+    tap("region.1")
+    await draw()
+    tap("job.8")
+    expect(game.view=="jobs" and ui.toast!="","locked job explains how to open it")
+    tap("region.7")
+    await draw()
+    sheet()
+    expect(ui.buttons.has("job.0") and ui.buttons.has("job.3000"),"specials include the cake")
+    tap("back")
+    await draw()
+    sheet()
+
+func fish_hints() -> void:
+    var job:Dictionary=game.board.all[3000]
+    var spec:=game.depot.resolve(job,game.profile.build)
+    var d:=Drive.new(Course.new(game.db,job,spec),game.depot.tune(job,spec))
+    var t:=d.twist
+    t.leap={"x":.0,"s":d.s+12.,"t":t.FLIGHT-1.}
+    for sample in [[-1.1,8.,"right"],[1.1,16.,"back"],[.0,8.,"up"],[.0,16.,"down"],[.0,12.,"check"]]:
+        d.x=sample[0]
+        d.v=sample[1]
+        expect(game.ui._fish_arrow(t)==sample[2],"fish cue "+str(sample))

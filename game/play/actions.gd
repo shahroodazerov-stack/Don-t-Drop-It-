@@ -362,6 +362,18 @@ func command(tag:String) -> void:
             profile.save()
             mix.varied(&"latch" if kept else &"back",-10.)
         "subject":return_to_subject()
+        "download_print":
+            if view!="print" or not OS.has_feature("web"):return
+            var data:=album.selected_png()
+            if data.is_empty():
+                deny("This postcard is no longer available.")
+                return
+            var name_hint:String=album.entries[album.selected].name
+            JavaScriptBridge.download_buffer(data,"Dont-Drop-It-"+name_hint,"image/png")
+            mix.play(&"snap",-7.)
+        "find_print":
+            if view=="print" and OS.has_feature("ios"):
+                ui.notice("Files  ›  On My iPhone  ›  Don’t Drop It!  ›  postcards",Paper.SEA,6.)
         "folder":
             var folder:=ProjectSettings.globalize_path(album.directory)
             if qa:return

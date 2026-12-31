@@ -96,7 +96,7 @@ class Guest extends "res://play/actor.gd":
         super(i,at,size,opacity)
 
 func footprint() -> void:
-    for who in ["courier","groom","bride"]:
+    for who in Actor.WHO:
         var resident:=Guest.new()
         resident.who=who
         resident._build(3)
@@ -123,6 +123,8 @@ func run() -> void:
     for fps in [10,15,20,30,60,90,120,240]:landing(fps)
     acting()
     expression()
+    expect(Actor.regulars.size()==3,"The title cast does not load the other two residents")
     footprint()
+    expect(Actor.regulars.size()==Actor.WHO.size(),"The full cast is ready for repeat calls")
     print("Animation: ",checks," checks, ",errors," issues.")
     quit(int(errors>0))

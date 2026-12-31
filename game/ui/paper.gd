@@ -13,7 +13,9 @@ const Books:=["Vehicles","Garage parts","Cargo","Workshop","Buildings","Roads & 
     "Landmarks","Keepsakes","Damage & debris","Loading bays"]
 const Chapters:=["The hilltop wedding","The sleeping forest","The harbour run","The high passes",
     "The salvage route","Friday in the city","A piece of the sky","One idea each. Three things to keep."]
-const MIN_TARGET:=104.
+## The landscape page is 820 units tall. A 320-point phone still gets
+## a 44-point hit area wherever its neighbours leave room.
+const MIN_TARGET:=114.
 const THEMES:=["Saffron","Warm white","Blueberry"]
 var focus:=""
 var hover:=""
@@ -229,7 +231,7 @@ func bar(rect:Rect2,f:float,hue:Color,base:=Color("713b2b"),rim:=PAGE) -> void:
         var shine:=Rect2(rect.position+Vector2(height*.4,1.5),Vector2(rect.size.x-height*.8,2.4))
         soft(shine,1.2,trim(FOAM,.55))
 
-func back(t:="Back",p:=Vector2(108,54)) -> void:
+func back(t:="Back",p:=Vector2(108,60)) -> void:
     chip("back",p,Vector2(166,56),t,"back",FOAM,COCOA,26)
 
 func section(t:String,sub:="",background:=true) -> void:
@@ -262,21 +264,3 @@ func tooltip() -> void:
     elif y>h-34.:y=point.y-38.
     x=clampf(x,length*.5+12.,w-length*.5-12.)
     hint_line(hint,Vector2(x,y),length)
-
-## The three goals of this rank, each with its bar. p is the top left corner.
-func _goals(p:Vector2,width:=322.) -> void:
-    var m=host.profile.missions
-    board(Rect2(p,Vector2(width,206.)),20.,FOAM,CRUST,5.)
-    text_at("Courier rank %d"%(m.rank+1),p+Vector2(20.,26.),24,COCOA,.0,190.)
-    text_at("Tips x%.1f"%m.multiplier(),p+Vector2(width-20.,26.),21,PINE,1.,110.)
-    dash(p+Vector2(18.,46.),p+Vector2(width-18.,46.),CRUST,2.,6.)
-    var goals:Array=m.current()
-    for i in 3:
-        var at:=p+Vector2(20.,66.+49.*i)
-        var have:int=m.got[i]
-        var target:int=goals[i][2]
-        var finished:bool=have>=target
-        text_at(goals[i][1],at,19,PINE if finished else COCOA,.0,width-108.,true)
-        if finished:symbol("check",at+Vector2(width-52.,6.),13.,PINE,FOAM)
-        else:text_at("%d/%d"%[have,target],at+Vector2(width-40.,0.),18,UMBER,1.,74.,true)
-        bar(Rect2(at+Vector2(0.,14.),Vector2(width-(74. if finished else 40.),9.)),clampf(float(have)/target,.0,1.),PINE if finished else SUN,BISCUIT,CRUST)

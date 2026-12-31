@@ -51,7 +51,10 @@ It contains no provisioning profile or Apple developer account.
 Tap Deliver the cake. Hold Go with your right thumb and slide your left
 thumb across the arrows to steer. Ease off before a bend. Turn toward a
 leaning cake to catch it. Press the flame for a burst of speed. Pause in
-the top right to adjust the controls or return to the garage.""",
+the top right to adjust the controls or return to the garage.
+
+To save or share a photo, open Files > On My iPhone > Don't Drop It! >
+postcards. Leave bluebell.cfg in place. It holds your local progress.""",
     "Godot": """Import game/project.godot in Godot 4.8 (standard version).
 Allow the first import to finish, then press F5 to play. Blender and
 the authoring tools are not needed for this copy.""",

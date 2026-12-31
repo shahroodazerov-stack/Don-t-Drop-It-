@@ -466,7 +466,14 @@ func _enlargement() -> void:
         round_button("postcard-1",Vector2(54.,cy),"prev","Previous picture",30.)
         round_button("postcard+1",Vector2(w-54.,cy),"next","Next picture",30.)
         badge(Vector2(mid,h-48.),"%d / %d"%[i+1,book.entries.size()],"",164.,COCOA,FOAM,23)
-    if own_window:chip("folder",Vector2(147.,h-52.),Vector2(230.,56.),"Open folder","mail",PAGE,COCOA,24)
+    var corner:=Vector2(147.,h-52.)
+    var size:=Vector2(230.,56.)
+    if OS.has_feature("web"):
+        if book.full:chip("download_print",corner,size,"Save PNG","mail",PAGE,COCOA,24)
+    elif OS.has_feature("ios"):
+        chip("find_print",corner,size,"Where saved?","mail",PAGE,COCOA,24)
+    elif own_window:
+        chip("folder",corner,size,"Open folder","mail",PAGE,COCOA,24)
     if card.known:
         var target:=Vector2(w-161.,h-52.)
         chip("subject",target,Vector2(264.,57.),"See model" if card.model else "View delivery","cube" if card.model else "road",YOLK,COCOA,25)

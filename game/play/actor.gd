@@ -3,8 +3,12 @@
 extends Node3D
 const Spring:=preload("res://play/spring.gd")
 const CLIPS:=preload("res://art/10_people/cast/clips.glb")
-const WHO:={"courier":preload("res://art/10_people/cast/courier.glb"),"bride":preload("res://art/10_people/cast/bride.glb"),"groom":preload("res://art/10_people/cast/groom.glb"),
-    "gran":preload("res://art/10_people/cast/gran.glb"),"guest":preload("res://art/10_people/cast/guest.glb")}
+# Keep the five regulars once they appear. Two only arrive at the far end
+# of a route, so loading all their meshes and skin maps on the title hurts
+# both phone launch time and the browser's first download.
+const WHO:=["courier","bride","groom","gran","guest"]
+const CAST:="res://art/10_people/cast/%s.glb"
+static var regulars:Dictionary[String,PackedScene]={}
 const CROWD:="res://art/10_people/crowd/%s.glb" ## any resident by number, from authoring/crowd.py
 const LOOPS:=["idle","walk","carry","hold","worry","cheer","clap","sway","cling","drive",
     "lookout","flag","pump","gasp","laugh","floss","disco","polish","tap","totter"]
@@ -51,7 +55,11 @@ static func make(name0:="courier",seed0:=1) -> Node3D:
 func _build(seed0:int) -> void:
     _rng.seed=seed0
     _next_blink=_rng.randf_range(.6,3.)
-    var source_model:PackedScene=WHO[who] if WHO.has(who) else load(CROWD%who)
+    var source_model:PackedScene
+    if who in WHO:
+        if not regulars.has(who):regulars[who]=load(CAST%who)
+        source_model=regulars[who]
+    else:source_model=load(CROWD%who)
     var model:Node3D=source_model.instantiate()
     add_child(model)
     _soft=model

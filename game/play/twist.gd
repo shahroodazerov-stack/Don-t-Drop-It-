@@ -643,10 +643,14 @@ func _fish(dt:float) -> void:
         d.emit("leap",leap)
         return
     leap.t+=dt
+    # At the rim for the last two simulation ticks. A fish touching
+    # the tank then still lands inside as the truck steers away.
+    if leap.t>=FLIGHT-.04 and absf(d.x-leap.x)<CATCH.x and absf(d.s-leap.s)<CATCH.y:
+        leap.rim=true
     if leap.t<FLIGHT:return
     var was:=leap
     leap={}
-    if absf(d.x-was.x)<CATCH.x and absf(d.s-was.s)<CATCH.y:
+    if was.get("rim",false):
         pay(5.,"Caught!")
         d.emit("catch",was)
     else:

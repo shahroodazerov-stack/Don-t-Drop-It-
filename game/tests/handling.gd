@@ -196,6 +196,29 @@ func fish() -> void:
     d.v=4.
     t._fish(DT)
     expect(not t.leap.is_empty(),"the same fish can leap on a retry")
+    d.s=t.leap.s-.35
+    d.x=t.leap.x-t.CATCH.x+.01
+    t.leap.t=t.FLIGHT-DT*3.
+    t._fish(DT)
+    expect(t.left==3 and t.leap,"a brush with the rim does not change the flight time")
+    for i in 3:
+        d.x-=.03
+        d.s+=.16
+        t._fish(DT)
+    expect(t.left==3 and not t.leap,"catch a fish as it touches the rim")
+    d.again()
+    d.v=11.
+    d.s=marker+.02
+    t._fish(DT)
+    d.s=t.leap.s-.8
+    d.x=t.leap.x
+    t.leap.t=t.FLIGHT-.11
+    t._fish(DT)
+    d.x=t.leap.x+t.CATCH.x+.02
+    for i in 6:
+        d.s+=.15
+        t._fish(DT)
+    expect(t.left==2 and not t.leap,"driving under the fish too early still misses")
 
 func markers() -> void:
     var d:=make(board.orders[5])

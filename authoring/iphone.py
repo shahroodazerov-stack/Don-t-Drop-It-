@@ -68,6 +68,8 @@ def verify(zf: zipfile.ZipFile) -> str:
     require(set(info["UISupportedInterfaceOrientations"]) == {
         "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"
     }, "Expected both landscape orientations")
+    require(info["UIFileSharingEnabled"] and info["LSSupportsOpeningDocumentsInPlace"],
+            "Postcards unavailable in Files")
     require(info["UILaunchStoryboardName"] == "Launch Screen", "Missing launch screen")
     require(zf.getinfo("DontDropIt/Launch Screen.storyboard").file_size, "Missing storyboard")
     for scale in (2, 3):

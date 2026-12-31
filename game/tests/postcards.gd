@@ -113,6 +113,7 @@ func test_album()->void:
         expect(img.save_png(directory+name)==OK,"test file")
     await visit("album")
     if not expect(book.total==9 and book.pages()==2 and book.entries.size()==9,"only camera files"):return
+    expect(book.selected_png().is_empty(),"No export before opening a postcard")
     expect(book.entries[0].id==0 and not book.entries[0].model,"newest first")
     expect(book.thumbs.size()==6 and book.thumbs[0]!=null,"thumbnail page")
     await capture("all")
@@ -121,10 +122,12 @@ func test_album()->void:
     await visit("enlarge.8")
     if not expect(book.full!=null and game.view=="print","portrait"):return
     expect(book.full.get_size()==Vector2(512,1300),"original size")
+    expect(book.selected_png()==FileAccess.get_file_as_bytes(directory+book.entries[8].name),"Full-size PNG")
     key(KEY_RIGHT)
     advance(.36)
     await draw()
     expect(book.selected==0,"wrap")
+    expect(book.selected_png()==FileAccess.get_file_as_bytes(directory+book.entries[0].name),"Export tracks selection")
     await capture("print")
     await visit("keep")
     await visit("hide")
@@ -158,6 +161,7 @@ func test_album()->void:
     await visit("album_page+1")
     await visit("enlarge.8")
     expect(book.full==null,"file moved while browsing")
+    expect(book.selected_png().is_empty(),"No export for a missing photo")
     await visit("back")
     await visit("back")
     expect(game.view=="garage" and not book.thumbs,"released pictures")
