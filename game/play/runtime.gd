@@ -409,6 +409,7 @@ func _loading() -> void:
         return
     if timestamp<.58 and not qa:return
     sharpness.start(get_viewport(),int(profile.prefs.graphics))
+    journey.reveal()
     screen("loading","skip")
     ui.veil=.92
     if replay:journey.skip()

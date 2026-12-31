@@ -184,14 +184,25 @@ func environment(primary: StringName, secondary := &"", wet := 0.0) -> void:
             amount = maxf(amount, .53 * wet)
         sustain(k, amount, 1.0, 2.3)
 
-func engine(vehicle: int) -> void:
-    motor = &"petrol"
+func _motor(vehicle: int) -> StringName:
     if vehicle in ELECTRIC:
-        motor = &"electric"
-    elif vehicle in DIESELS:
-        motor = &"diesel"
-    elif vehicle == 2:
-        motor = &"motorbike"
+        return &"electric"
+    if vehicle in DIESELS:
+        return &"diesel"
+    return &"motorbike" if vehicle == 2 else &"petrol"
+
+## Get the sounds of a drive ready while the job loads. A browser unpacks a whole
+## clip the first time it plays, and pulling away starts a dozen at once.
+func warm(vehicle: int) -> void:
+    var own := str(_motor(vehicle))
+    for key: StringName in Bank.FOLDER:
+        if Bank.FOLDER[key] in [&"road", &"wheel", &"cargo"] or key in MOTORS and str(key).begins_with(own):
+            var clip := stream(key)
+            if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(clip):
+                AudioServer.register_stream_as_sample(clip)
+
+func engine(vehicle: int) -> void:
+    motor = _motor(vehicle)
     rpm = 0
     last_shift = now
     current_gear = 1

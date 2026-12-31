@@ -36,6 +36,9 @@ var scared := 0.
 const OPEN := [2,8,17,20,21] ## nothing overhead, so arms can go up
 var flex := 0. ## stretch above zero, squash below
 var flex_rate := 0.
+var buck := 0. ## nose up (negative) or down, on top of the real suspension
+var buck_rate := 0.
+var chug := 0. ## the engine shaking the body at a standstill
 var _act := ""
 var _act_time := 0.
 var _act_left := 0.
@@ -343,9 +346,13 @@ static func couple(stand: MeshInstance3D) -> Array[Node3D]:
 
 ## Faces and small bodies, once per presented frame. risk 1 is a lost load.
 func animate(dt: float, risk: float, d = null) -> void:
+    dt = minf(dt,.05) # a long frame would wind the springs up instead of down
     # The whole truck is a soft toy: it stretches in the air and squashes on landing.
     flex_rate += (((clampf(d.lift*.12,0.,.05) if d else 0.)-flex)*240.-flex_rate*13.)*dt
     flex = clampf(flex+flex_rate*dt,-.10,.08)
+    buck_rate += (-buck*95.-buck_rate*7.5)*dt
+    buck = clampf(buck+buck_rate*dt,-.17,.10)
+    chug = .007*(1.-smoothstep(.5,5.,absf(d.v))) if d else 0.
     scared = lerpf(scared,risk,1.-exp(-7.*dt))
     for i in toppers.size():
         var doll := toppers[i]
@@ -358,14 +365,24 @@ func animate(dt: float, risk: float, d = null) -> void:
 ## Something worth a gesture happened on the road.
 func cue(key: String) -> void:
     match key:
-        "tip","saved","greeting": _gesture("fist",.95)
-        "ramp","boost": _gesture("whoop",1.5)
+        "tip","saved","greeting","bank": _gesture("fist",.95)
+        "bust": _gesture("aghast",1.3)
+        "kick":
+            _gesture("whoop",.9)
+            buck_rate -= .9
+        "ramp","boost":
+            _gesture("whoop",1.5)
+            # Up on the back wheels for a moment.
+            buck_rate -= 2.1 if key=="boost" else .8
         "horn": _gesture("wave",1.3)
         "lose","failure": _gesture("aghast",9.)
-        "land": flex_rate -= 2.1
+        "land":
+            flex_rate -= 2.1
+            buck_rate += .7
         "rut": flex_rate -= .28
         "collision","hay","gate","edge":
             flex_rate -= 1.2
+            buck_rate += .9
             _jolt = 1.
 
 func _gesture(what: String, seconds: float) -> void:
@@ -595,6 +612,11 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
     elapsed = clock
     var r: Dictionary = db.assets[vehicle_id]
     var angle := -steering * .39
+    # Read from behind at speed, the real angles are too polite. Short trucks show more.
+    var show := lerpf(1.15,1.55,clampf(3./maxf(.9,wheel_base)-.4,0.,1.)) if not trailer else 1.
+    lean *= show
+    pitch = pitch*show+(buck if not trailer else 0.)
+    bounce += chug*sin(clock*46.)
     vehicle.basis = Basis(Vector3.BACK,lean)*Basis(Vector3.RIGHT,pitch)*Basis.from_scale(Vector3(1.-flex*.5,1.+flex,1.-flex*.5))
     vehicle.position = vehicle_home+Vector3(0,bounce,0)
     if vehicle_id == 24:
