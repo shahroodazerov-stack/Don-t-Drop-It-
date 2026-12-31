@@ -88,6 +88,7 @@ const LAUNCH := 5.8
 const PAD := .95
 ## Five tricks in a row light the boost. Nothing can go wrong while it burns.
 const BOOST_TIME := 3.6
+const EASE := .8 ## the last part of it slows down again
 var d
 var kind := ""
 var left := FULL
@@ -351,7 +352,9 @@ func pedals(gas:float,foot:float) -> Vector2:
 
 ## Extra push along the road, in m/s².
 func push() -> float:
-    if boost>0.:return 9.
+    if boost>EASE:return 9.
+    # Hand the truck back at a speed the next bend can take.
+    if boost>0.:return -16. if d.v>minf(d.speed_limit,d.hint_limit) else 0.
     if kind=="bear" and d.throttle<.1:return .7 # a loaded truck rolls well
     return 1.45*level if kind=="piano" else 0.
 
