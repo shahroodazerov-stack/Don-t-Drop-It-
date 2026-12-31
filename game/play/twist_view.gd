@@ -782,7 +782,7 @@ func mourn() -> void:
     hero_home=hero.transform
     hero_time=0.
     hero.mood="Gasp"
-    hero.play("drop",0.)
+    hero.play(["drop","rage","kneel"].pick_random(),0.)
     focus=at.lerp(far,.5) if at.distance_to(far)<9. else at
     focus.y=d.frame.origin.y+(.9 if loose else 1.3)
 
