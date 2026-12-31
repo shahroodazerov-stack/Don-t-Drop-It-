@@ -19,6 +19,7 @@ Press **Enter** twice to start your first job. Drive with **WASD** or the **arro
 | ![Buying springs for the Bluebell](docs/play/lift.jpg) | ![A bear rides through the woods](docs/play/bear.jpg) |
 | Fit parts and tune the suspension | Bring Maple home without waking her |
 | ![Driving the aquarium through Port Limone](docs/play/docks.jpg) | ![A horseshoe magnet collects metal](docs/play/magnet.jpg) |
+| ![A rubber duck on the harbour road](docs/play/duck.jpg) | ![The milk round on a phone](docs/play/phone.jpg) |
 | Keep water in the aquarium | Collect tools and dodge heavy scrap |
 
 - **56 campaign jobs** in seven districts, from Buttercup Valley to Rocket Ridge.

@@ -654,6 +654,8 @@ func _draw(dt:float) -> void:
         var stop:=start if phase==LOADING else end
         var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and (stop.porter!=null or stop.greeters!=null)
         rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero)) and not (twist and is_instance_valid(twist.hero))
+    # On a long truck the reward is filmed from behind the finish banner.
+    if houses.banner:houses.banner.visible=not (phase==PAID or phase==HANDOFF and seconds>=Dock.Porter.CUT)
     houses.scenery.focus(camera.position)
     contact.place(d.s,d.lift,not job.night)
     effects.tick(dt)

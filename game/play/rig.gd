@@ -205,6 +205,11 @@ func _load() -> bool:
             cargo.rotation.y = -PI*.5
         Motion.pose(vehicle,db.assets[20],"Lift",.31)
         return true
+    if vehicle_id == 22:
+        # Standing up, the loading ramps hide the load from the driver's view.
+        for key in ["Ramp_L","Ramp_R"]:
+            var plank := vehicle.find_child(key,true,false) as Node3D
+            if plank: plank.hide()
     if vehicle_id == 11:
         return _hook()
     if not depot.loads.mount(bed,carrier_id,cargo,item):
