@@ -180,8 +180,6 @@ func prepare() -> bool:
             if not start.begin(d,rig,false) or not end.begin(d,rig,true):
                 push_error("Missing stop on order "+str(job.key))
                 return false
-            if start.porter:pickup_time=Dock.Porter.PICKUP
-            if end.porter:drop_time=Dock.Porter.DROP
             end.visible=not end.blocks_road() and not end.occludes_chase()
             effects=_attach(Effects.new())
             effects.install(d,rig,camera,detail)
@@ -195,6 +193,7 @@ func prepare() -> bool:
             audio.install(mixer,d)
             if houses.springs:audio.waterfall=houses.springs[0].station
             start.sample(.0)
+            if start.length()>0.:pickup_time=start.length()
             # Draw the road once behind the loading card, so the drive starts with it prepared.
             camera.chase(d,rig,0.,false,true)
             sky.tick(.01)
@@ -348,6 +347,7 @@ func _park() -> void:
     end.joy=clampi(d.twist.left if twist else int(stats.stars),1,3)
     end.show()
     end.sample(.0)
+    if end.length()>0.:drop_time=end.length()
     _change(HANDOFF)
     _station_view(end,.0)
     _curtain=.17
@@ -642,6 +642,7 @@ func _draw(dt:float) -> void:
         LOADING,HANDOFF:
             var pickup:=phase==LOADING
             _station_view(start if pickup else end,seconds/(pickup_time if pickup else drop_time))
+            camera.position.y+=_impact*camera.comfort*sin(64.*seconds)*.16
         DRIVING:
             if _rig_update or not started: _update_rig()
             road.step(dt,d.time)
@@ -671,7 +672,13 @@ func _draw(dt:float) -> void:
                 launch.step(seconds,dt)
                 camera.position+=Vector3(cos(71.*seconds),sin(64.*seconds),.0)*launch.light_shake*camera.comfort
     for stop in [start,end]:
-        if is_instance_valid(stop) and stop.visible:stop.animate(dt)
+        if is_instance_valid(stop) and stop.visible:
+            stop.animate(dt)
+            if stop.thump>0.:
+                _impact=.42*stop.thump
+                if stop.thump_low:effects.thud(stop.item.global_transform*stop._base,stop.thump*.7,10)
+                audio.event("land",stop.thump*.8)
+                stop.thump=0.
     if phase in [DRIVING,SPILL,RECOVER]:
         houses.crowd.step(dt,d,rig.position)
         if houses.crowd.roar:
@@ -686,7 +693,7 @@ func _draw(dt:float) -> void:
         var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and (stop.porter!=null or stop.greeters!=null)
         rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero)) and not (twist and is_instance_valid(twist.hero))
     # On a long truck the reward is filmed from behind the finish banner.
-    if houses.banner:houses.banner.visible=not (phase==PAID or phase==HANDOFF and seconds>=Dock.Porter.CUT)
+    if houses.banner:houses.banner.visible=not (phase==PAID or phase==HANDOFF and (end.toss or seconds>=Dock.Porter.CUT))
     houses.scenery.focus(camera.position)
     contact.place(d.s,d.lift,not job.night)
     effects.tick(dt)

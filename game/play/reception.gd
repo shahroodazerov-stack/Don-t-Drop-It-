@@ -33,11 +33,17 @@ func pose(t:float,elapsed:float,comfort:float)->void:
         guest.rotation.y=-side*lerpf(.42,.86,dance)
         # They look up at the cake, then at each other.
         guest.turn=Vector2(-side*lerpf(.5,.18,dance),-.18*(1.-dance))
-        if t<.62:
-            guest.play("idle")
-            guest.mood="Wide"
-        elif t<.86:
-            guest.play("worry",.2)
+        if t<.40:
+            guest.play("lookout" if index else "idle",.2)
+            guest.mood="Happy"
+        elif t<.60:
+            guest.play("worry",.2,.9+.2*index)
+            guest.mood="Worry"
+        elif t<.72:
+            guest.play("gasp",.10)
+            guest.mood="Gasp"
+        elif t<.80:
+            guest.play("worry",.15)
             guest.mood="Worry"
         elif till<3.9:
             guest.play("cheer" if comfort>.05 else "clap",.15,1. if index else 1.09)

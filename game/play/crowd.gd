@@ -93,9 +93,9 @@ func reset() -> void:
 
 func event(key:String) -> void:
     match key:
-        "tip","saved","ramp","boost","stamp":hot=maxf(hot,1.1 if key=="stamp" else 2.4)
+        "tip","saved","ramp","boost","kick","bank","stamp":hot=maxf(hot,1.1 if key=="stamp" else 2.4)
         "collision","edge","near","hay":fright=.9
-        "lose","failure":fright=3.
+        "lose","failure","bust":fright=3.
         "horn":horn=1.6
 
 func step(dt:float,d,origin:Vector3) -> void:
