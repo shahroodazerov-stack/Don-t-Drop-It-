@@ -37,6 +37,7 @@ func install(mixer:Mixer,drive:Drive) -> void:
     heavy=d.setup.truck in Mixer.DIESELS
     if not bus: return
     rng.seed=d.job.seed
+    bus.warm(d.setup.truck)
     bus.park()
     bus.music(d.job.song)
     var bed: StringName=Dispatch.BEDS[d.job.zone]

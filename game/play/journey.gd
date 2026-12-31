@@ -195,7 +195,8 @@ func prepare() -> bool:
             audio.install(mixer,d)
             if houses.springs:audio.waterfall=houses.springs[0].station
             start.sample(.0)
-            _station_view(start,.0)
+            # Draw the road once behind the loading card, so the drive starts with it prepared.
+            camera.chase(d,rig,0.,false,true)
             sky.tick(.01)
             houses.tick(.01,d.frame.origin)
             houses.scenery.focus(camera.position)
@@ -203,6 +204,11 @@ func prepare() -> bool:
             _change(LOADING)
     ready_stage+=1
     return true
+
+## The loading card is about to go.
+func reveal() -> void:
+    _station_view(start,.0)
+    houses.scenery.focus(camera.position)
 
 func options() -> void:
     camera.mode=int(profile.prefs.camera)
