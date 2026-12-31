@@ -97,6 +97,11 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         elevation+=.82
         back+=.4
         aim+=.12
+    if mode==0 and not reverse:
+        # A quarter of the picture is country and sky.
+        aim+=.74*compact
+        aperture+=3.4
+        back+=.45
     var tight := .0
     for g in route.stretches:
         if int(g.id) not in Course.TUNNELS and int(g.id) not in [652,661]: continue
