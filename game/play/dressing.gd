@@ -7,6 +7,7 @@ const Skyline:=preload("res://play/high_line.gd")
 var overhead:=Skyline.new()
 const Cascade:=preload("res://play/cascade.gd")
 var springs:Array[Cascade]=[]
+var acts:=preload("res://play/acts.gd").new()
 const Habitat:=preload("res://play/habitat.gd")
 var shore:=Habitat.new()
 var stonework:=ShaderMaterial.new()
@@ -96,6 +97,8 @@ var near_batch := {}
 var templates := {}
 var limits := {}
 var breeze: Array[ShaderMaterial] = []
+var panes := {}
+var lamplight := ShaderMaterial.new()
 
 func install(floor_field:Valley) -> void:
     name="County"
@@ -134,6 +137,7 @@ func install(floor_field:Valley) -> void:
     _wildlife()
     _markers()
     crowd.install(self)
+    acts.build(self)
     _forest()
     _grass()
     _peaks()
@@ -333,12 +337,42 @@ func building_gap(center:Vector3,dir:Basis,half:Vector3)->float:
         gap=minf(gap,sqrt(u*u+v*v)-width)
     return gap
 
+## Whether a rectangle is clear of the road by some margin and of everything placed so far.
+func fits(center:Vector3,dir:Basis,half:Vector3,margin:float) -> bool:
+    if _taken(center,minf(half.x,half.z)) or overhead.corridor(center,maxf(half.x,half.z)): return false
+    for u:float in [-1.,1.]:
+        for v:float in [-1.,1.]:
+            if _taken(center+dir*Vector3(half.x*u,0.,half.z*v),.2): return false
+    var inverse:=dir.transposed()
+    var reach:=Vector2(half.x,half.z).length()
+    for k in reserved.size():
+        var off:=reserved[k]-center
+        if absf(off.x)>reach+radii[k] or absf(off.z)>reach+radii[k] or absf(off.y)>9.: continue
+        off=inverse*off
+        if Vector2(maxf(0.,absf(off.x)-half.x),maxf(0.,absf(off.z)-half.z)).length()<radii[k]: return false
+    return building_gap(center,dir,half)>=margin
+
+## Fill a rectangle with small circles, so its neighbours may stand close.
+func claim(center:Vector3,dir:Basis,half:Vector3) -> void:
+    var small:=minf(half.x,half.z)
+    for n in ceili(maxf(half.x,half.z)/small):
+        var off:=(-1.+(2.*n+1.)/ceilf(maxf(half.x,half.z)/small))
+        used(center+dir*(Vector3(off*half.x,0.,0.) if half.x>half.z else Vector3(0.,0.,off*half.z)),small*.96)
+
+## A building on the edge of the pavement, square to the road.
+func lot(id:int,s:float,side:float,size:float) -> bool:
+    var half:=Library.vector(db.assets[id].size)*size*.5
+    var center:=valley.ground(s,side*(3.4*span+2.7+half.z))
+    var dir:=_face(s,-side*PI*.5)
+    if not fits(center,dir,half,2.1): return false
+    if not _raise(id,center,dir,size,half.x+half.z): return false
+    claim(center,dir,half)
+    return true
+
 func _house(id:int,s:float,x:float,size:float,constrained:=true) -> bool:
     var extent := Library.vector(db.assets[id].size)
     var radius := maxf(extent.x,extent.z)*size*.52
     var half:=extent*size*.5
-    var offset:=(Library.vector(db.assets[id].minimum)+.5*extent)*size
-    offset.y=.0
     x=signf(x)*maxf(absf(x),3.34*span+radius+1.27)
     var center := valley.ground(s,x)
     if center.y<valley.lake_height+.28: return false
@@ -351,6 +385,15 @@ func _house(id:int,s:float,x:float,size:float,constrained:=true) -> bool:
         if center.y<valley.lake_height+.28 or not space(center,radius,.22):return false
         if building_gap(center,dir,half)<1.:return false
     if overhead.flight_id==1202 and overhead.corridor(center,Vector2(half.x,half.z).length()):return false
+    if not _raise(id,center,dir,size,radius*(.67 if constrained else .91)): return false
+    used(center,radius+.54)
+    return true
+
+func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
+    var extent := Library.vector(db.assets[id].size)
+    var half:=extent*size*.5
+    var offset:=(Library.vector(db.assets[id].minimum)+.5*extent)*size
+    offset.y=.0
     var gap := .0
     var top := center.y
     var bottom := top
@@ -359,7 +402,7 @@ func _house(id:int,s:float,x:float,size:float,constrained:=true) -> bool:
             var y := valley.elevation(center+dir*Vector3(u*extent.x,0,v*extent.z)*size)
             top=maxf(top,y)
             bottom=minf(bottom,y)
-    if top-bottom>radius*(.67 if constrained else .91): return false
+    if top-bottom>most: return false
     if bottom< -30.: return false
     gap=(top-bottom)*.54
     # Flatten the base of the shop front, keeping a continuous plinth
@@ -380,10 +423,42 @@ func _house(id:int,s:float,x:float,size:float,constrained:=true) -> bool:
         _steps(center,dir,half)
     var building:=_single(id,center-dir*offset,pose,184.)
     building.set_meta("frontage",id)
+    if job.night: _windows(id,building)
     buildings+=1
-    scenery.watch(id,building,64. if id>=1270 else 45.,184.)
-    used(center,radius+.54)
+    scenery.watch(id,building,64. if id>=1270 else (27. if zone==5 else 45.),184.)
+    # The plain far model throws the shadow for the detailed near one.
+    var cheap:=scenery.get_shape(id)
+    if cheap and scenery.quality:
+        for m:MeshInstance3D in building.find_children("*","MeshInstance3D",true,false):
+            m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        var shade:=MeshInstance3D.new()
+        shade.mesh=cheap
+        shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+        building.add_child(shade)
     return true
+
+## The glass of a building as one lit sheet. It stays when the far model takes over.
+func _windows(id:int,building:Node3D) -> void:
+    if not panes.has(id):
+        var tool:=SurfaceTool.new()
+        var any:=false
+        for m:MeshInstance3D in building.find_children("*","MeshInstance3D",true,false):
+            if not m.mesh: continue
+            for k in m.mesh.get_surface_count():
+                var glass:=m.mesh.surface_get_material(k)
+                if glass and "Clear glazing" in glass.resource_name:
+                    tool.append_from(m.mesh,k,Motion.transform_in_asset(building,m))
+                    any=true
+        panes[id]=tool.commit() if any else null
+    if not panes[id]: return
+    if not lamplight.shader: lamplight.shader=preload("res://play/window_light.gdshader")
+    var sheet:=MeshInstance3D.new()
+    sheet.mesh=panes[id]
+    sheet.material_override=lamplight
+    sheet.transform=building.transform
+    sheet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    sheet.visibility_range_end=184.
+    add_child(sheet)
 
 func _steps(base:Vector3,dir:Basis,half:Vector3) -> void:
     # Low steps extend from the civic terrace to the actual pavement.
@@ -422,6 +497,7 @@ func _falls() -> void:
         break
 
 func _town() -> void:
+    if zone==5: acts.street(self,VILLAGE[5]+[517,519,520,518])
     var stride := 13. if zone in [2,5] or job.cargo==314 else (19. if zone in [0,6] else 32.)
     var size := maxi(1,floori((r.distance-46.)/stride))
     var begin := r.start+28.
@@ -431,6 +507,7 @@ func _town() -> void:
         var cluster:bool = zone in [5,2] or job.cargo==314
         var side := _coin()
         if zone==2: side = -1.
+        if zone==5 and k%3: continue
         if zone==0 and s<r.start+84. and job.event!="iron": continue
         if s<r.start+25. or s>r.finish-23.: continue
         var x := ((rng.randf_range(11.,14.) if cluster else rng.randf_range(13.,27.))+3.*(span-1.))*side
@@ -688,7 +765,7 @@ func _grass() -> void:
             var species: Array= LEAVES[zone]
             var flag := 790 if zone!=3 else 797
             if zone==4: flag=792
-            if zone==5 and n%3: continue
+            if zone==5: continue
             var limb := n%4==0
             var angle := rng.randf_range(.0,TAU)
             var x := side*(3.47*span+rng.randf_range(.18,1.16))
