@@ -85,6 +85,8 @@ func check_inputs() -> void:
     await draw()
     expect(game.view=="opening","title")
     key(KEY_ENTER)
+    expect(game.view=="packing" and game.order_id==0,"first launch drives the cake")
+    game.home()
     advance(.87)
     await draw()
     expect(game.view=="garage","opening")

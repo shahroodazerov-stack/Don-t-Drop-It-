@@ -2,8 +2,8 @@
 extends "res://ui/gauges.gd"
 const FlightPad:=preload("res://play/launch_pad.gd")
 const SETTINGS:=[
-    [["assist","Steering"],["guide","Driving tips"],["camera","Camera"],["unit","Speedometer"],
-        ["touch","On-screen pedals"],["ghost","Best time split"],["rumble","Vibration"],["invert","Invert orbit"]],
+    [["assist","Steering"],["guide","Driving tips"],["camera","Camera"],["unit","Speed in"],
+        ["touch","On-screen pedals"],["rumble","Vibration"],["invert","Invert orbit"]],
     [["Master","Overall volume"],["Music","Music"],["Vehicle","Vehicle"],["Effects","Cargo & effects"],
         ["Environment","Environment"],["Interface","Menu sounds"],["captions","Sound captions"]],
     [["graphics","Detail"],["fullscreen","Full screen"],["shake","Camera motion"],["mist","Valley haze"],
@@ -17,6 +17,12 @@ const DRIVING:=[
     "Training slows for tight turns. You still steer and brake for traffic.",
     "Classic helps you follow bends. Brake early and steer towards stamps.",
     "Manual leaves every turn to you. Small steering inputs work best."]
+const THUMBS:=[
+    ["next","Steer","Left thumb. Two arrows, one for each way. Short presses keep the load calmer than long ones."],
+    ["up","Go","Right thumb. Let go to roll. Most loads would rather roll through a bend than be driven through it."],
+    ["down","Brake","Just beside it. Brake before the bend, not in it."]]
+## Settings that only make sense at a desk.
+const DESK:=["touch","fullscreen"]
 const COURSE_NOTES:=[
     ["Three things","Every job has three things that can go wrong, and each one you save is a star. Lose the last and the trip is over. Going again is instant."],
     ["Keep it upright","When the load leans, steer the same way to get back under it. Slow down before a bend and drive off gently."],
@@ -162,14 +168,16 @@ func _options() -> void:
     if guided:
         prefs=prefs.duplicate()
         prefs.assist=Drive.TRAINING
-    var p:=home+Vector2(.0,31.)
+    var p:=home+Vector2(.0,18.)
     board(Rect2(p-Vector2(439.,304.),Vector2(878.,608.)),26.,FOAM)
-    for i in TITLES.size():
-        chip("tab."+str(i),p+Vector2((i-1.5)*207.,-313.),Vector2(194.,57.),TITLES[i],"",SUN if i==tab else PAGE,COCOA,25)
+    var phone:=OS.has_feature("mobile")
+    var tabs:=3 if phone else 4 # no keys to rebind on a phone
+    for i in tabs:
+        chip("tab."+str(i),p+Vector2((i-(tabs-1)*.5)*207.,-313.),Vector2(194.,57.),TITLES[i],"",SUN if i==tab else PAGE,COCOA,25)
     if tab==3:
         _bindings(p)
     else:
-        var items:Array=SETTINGS[tab]
+        var items:Array=SETTINGS[tab].filter(func(row:Array)->bool:return not phone or row[0] not in DESK)
         for i in items.size():
             var row:Array=items[i]
             var key:String=row[0]
@@ -199,7 +207,7 @@ func _options() -> void:
         text_at(note,p+Vector2(.0,245.),20,UMBER,.5,789.,true)
     if not is_instance_valid(host.journey):
         chip("credits",p+Vector2(-321.,353.),Vector2(211.,51.),"Credits","star",FOAM,COCOA,23)
-        chip("quit",p+Vector2(321.,353.),Vector2(211.,51.),"Quit","close",FOAM,COCOA,23)
+        if not phone:chip("quit",p+Vector2(321.,353.),Vector2(211.,51.),"Quit","close",FOAM,COCOA,23)
     chip("apply",p+Vector2(0.,353.),Vector2(228.,54.),"Done","check",YOLK,COCOA,25)
 
 func _bindings(p:Vector2) -> void:
@@ -225,12 +233,21 @@ func _bindings(p:Vector2) -> void:
 func _help() -> void:
     shade(.63)
     back()
-    section("Driving school","Steer a little, brake early and keep the load in the green.")
+    section("Driving school","Get it there in one piece. Or three.")
     var page:int=host.lesson
     var p:=home
     var box:=Rect2(p-Vector2(533.,269.),Vector2(1066.,547.))
     board(box,26.,FOAM)
-    if page==0:
+    if page==0 and host.touch() and not host.is_pad():
+        for k in 3:
+            var item:Array=THUMBS[k]
+            var at:=p+Vector2(-406.,-165.+167.*k)
+            var hue:Color=[INK,PINE,RUST][k]
+            board(Rect2(at-Vector2(52.,58.),Vector2(104.,116.)),18.,hue,hue.darkened(.33),4.)
+            symbol(item[0],at,27.,IVORY,hue)
+            text_at(item[1],at+Vector2(127.,-46.),30,COCOA,.0,634.)
+            paragraph(item[2],at+Vector2(127.,-2.),735.,22,UMBER,0.,1.17,true)
+    elif page==0:
         var keys:=Controls.keys()
         for n in keys.size():
             var key:String=keys[n]
@@ -331,9 +348,9 @@ func _print_photo(pic:Texture2D,frame:Rect2,crop:=true) -> void:
 func _album() -> void:
     var book:Prints=host.album
     shade(.52,COCOA)
-    section("Postcard album","%d favourites"%book.entries.size() if book.favorites_only else "Your pictures from the road and the model gallery")
+    section("Postcard album","%d favourites"%book.entries.size() if book.favorites_only else "Your pictures from the road")
     back("Garage")
-    chip("folder",Vector2(w-137.,54.),Vector2(218.,56.),"Open folder","mail",PAGE,COCOA,24)
+    if not OS.has_feature("mobile"):chip("folder",Vector2(w-137.,54.),Vector2(218.,56.),"Open folder","mail",PAGE,COCOA,24)
     var tally:int=host.profile.safari.seen.size()
     chip("wildlife",Vector2(w-178.,h-52.),Vector2(304.,55.),"Photo safari    %d / 18"%tally,"photo",YOLK,COCOA,23)
     if not book.entries:
@@ -342,8 +359,8 @@ func _album() -> void:
         inset(empty.grow(-22.),11.,FOAM)
         symbol("camera",home-Vector2(0.,116.),36.,RUST,FOAM)
         text_at("Send yourself a postcard",home-Vector2(0.,52.),38,COCOA)
-        paragraph("During a delivery or in the model gallery, pick the camera to save a picture. Your postcards will appear here.",home+Vector2(0.,15.),534.,24,UMBER,.5)
-        chip("collection",home+Vector2(0.,117.),Vector2(275.,58.),"Model gallery","cube",YOLK)
+        paragraph("During a delivery or from the toy box, pick the camera to save a picture. Your postcards will appear here.",home+Vector2(0.,15.),534.,24,UMBER,.5)
+        chip("collection",home+Vector2(0.,117.),Vector2(275.,58.),"Toy box","cube",YOLK)
         return
     var width:=minf(415.,(w-110.)/3.)
     var height:=minf(286.,(h-228.)*.5)
@@ -434,7 +451,7 @@ func _enlargement() -> void:
     var card:Dictionary=book.entries[i]
     shade(1.,BLACK)
     if book.full:
-        _print_photo(book.full,Rect2(Vector2.ZERO,Vector2(w,h)),false)
+        _print_photo(book.full,whole(),false)
     else:text_at("Picture unavailable",home,38,FOAM)
     if host.hide_ui:return
     fade(true,.23,.68)
@@ -449,7 +466,7 @@ func _enlargement() -> void:
         round_button("postcard-1",Vector2(54.,cy),"prev","Previous picture",30.)
         round_button("postcard+1",Vector2(w-54.,cy),"next","Next picture",30.)
         badge(Vector2(mid,h-48.),"%d / %d"%[i+1,book.entries.size()],"",164.,COCOA,FOAM,23)
-    chip("folder",Vector2(147.,h-52.),Vector2(230.,56.),"Open folder","mail",PAGE,COCOA,24)
+    if not OS.has_feature("mobile"):chip("folder",Vector2(147.,h-52.),Vector2(230.,56.),"Open folder","mail",PAGE,COCOA,24)
     if card.known:
         var target:=Vector2(w-161.,h-52.)
         chip("subject",target,Vector2(264.,57.),"See model" if card.model else "View delivery","cube" if card.model else "road",YOLK,COCOA,25)

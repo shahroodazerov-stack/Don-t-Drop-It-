@@ -41,7 +41,7 @@ func _bench() -> void:
             if lit:selected(area,14.)
             board(area,15.,face,CRUST if active else NUT,4.3)
             text_at(Depot.NAMES[slot],area.get_center(),21,COCOA,.5,width-19.)
-        var target:Vector2=host.mount_point()/ui_scale
+        var target:Vector2=host.mount_point()
         var drop:Rect2=Rect2(target-Vector2(67.,62.),Vector2(134.,124.))
         preview_focus=target
         var service=host.barn.service
@@ -206,14 +206,14 @@ func _shelf() -> void:
             text_at(host.board.label(id),pos+Vector2(0,50),17,IVORY if owned else BISCUIT,.5,156.)
         board(Rect2(box.position.x+11.,up-4.,box.size.x-22.,13.),4.,CRUST,UMBER,5.,false)
     page_controls(p+Vector2(0.,357.),164.,page,4,"page")
-    chip("collection",p+Vector2(406.,356.),Vector2(265.,53.),"All models","cube",FOAM,COCOA,24)
+    chip("collection",p+Vector2(406.,356.),Vector2(265.,53.),"Toy box","cube",FOAM,COCOA,24)
     text_at("Pick a prize for the garage",p+Vector2(-344.,356.),21,IVORY,.5,416.,true,4,COCOA)
 
 func _catalog() -> void:
     shade(.64)
     back("Garage")
     var title:String=host.filter_name()
-    section("Model gallery","All 1,500 models   •   Drag to turn an exhibit. Use the wheel to zoom.")
+    section("The toy box","Everything in the valley. Pick one up and turn it around.")
     var p:=home+Vector2(0,10)
     var box:=Rect2(p-Vector2(602.,291.),Vector2(1204.,582.))
     board(box,26.,PAGE)
@@ -222,7 +222,7 @@ func _catalog() -> void:
     round_button("filter+1",high+Vector2(198.,0.),"next","Next group",22.)
     text_at(title,high,31,COCOA,.5,312.)
     _find(Rect2(high+Vector2(241,-23),Vector2(324.,46.)))
-    badge(high-Vector2(420.,0.),number(host.matches.size())+" models","cube",233.,STEEL,IVORY,21)
+    badge(high-Vector2(420.,0.),number(host.matches.size())+" toys","cube",233.,STEEL,IVORY,21)
     _grid(6,3,host.matches,host.page,18,box.position+Vector2(21.,78.),Vector2(193.67,164.))
     page_controls(p+Vector2(0.,345.),164.,host.page,ceili(float(host.matches.size())/18.))
     chip("surprise",p+Vector2(435.,344.),Vector2(244.,54.),"Surprise me","star",SUN,COCOA,24)
@@ -235,16 +235,14 @@ func _studio() -> void:
     var index:int=host.matches.find(id)
     var span:=host.matches.size() as int
     var act:String=host.gallery.exhibit.action_label()
-    var dims:Array=entry.size
-    var details:="%.2f × %.2f × %.2f m"%[dims[0],dims[1],dims[2]]
     var book:=str(entry.book).capitalize()
     text_at(title,Vector2(mid,54.),43,INK,.5,w-518.)
-    text_at("%04d   /   %s   •   %s"%[id,book,details],Vector2(mid,98.),22,STEEL,.5,w-482.,true)
-    back("Gallery")
+    text_at(book,Vector2(mid,98.),22,STEEL,.5,w-482.,true)
+    back("Toy box")
     round_button("center",Vector2(w-59.,58.),"again","Reset view",29.)
     round_button("photo",Vector2(w-133.,58.),"camera","Save picture",29.)
-    round_button("exhibit-1",Vector2(72.,cy),"prev","Previous model",37.)
-    round_button("exhibit+1",Vector2(w-72.,cy),"next","Next model",37.)
+    round_button("exhibit-1",Vector2(72.,cy),"prev","Previous toy",37.)
+    round_button("exhibit+1",Vector2(w-72.,cy),"next","Next toy",37.)
     badge(Vector2(136,h-59.),"%d / %d"%[index+1,span],"cube",191.,INK,IVORY,22)
     if act:
         var width:=clampf(measure(act,28)+113.,224.,484.)

@@ -20,7 +20,7 @@ var ink_color:=COCOA
 func _pin(tag:String,t:String,glyph:String,anchor:String,amount:float,show_name:bool,offset:Vector2=Vector2.ZERO) -> void:
     var barn:Station=host.barn
     var origin:=barn.point(anchor)
-    var viewport_pos:=barn.camera.unproject_position(origin)/ui_scale
+    var viewport_pos:=to_page(barn.camera.unproject_position(origin))
     var min_x:=98.
     var x:=clampf(viewport_pos.x+offset.x,min_x,w-min_x)
     var y:=clampf(viewport_pos.y+offset.y,146.,h*.63)
@@ -59,7 +59,7 @@ func _garage() -> void:
     _pin("jobs","Job board","mail","board",39.,labels,Vector2(-24.,-15.))
     _pin("go","Hit the road","road","road",43.,labels,Vector2(-19.,-38.))
     if host.barn.appear>.2:
-        var p:Vector2=host.barn.camera.unproject_position(host.barn.vehicle.position+Vector3.UP*1.28)/ui_scale
+        var p:Vector2=to_page(host.barn.camera.unproject_position(host.barn.vehicle.position+Vector3.UP*1.28))
         p.y=clampf(p.y,cy-10.,h-150.)
         var area:=Rect2(p-Vector2(151,121),Vector2(302,264))
         var lit:=register("cab",area)
@@ -77,7 +77,7 @@ func _garage() -> void:
     text_at(str(total),metric+Vector2(14,0),29,COCOA,.5,56)
     round_button("help",Vector2(w-122,52),"help","Driving school",27.)
     round_button("settings",Vector2(w-53,52),"config","Options",29.)
-    round_button("collection",Vector2(59,h-60),"cube","Model gallery",32.)
+    round_button("collection",Vector2(59,h-60),"cube","Toy box",32.)
     round_button("shelf",Vector2(140,h-60),"cup","Trophy shelf",32.)
     round_button("fleet",Vector2(221,h-60),"truck","Vehicle shed",32.)
     round_button("album",Vector2(302,h-60),"camera","Postcard album",32.)
@@ -355,10 +355,10 @@ func _ticket() -> void:
 func _packing() -> void:
     var job:Dictionary=host.board.all[host.order_id]
     var hue:Color=SWATCHES[job.zone]
-    draw_rect(Rect2(0.,.0,w,h),hue.darkened(.39))
+    draw_rect(whole(),hue.darkened(.39))
     for i in 13:
         var y:=fposmod(i*94.-tm*18.,h+94.)-47.
-        line(Vector2(0.,y),Vector2(w,y-280.),trim(IVORY,.036),3.8)
+        line(Vector2(-verge,y),Vector2(w+verge,y-280.),trim(IVORY,.036),3.8)
     var anchor:=home-Vector2(0.,11.)
     board(Rect2(anchor-Vector2(395.,220.),Vector2(790.,440.)),28.,FOAM)
     var sender:=host.board.label(job.origin) as String

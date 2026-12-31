@@ -62,7 +62,7 @@ func _title_logo(p:Vector2,amount:=1.) -> void:
     begin_print()
 
 func _splash() -> void:
-    draw_rect(Rect2(0,0,w,h),Color("326877"))
+    draw_rect(whole(),Color("326877"))
     for i in 48:
         var angle:=i*TAU/48.-.2+age*.017
         var tip:=maxf(w,h)
@@ -82,7 +82,7 @@ func _opening() -> void:
     var bob:=float(host.profile.prefs.shake)*3.*sin(tm*2.43)
     _title_logo(at+Vector2(0,bob),scale_ratio)
     var p:=at+Vector2(-7.,176.)
-    chip("start",p,Vector2(310.,73.),"Open garage","play",YOLK,COCOA,34)
+    chip("start",p,Vector2(310.,73.),"Open garage" if host.profile.scores else "Start driving","play",YOLK,COCOA,34)
     var input:String="Press Enter or click to start"
     if host.is_pad():input="Press A to start"
     elif host.touch():input="Tap to start"

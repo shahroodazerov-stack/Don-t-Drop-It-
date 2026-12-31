@@ -24,7 +24,7 @@ Press **Enter** twice to start your first job. Drive with **WASD** or the **arro
 - **56 campaign jobs** in seven districts, from Buttercup Valley to Rocket Ridge.
 - **187 freight jobs** with live animals, fragile glass, heavy machinery and more.
 - **24 vehicles and a custom chassis**, with trailers, suspension, restraints, paint and accessories.
-- **65 keepsakes**, an 18-subject photo safari, a postcard album and the full model gallery.
+- **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
 - **10 original music tracks** and 121 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
 
 ## 3D model library

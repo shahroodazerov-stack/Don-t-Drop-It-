@@ -60,12 +60,12 @@ func _thing(kind:String,index:int,p:Vector2,r:float,have:bool) -> void:
         "fish":
             var hue:=FLAME if have else trim(IVORY,.2)
             poly(PackedVector2Array([p+Vector2(-r*.45,0.),p+Vector2(-r*1.15,-r*.6),p+Vector2(-r*1.15,r*.6)]),hue)
-            draw_set_transform(p*ui_scale,.0,Vector2(1.25,.8)*ui_scale)
+            draw_set_transform(to_screen(p),.0,Vector2(1.25,.8)*ui_scale)
             dot(Vector2.ZERO,r*.68,hue)
             begin_print()
             if have:dot(p+Vector2(r*.42,-r*.12),r*.13,COCOA)
         "eggs":
-            draw_set_transform(p*ui_scale,.0,Vector2(.78,1.)*ui_scale)
+            draw_set_transform(to_screen(p),.0,Vector2(.78,1.)*ui_scale)
             dot(Vector2.ZERO,r*.95,tint)
             begin_print()
         "bear":text_at("Z",p,roundi(r*(1.75+.25*index)),SKY if have else trim(IVORY,.2))
@@ -118,7 +118,7 @@ func _driving() -> void:
         var since:=1.5-tip_time
         var pop:=lerpf(1.35,1.,smoothstep(.0,.16,since))*(.86+.07*t.chain)
         var fade_out:=smoothstep(.0,.35,tip_time)
-        text_at(tip_note,Vector2(mid+250.,h*.47-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.2*maxi(t.chain-1,0)),fade_out),.5,360.,false,7,trim(COCOA,fade_out))
+        text_at(tip_note,Vector2(mid+250.,h*.47-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.09*maxi(t.chain-1,0)),fade_out),.5,360.,false,11,trim(COCOA,fade_out))
     if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
@@ -202,7 +202,10 @@ func _nudge(d:Drive,t:Rules) -> void:
         text=pass_message
         tone=pass_color
         icon="warning" if tone==RUST else "check"
-    if not text:return
+    if host.profile.prefs.captions and host.journey.audio.caption:
+        hint_line(host.journey.audio.caption,Vector2(mid,h-(172. if host.touch() else 138.)))
+    # The first word of a trip always shows. The rest are the driving tips from Options.
+    if not text or host.journey.started and not host.profile.prefs.guide:return
     var at:=Vector2(mid,h-(112. if host.touch() else 78.))
     var width:=clampf(measure(text,26)+86.,190.,620.)
     var box:=Rect2(at-Vector2(width*.5,27.),Vector2(width,54.))
@@ -226,7 +229,7 @@ func _crash() -> void:
         return
     var d:Drive=host.journey.d
     # Anywhere on the screen goes again, so the thumb never has to look for it.
-    register("again",Rect2(0.,0.,w,h))
+    register("again",whole())
     fade(true,.28,.41)
     fade(false,.33,.6)
     var said:=d.load_state.broken

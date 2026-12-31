@@ -33,6 +33,7 @@ var cloud:Node3D
 var shade:Node3D
 var ring:Node3D
 var bales:Array[Node3D]=[]
+var cones:Array[Node3D]=[] ## one beside each pothole, seen long before the hole is
 var flag:Node3D
 var hero:Node3D
 var eyes:Array[Node3D]=[] ## Maple opens one, then the other
@@ -87,6 +88,9 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 rim.scale=Vector3(1.,.45,1.)
                 pit.transform=d.route.frame(hole.s,hole.x).translated_local(Vector3.UP*.02).scaled_local(Vector3(1.,1.,1.25))
                 bales.append(pit)
+                var cone:=_cone()
+                cone.transform=d.route.frame(hole.s+.5,hole.x).rotated_local(Vector3.UP,hole.s)
+                cones.append(cone)
         "piano":
             ring=_ring(1.05,.1,Color("ffe04d"))
             for bale in t.hay:
@@ -131,6 +135,23 @@ func _disc(radius:float,hue:Color,height:=.012) -> MeshInstance3D:
     return disc
 
 ## A dollop: a low dome with a ragged edge and a few drops thrown clear of it.
+func _cone() -> Node3D:
+    var cone:=Node3D.new()
+    add_child(cone)
+    for ring0:Array in [[.33,.33,.07,.035,"e4572e"],[.23,.165,.36,.25,"f4692f"],[.165,.115,.26,.56,"fff5dc"],[.115,.04,.3,.84,"f4692f"]]:
+        var part:=MeshInstance3D.new()
+        var shape:=CylinderMesh.new()
+        shape.bottom_radius=ring0[0]
+        shape.top_radius=ring0[1]
+        shape.height=ring0[2]
+        shape.radial_segments=20
+        shape.rings=1
+        shape.material=_flat(Color(ring0[4]))
+        part.mesh=shape
+        part.position.y=ring0[3]
+        cone.add_child(part)
+    return cone
+
 func _splat(radius:float,hue:Color) -> MeshInstance3D:
     var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -251,6 +272,7 @@ func event(key:String,data) -> void:
         "pothole":
             _sound(&"thump",-2.,.8)
             _crumbs(d.route.frame(data.s,data.x).origin+Vector3.UP*.2,Vector3.UP,12,Color("7a6250"))
+            _throw(cones[t.hay.find(data)],d.frame.basis*Vector3(signf(data.x-d.x)*3.2,6.,2.),Vector3(5.,2.,7.),"couple")
         "hay":
             _sound(&"flop",-5.,.8)
             _sound(&"thump",-6.)

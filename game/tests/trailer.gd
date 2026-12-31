@@ -84,7 +84,7 @@ func run() -> void:
             await frames(76)
         elif shot=="quick":
             mark("quick")
-            game.command("start")
+            game.home()
             await frames(32)
         elif shot=="test":
             if not setup_job(0) or not dock() or not ready_to_go() or not seek(.24):break
@@ -104,7 +104,7 @@ func run() -> void:
 func shoot(shot:String) -> void:
     if shot=="garage":
         mark("garage")
-        game.command("start")
+        game.home()
         await frames(46)
         game.command("shop")
         await frames(24)

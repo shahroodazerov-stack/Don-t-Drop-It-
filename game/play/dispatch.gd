@@ -23,25 +23,25 @@ const PRIZES := [
 ## The last column selects a distinct set of road encounters.
 const PINNED := [
     [210,1,1271,1075,1,"Something blue","Grandma made our toppers. Keep the two of us upright until the first dance!","vows"],
-    [263,1,1272,1085,1,"The milk round","The lids on those churns are just resting on top. Easy over the cattle grid.","dairy"],
+    [263,1,1272,1085,1,"The milk round","The lids on those churns are just resting on top. And nobody has mended this road since spring.","dairy"],
     [267,1,511,1087,1,"A peck of trouble","Pressing starts at noon. Come down the orchard road before the sheep head home.","orchard"],
-    [268,8,1273,1086,2,"Against the grain","Take my tractor and the hay wagon. Swing wide so the back wheels clear the gate.","grain"],
+    [268,8,1273,1086,2,"Against the grain","Take my tractor and the hay wagon. Do not tell the goose what is in the sacks.","grain"],
     [273,20,505,1093,2,"Brick by brick","We’re putting the barn back up. Keep your forks low and those bricks straight.","forks"],
     [266,4,1275,1113,2,"Pumpkin royalty","I spent all summer growing this one. Take the back way past the flower stalls.","prize"],
-    [346,21,1270,1109,2,"Four strings","Our cellist is at the chapel. The cart is tiny, but the cello fits if you turn it.","strings"],
+    [346,21,1270,1109,2,"Four strings","Our cellist is at the chapel. The cart is tiny, but the cello fits. Every bump costs a string.","strings"],
     [380,13,502,1074,3,"A house call","My kitchen is still in there. The council cleared both lanes all the way to the grange.","wide"],
 
     [1021,1,575,1099,1,"Let sleeping bears lie","Maple fell asleep at the ranger station. Leave the horn alone and coast over the loose boards.","nap"],
     [227,5,1280,1069,1,"Lunch in the branches","We left our lunch at the trailhead. Bring it up before the raccoons find it.","trail"],
     [1026,1,508,1086,2,"The long way home","Chestnut hates sudden stops. Bring her round the lake in the horse float.","colt"],
     [277,12,1278,1101,2,"Down the chute","The mill’s out of cedar. Start braking before the downhill bends with those logs.","logs"],
-    [288,1,540,1092,2,"Lights out","The river took out our turbine. Get the backup generator through the rain.","rain"],
+    [288,1,540,1092,2,"Lights out","The river took out our turbine. This generator runs hot, so be glad of the rain.","rain"],
     [230,6,1284,1112,2,"Piano in the pines","My whole act depends on that piano. I’ll be on the stage with the fireflies.","piano"],
-    [365,7,1281,1114,3,"Bad manners","If the chest yawns, ease off. Last time it ate my hat and most of the packing slip.","mimic"],
+    [365,7,1281,1114,3,"Bad manners","If the chest growls, ease off the gas. Last time it ate my hat and most of the packing slip.","mimic"],
     [389,12,1284,1110,3,"A pipe dream","The old organ is taller than the signs. We’ll light a trail to the bandstand.","organ"],
 
     [303,1,1289,1095,1,"Three little comets","Three goldfish, one open tank. Slow down before the bridge so the water has time to settle.","reef"],
-    [305,15,1287,1080,1,"Lemons at noon","The bell ringers get thirsty. Give that glass jug a moment to settle after the cobbles.","lemon"],
+    [305,15,1287,1080,1,"Lemons at noon","The bell ringers get thirsty. That jug is older than the town. Keep it out of the holes.","lemon"],
     [325,1,1290,1096,2,"Dry land sailor","A boat on a trailer catches every breeze. Watch the flags when you leave the harbour.","boat"],
     [213,2,1293,1081,2,"The last scoop","My freezer’s packing up. Take the little postal trike while the sundae still has a cherry.","melt"],
     [256,1,1286,1097,2,"Keeper of the light","The beam went dark at dusk. Spare bulbs are packed in straw. Mind the rails.","light"],
@@ -52,7 +52,7 @@ const PINNED := [
     [258,16,1301,1099,1,"Snow inside","We live in a snow globe, so naturally I wanted a smaller one. Look out for drifts.","powder"],
     [337,6,1294,1100,2,"A very cold welcome","They carved this overnight. Catch the shaded road to the ice hall while it still has ears.","statue"],
     [310,1,1299,1096,2,"Fishing on ice","The lake froze before I could take him home. Bring the bowl across the ice slowly.","thin"],
-    [225,14,581,1080,2,"Breakfast club","Six cases of jam and one very slippery slope. Start easing off at the blue signs.","jam"],
+    [225,14,581,1080,2,"Breakfast club","Six cases of jam and one very bad road. Nobody wants to lick it up again.","jam"],
     [227,9,1295,1099,2,"Cable lunch","It’s the last gondola up. The weather can turn before you reach the top station.","snowfall"],
     [315,1,1300,1091,3,"Mountain air","Our rescue flight needs those bottles. Give the snow cutter plenty of room.","medic"],
     [381,23,1297,1084,3,"The valley rings","That bell can set off an avalanche. Keep it quiet all the way to the monument.","bronze"],
@@ -63,7 +63,7 @@ const PINNED := [
     [226,4,1302,1080,2,"Boot full of pizza","Hungry miners ordered every pizza in town. Take it slow through the dust devils.","dust"],
     [306,7,1305,1102,2,"Water for the herd","There’s a rockslide at the well. The monster truck should float right over the rubble.","ram"],
     [215,19,1306,1109,2,"The late show","The film’s already started. Keep the popcorn in the cart and bring it round the screen.","movie"],
-    [350,6,1304,1104,3,"A clear night","We can see the comet from the rim tonight. Try to keep both mirrors aligned.","stars"],
+    [350,6,1304,1104,3,"A clear night","We can see the comet from the rim tonight. One good knock and we see two of them.","stars"],
     [1150,10,534,1068,3,"A little lift","A green two-door quit on the pass. Get the tow cradle underneath and bring her in.","tow"],
     [354,17,586,1107,3,"Dust under glass","The microscope just fits the buggy. Find a rhythm in the ruts or the lens is toast.","rally"],
 
@@ -224,6 +224,7 @@ func _settle(job: Dictionary) -> void:
         job.pest = job.get("pest",1029)
         job.pest_name = label(job.pest).get_slice(" ",label(job.pest).get_slice_count(" ")-1).to_lower()
     job.kind = behaviour(job.cargo)
+    if job.twist == "bear" and job.kind not in ["bear","live"]: job.kind = "quiet"
     if job.twist in ["bear","fish"]: return
     if job.twist in ["ice","piano","fuse","glass"]: job.kind = "heavy"
     elif job.kind in ["quiet","live","bear","fish","liquid","cold"]: job.kind = "cargo"

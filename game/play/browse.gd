@@ -19,7 +19,7 @@ func catalogue(which:String,restore:=false) -> void:
 
 func filter_name() -> String:
     if view=="freight":return CATEGORIES[filter]
-    return "All models" if filter==0 else Paper.Books[filter-1]
+    return "Everything" if filter==0 else Paper.Books[filter-1]
 
 func _match(id:int,term:String) -> bool:
     var row:Dictionary=db.assets[id]
@@ -266,5 +266,5 @@ func mount_point() -> Vector2:
         "paint":
             aim=rig.to_global(Vector3(0,rig.height*.76,rig.front*.32))
     if barn.service.pointer:aim=barn.service.mount()
-    var point:=barn.camera.unproject_position(aim)/ui.ui_scale
-    return Vector2(clampf(point.x,173.,ui.w-173.),clampf(point.y,148.,ui.h-335.))*ui.ui_scale
+    var point:=ui.to_page(barn.camera.unproject_position(aim))
+    return Vector2(clampf(point.x,173.,ui.w-173.),clampf(point.y,148.,ui.h-335.))

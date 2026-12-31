@@ -4,7 +4,7 @@ extends "res://ui/workshop.gd"
 const Drive:=preload("res://play/drive.gd")
 const Controls:={"gas":"Accelerate","brake":"Brake / reverse","left":"Steer left","right":"Steer right",
     "brace":"Brace the load","horn":"Horn","park":"Handbrake","backview":"Look back",
-    "camera":"Change view","photo":"Photo mode","recover":"Roadside recovery","pause":"Pause"}
+    "camera":"Change view","photo":"Photo mode","recover":"Start again","pause":"Pause"}
 const FORMS:={"bear":"Sleep","live":"Calm","quiet":"Quiet","hot":"Heat","cold":"Ice",
     "fish":"Water","liquid":"Fill","magnet":"Pull","haunt":"Nerves","glass":"Glass"}
 const WARN:={"train":"Train crossing","span":"Bridge rising","posts":"Rising posts",
@@ -123,7 +123,7 @@ func _dial(d:Drive) -> void:
     var y:=float(j.rig.item.size[1])
     var crown:=pivot+body.global_basis.y*y*.66
     if j.camera.is_position_behind(crown):return
-    var at:=j.camera.unproject_position(crown)/ui_scale
+    var at:=to_page(j.camera.unproject_position(crown))
     if d.job.kind=="bear" and cargo.heat<.64:
         for n in 3:
             var u:=fposmod(pulse*.52+n*.32,1.)

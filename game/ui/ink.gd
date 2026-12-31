@@ -46,6 +46,8 @@ var h:=820.
 var mid:=720.
 var cy:=410.
 var ui_scale:=1.
+## Room kept free on each side for a camera notch, in the same units as w.
+var verge:=0.
 var home:=Vector2(720.,410.)
 var tm:=.0
 var host
@@ -67,18 +69,37 @@ func setup(root_node:Node) -> void:
 
 func resize_print() -> void:
     var screen:=get_viewport_rect().size
-    ui_scale=maxf(.075,minf(screen.x/1340.,screen.y/820.))
-    w=screen.x/ui_scale
+    var notch:=notch_width(screen)
+    ui_scale=maxf(.075,minf((screen.x-notch*2.)/1340.,screen.y/820.))
+    verge=notch/ui_scale
+    w=screen.x/ui_scale-verge*2.
     h=screen.y/ui_scale
     home=Vector2(w,h)*.5
     mid=w*.5
     cy=h*.5
 
+## The same on both sides, so the page stays centred whichever way the phone is held.
+func notch_width(screen:Vector2) -> float:
+    if not OS.has_feature("mobile"):return 0.
+    var glass:=Vector2(DisplayServer.screen_get_size())
+    var free:=Rect2(DisplayServer.get_display_safe_area())
+    if glass.x<=0. or not free.has_area():return 0.
+    return clampf(maxf(free.position.x,glass.x-free.end.x)/glass.x,0.,.12)*screen.x
+
+func to_page(p:Vector2) -> Vector2:
+    return p/ui_scale-Vector2(verge,0.)
+
+func to_screen(p:Vector2) -> Vector2:
+    return (p+Vector2(verge,0.))*ui_scale
+
+func whole() -> Rect2:
+    return Rect2(-verge,0.,w+verge*2.,h)
+
 func begin_print() -> void:
-    draw_set_transform(Vector2.ZERO,.0,Vector2.ONE*ui_scale)
+    draw_set_transform(to_screen(Vector2.ZERO),.0,Vector2.ONE*ui_scale)
 
 func turn(point:Vector2,rads:=.0,amount:=1.) -> void:
-    draw_set_transform(point*ui_scale,rads,Vector2.ONE*amount*ui_scale)
+    draw_set_transform(to_screen(point),rads,Vector2.ONE*amount*ui_scale)
 
 func trim(ink:Color,alpha:float) -> Color:
     return Color(ink,ink.a*alpha)
@@ -158,11 +179,11 @@ func pill(a:Vector2,b:Vector2,r:float,pigment:Color) -> void:
     soft(Rect2(a-b*.5,b),r,pigment)
 
 func shade(amount:=.52,tint:=BLACK) -> void:
-    draw_rect(Rect2(-1.,-1.,w+2.,h+2.),trim(tint,amount))
+    draw_rect(whole().grow(1.),trim(tint,amount))
 
 func fade(top:bool,portion:float=.21,strength:=.32) -> void:
     var depth:=h*portion
-    var p:=PackedVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,depth),Vector2(0,depth)])
+    var p:=PackedVector2Array([Vector2(-verge,0),Vector2(w+verge,0),Vector2(w+verge,depth),Vector2(-verge,depth)])
     if not top:
         for i in p.size():p[i].y=h-p[i].y
     var shade0:=trim(BLACK,strength)
