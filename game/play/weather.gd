@@ -5,6 +5,7 @@ const SKY := preload("res://play/daylight.gdshader")
 const GRASS := preload("res://play/pasture.gdshader")
 const WATER := preload("res://play/stream.gdshader")
 # Meadow shadow, grass tips, bare cliff, shoulders.
+const Clouds := preload("res://play/clouds.gd")
 const Handmade := preload("res://inspection/handmade.gd")
 const FIELDS := [
     ["5f7f3f","bcb75c","8b7d6c","c9a878"],
@@ -33,6 +34,7 @@ var stream := ShaderMaterial.new()
 var sun := DirectionalLight3D.new()
 var fill := DirectionalLight3D.new()
 var env := Environment.new()
+var clouds := Clouds.new()
 var skybox := WorldEnvironment.new()
 var night := false
 var wet := false
@@ -57,11 +59,15 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     if inside: sunlight = Vector3(-3.818,6.24,6.53).normalized()
     name = "Atmosphere"
     sky_material.shader=SKY
-    for n in 4:
-        sky_material.set_shader_parameter(["zenith","horizon","silver","shade"][n],Color(shades[n]))
+    for n in 3:
+        sky_material.set_shader_parameter(["zenith","horizon","silver"][n],Color(shades[n]))
     sky_material.set_shader_parameter("sun",sunlight)
-    sky_material.set_shader_parameter("cloud_cover",.36 if dark else (.655 if storm else .493))
     sky_material.set_shader_parameter("crystal",1. if dark else .0)
+    clouds.install(district*7+3,detail,storm)
+    for n in 3:
+        clouds.wool.set_shader_parameter(["horizon","silver","shade"][n],Color(shades[n+1]))
+    clouds.wool.set_shader_parameter("sun",sunlight)
+    add_child(clouds)
     soil.shader=GRASS
     for n in 4: soil.set_shader_parameter(["low","high","stone","verge"][n],Color(field[n]))
     soil.set_shader_parameter("paved",[0.,0.,0.,0.,0.,3.3,0.][zone])
@@ -81,14 +87,14 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     if DisplayServer.get_name()!="headless":
         RenderingServer.frame_pre_draw.connect(_attach_sky,CONNECT_ONE_SHOT)
     env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color=Color("bdcafd") if dark else (Color("ffe4de") if sunset or inside else Color("e4eeff"))
-    env.ambient_light_energy=.455 if dark else (.63 if storm or inside else .52)
+    env.ambient_light_color=Color("bdcafd") if dark else (Color("ffe4de") if inside else (Color("dcd6f6") if sunset else Color("d3e3ff")))
+    env.ambient_light_energy=.455 if dark else (.63 if inside else (.56 if storm else .41))
     env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
     env.tonemap_exposure=1.02 if dark else .868
     env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
     env.fog_enabled=true
     env.fog_light_color=Color(shades[4])
-    env.fog_density=(.009 if dark else .013) if storm else (.0062 if dark else .0036)
+    env.fog_density=(.009 if dark else .013) if storm else (.0056 if dark else .0029)
     if inside: env.fog_density=.003
     env.fog_sky_affect=.015
     env.fog_aerial_perspective=.041
@@ -101,7 +107,7 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     add_child(skybox)
     add_child(sun)
     sun.light_color=Color("94b9ff") if dark else (Color("ffd2a0") if sunset else Color("ffe9c8"))
-    sun.light_energy=.232 if dark else (.155 if storm else (.341 if inside else .27))
+    sun.light_energy=.232 if dark else (.155 if storm else (.341 if inside else .46))
     sun.light_specular=.62
     sun.shadow_bias=.023
     sun.shadow_normal_bias=.489
@@ -133,4 +139,6 @@ func tick(seconds:float) -> void:
     if absf(seconds-weather_clock)>.166:
         weather_clock=seconds
         sky_material.set_shader_parameter("hours",seconds)
+    clouds.wool.set_shader_parameter("hours",seconds)
+    soil.set_shader_parameter("hours",seconds)
     stream.set_shader_parameter("seconds",seconds)

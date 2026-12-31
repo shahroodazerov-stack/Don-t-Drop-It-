@@ -19,6 +19,8 @@ uniform sampler2D knit_normal : hint_normal, repeat_enable, filter_linear_mipmap
 varying vec3 here;
 varying vec3 up;
 varying mat3 to_view;
+varying float cast;
+uniform float hours = 0.;
 
 float scatter(vec2 p) {
     vec3 h = fract(vec3(p.xyx) * vec3(.1031,.11369,.13787));
@@ -33,6 +35,10 @@ void vertex() {
     here = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
     up = NORMAL;
     to_view = mat3(VIEW_MATRIX);
+    // Clouds trail their shadows over the hills. Near the road the props would give it away.
+    vec2 w = (here.xz-vec2(2.4,1.1)*hours*2.)*.021;
+    float cover = sin(w.x+1.7*sin(w.y*.8))+sin(w.y*1.3+1.4*sin(w.x*.7+2.));
+    cast = smoothstep(.15,.75,cover)*smoothstep(35.,90.,distance(here,CAMERA_POSITION_WORLD));
 }
 void fragment() {
     vec2 p = here.xz;
@@ -90,7 +96,7 @@ void fragment() {
     sewn = max(sewn*(1.-hem)*step(1.05,UV.y),tack*step(.001,COLOR.g+hem));
 
     col = mix(col*tint*1.12,thread,sewn*.92);
-    ALBEDO = col*COLOR.b;
+    ALBEDO = col*COLOR.b*mix(vec3(1.),vec3(.60,.68,.84),cast);
     vec3 push = vec3(bump.x,0.,-bump.y)*(1.-sewn)+vec3(pull.x,0.,pull.y);
     NORMAL = normalize(to_view*(normalize(up)+push*.9));
     ROUGHNESS = 1.;
