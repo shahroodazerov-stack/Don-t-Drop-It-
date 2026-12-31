@@ -74,7 +74,7 @@ P            Photo mode                R       Restart or recover
 Esc          Pause
 
 Ease off before the bend. When a load leans, steer in the same direction
-to catch it. Try Training in Settings for help with speed and steering.
+to catch it. Try Training in Options for help with speed and steering.
 """
     return f"""DON'T DROP IT!
 The valley delivery service
@@ -118,7 +118,7 @@ def check_pack(fp):
         require(name not in entries and not flag and offset + base + length <= directory,
                 f"Invalid directory record for {name}")
         entries[name] = (base + offset, length, digest)
-    for key in ("project.binary", "main.tscn.remap", "play/game.gdc",
+    for key in ("project.binary", "main.tscn.remap", "play/game.gdc", "branding/Opening.png",
                 "lettering/LondrinaSolid-OFL.txt", "lettering/Grandstander-OFL.txt"):
         require(key in entries, f"Missing {key}")
     imports = set()
@@ -131,6 +131,10 @@ def check_pack(fp):
         require(len(data) == length and hashlib.md5(data, usedforsecurity=False).digest() == digest,
                 f"PCK checksum mismatch for {name}")
         require(not name.startswith(("tests/", "distance/")), f"Development file in pack {name}")
+        if name == "branding/Opening.png":
+            # The native splash is read before Godot has imported textures.
+            require(data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 26,
+                    "Missing native splash artwork")
         if name.startswith("catalog/") and name.endswith(".json"):
             books += 1
             for row in json.loads(data):

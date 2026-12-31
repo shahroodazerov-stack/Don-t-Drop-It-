@@ -207,11 +207,14 @@ func _pool_lane(i:int) -> float:
 ## One big jump every so often, on straight road with nothing else going on.
 func _trampolines() -> void:
     if kind in ["bear","fish"] or d.route.wide or d.tune.articulated or int(d.setup.trailer)>0 or d.setup.truck in [13,24]:return
-    var a:float=d.route.start+62.
+    # Research Rover shares the road with two passing cars. Launch
+    # after each encounter so drivers can see and clear the other lane.
+    var rover:bool=d.job.key==1351
+    var a:float=d.route.start+(96. if rover else 62.)
     while a<d.route.finish-45.:
         if _open_road(a-6.,a+20.) and _approach(a):
             pads.append({"s":a,"x":LANE*.55*(1. if pads.size()%2 else -1.),"hit":false})
-            a+=85.
+            a+=105. if rover else 85.
         else:a+=3.
 
 ## Give a fast truck room to land after a steep crest. Otherwise it
@@ -468,8 +471,13 @@ func push() -> float:
     if kind=="bear" and d.throttle<.1:return .7 # a loaded truck rolls well
     return 1.45*level if kind=="piano" else 0.
 
+## Start behind the load even on a long trailer. Leave enough room
+## to see the animal coming and to use the horn before it reaches us.
+func _chase_lead() -> float:
+    return maxf(13.,10.-d.tail)
+
 func horn() -> void:
-    if kind!="eggs" or honk_wait>0. or full>0. or d.s-goose>=16.:return
+    if kind!="eggs" or honk_wait>0. or full>0. or d.s-goose>=_chase_lead()+3.:return
     honk_wait=HORN_COOLDOWN
     fright=.9
     d.emit("shoo")
@@ -669,13 +677,14 @@ func _eggs(dt:float) -> void:
     honk_wait=maxf(0.,honk_wait-dt)
     if goose==-INF:
         if d.s>d.route.start+16.:
-            goose=d.s-13.
+            goose=d.s-_chase_lead()
             d.emit("goose")
         return
     var gap:float=d.s+d.tail-goose
     # Faster the longer it goes on, and never far enough behind to forget.
     var pace:float=14.1+2.5*d.progress()+.3*maxf(0.,gap-7.)
-    pace*=level
+    # A tractor needs a chance to get away between honks.
+    pace*=level*clampf(top/17.,.73,1.)
     # Match Training's speed limiter without rewarding a slow driver.
     # Use the original top speed so Rush still gets harder on every lap.
     if d.steering_assist==d.TRAINING:pace*=clampf(d.assisted_speed()/top,.84,1.)

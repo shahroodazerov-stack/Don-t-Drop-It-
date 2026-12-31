@@ -125,6 +125,15 @@ func watch(id:int,actor:Node3D,reach:float,limit:float,moves:=false) -> void:
     pair.outer=pow(range_m+1.,2)
     pairs.append(pair)
 
+# The first update after a handoff poses the animals before the camera
+# chooses distances. Hidden joints are normally skipped, so restore the
+# original visibility first, including models in the hysteresis band.
+func reset_focus() -> void:
+    for pair in pairs:
+        if not pair.near_node.visible:
+            pair.near_node.show()
+            pair.far_node.hide()
+
 func focus(eye:Vector3) -> void:
     for p in pairs:
         var actor:=p.near_node

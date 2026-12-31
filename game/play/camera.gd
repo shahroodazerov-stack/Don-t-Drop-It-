@@ -22,6 +22,9 @@ var snap := true
 var orbit_angle := .0
 var orbit_pitch := .0
 var orbit_radius := 1.
+var orbit_fov := 41.
+var orbit_floor := -.92
+var orbit_low := -.49
 var tripod := Vector3.ZERO
 var base_distance := .0
 var comfort := 1.
@@ -205,19 +208,23 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     punch*=exp(-7.*dt)
     set_shot(pivot+bump+Vector3.UP*kick*comfort,facing,lens-punch*comfort,roll+sin(phase)*.034*shake_amount)
 
-func swivel(at:Vector3, eye:Vector3) -> void:
+func swivel(at:Vector3, eye:Vector3, aperture:=41.) -> void:
     tripod=at
+    orbit_fov=aperture
     var off := eye-at
     base_distance=maxf(1.,off.length())
     orbit_angle=atan2(off.x,off.z)
     orbit_pitch=asin(clampf(off.y/base_distance,-.97,.97))
     orbit_radius=1.
+    # A shot looking up at the rocket can begin far below its subject.
+    orbit_floor=minf(-.92,off.y)
+    orbit_low=minf(-.49,orbit_pitch)
 
 func orbit(pan:Vector2, zoom:float, height:=.0) -> void:
     orbit_angle -= pan.x
-    orbit_pitch=clampf(orbit_pitch+pan.y,-.49,1.48)
+    orbit_pitch=clampf(orbit_pitch+pan.y,orbit_low,1.48)
     orbit_radius=clampf(orbit_radius*exp(zoom),.38,4.86)
     tripod.y+=height
     var eye := tripod+Vector3(sin(orbit_angle)*cos(orbit_pitch),sin(orbit_pitch),cos(orbit_angle)*cos(orbit_pitch))*base_distance*orbit_radius
-    eye.y=maxf(eye.y,tripod.y-.92)
-    set_shot(eye,tripod,41.)
+    eye.y=maxf(eye.y,tripod.y+orbit_floor)
+    set_shot(eye,tripod,orbit_fov)

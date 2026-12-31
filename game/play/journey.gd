@@ -134,6 +134,27 @@ func _attach(item:Node3D) -> Node3D:
     add_child(item)
     return item
 
+## Reuse the built terrain, village and sky on an immediate rematch. The
+## outgoing journey still owns everything that can be picked up, broken
+## or driven. It will disappear before this journey enters the tree.
+func take_scenery(last) -> void:
+    if last.ready_stage<5:return
+    route=last.route
+    for stamp in route.stamps:stamp.picked=false
+    sky=last.sky
+    earth=last.earth
+    houses=last.houses
+    for node:Node3D in [sky,earth,houses]:node.reparent(self,false)
+    _reset_scenery()
+
+func _reset_scenery() -> void:
+    earth.turnout.reset(houses)
+    houses.crowd.reset()
+    houses.overhead.reset()
+    if houses.banner:houses.banner.show()
+    houses.last_tick=-5.
+    houses.guest_time=.0
+
 func ticket(who:Profile,order:Dictionary,parts:Dictionary,sound:Mixer=null) -> void:
     name="Delivery"
     profile=who
@@ -152,13 +173,14 @@ func prepare() -> bool:
     var depot:=profile.depot
     match ready_stage:
         0:
-            route=Course.new(depot.db,job,spec)
+            if not route:
+                route=Course.new(depot.db,job,spec)
+                sky=_attach(Weather.new())
+                sky.install(job.zone,job.night,job.rain,detail)
             # The last sample is at the door, often less than 3 m past the
             # previous one. Ignore records left by a longer or shorter course.
             if comparison.size()!=ceili(route.distance/SAMPLE_STEP)+1:
                 comparison=PackedFloat32Array()
-            sky=_attach(Weather.new())
-            sky.install(job.zone,job.night,job.rain,detail)
             rig=_attach(Rig.new())
             if not rig.build(depot,spec,job.cargo,true):
                 push_error("Could not prepare truck for order "+str(job.key))
@@ -212,6 +234,8 @@ func prepare() -> bool:
             contact.place(d.s)
             _change(LOADING)
     ready_stage+=1
+    if ready_stage==1 and earth:ready_stage=2
+    if ready_stage==3 and houses:ready_stage=4
     return true
 
 ## The loading card is about to go.
@@ -292,7 +316,7 @@ func again() -> void:
     rig.reset_motion()
     effects.reset()
     road.reset()
-    houses.crowd.reset()
+    _reset_scenery()
     passed_stamp=-1
     best_progress=.0
     split=INF
@@ -387,11 +411,14 @@ func toggle_photo() -> void:
     photo_target=camera.target
     photo_fov=camera.fov
     var focus:=rig.position+Vector3.UP*rig.height*.48
-    if phase==PAID or phase==HANDOFF: focus=end.focus()
-    if phase==PAID and launch:focus=end.final_pad.focus
-    if phase==LOADING: focus=start.focus()
-    if phase==RECOVER: focus=twist.focus if twist else crash.focus()
-    camera.swivel(focus,camera.position)
+    var lens:=41.
+    if phase in [LOADING,HANDOFF,PAID]:
+        # Removing the receipt should centre the group from this same
+        # vantage point, including the wide shot inside the wedding tent.
+        focus=station.subject if station else camera.target
+        lens=camera.fov
+    elif phase==RECOVER:focus=twist.focus if twist else crash.focus()
+    camera.swivel(focus,camera.position,lens)
     camera.orbit(Vector2.ZERO,0.)
 
 func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbrake:=false,back:=false) -> void:

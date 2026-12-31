@@ -77,11 +77,19 @@ def verify(zf: zipfile.ZipFile) -> str:
     """Check the actual Xcode handoff, including artwork and the privacy manifest."""
     text = zf.read(SETTINGS).decode()
     require('TARGETED_DEVICE_FAMILY = "1";' in text, "Expected iPhone target")
+    require(set(re.findall(r"IPHONEOS_DEPLOYMENT_TARGET = ([^;]+);", text)) == {"15.0"},
+            "Expected iOS 15 deployment target in every configuration")
+    identifiers = set(re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", text))
+    require(len(identifiers) == 1 and re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", next(iter(identifiers))),
+            "Invalid or inconsistent iPhone bundle identifier")
     require("UNASSIGNED" not in text and "DEVELOPMENT_TEAM =" not in text, "Unexpected team")
     require("teamID" not in plistlib.loads(zf.read(OPTIONS)), "Team ID in export settings")
     require("DontDropIt.pck in Resources" in text, "Xcode does not embed the game")
     require(f"{PROJECT}/xcshareddata/xcschemes/DontDropIt.xcscheme" in zf.namelist(), "Missing scheme")
     info = plistlib.loads(zf.read(INFO))
+    require(info.get("CFBundleIdentifier") == "$(PRODUCT_BUNDLE_IDENTIFIER)", "Bundle identifier mismatch")
+    require(not any(key.endswith("UsageDescription") for key in info),
+            "The game does not use the physical camera, Photos or microphone")
     require(set(info["UISupportedInterfaceOrientations"]) == {
         "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"
     }, "Expected both landscape orientations")
@@ -90,8 +98,9 @@ def verify(zf: zipfile.ZipFile) -> str:
     require(info["UILaunchStoryboardName"] == "Launch Screen", "Missing launch screen")
     verify_launch(zf)
     privacy = plistlib.loads(zf.read("PrivacyInfo.xcprivacy"))
-    require(privacy["NSPrivacyTracking"] is False and privacy["NSPrivacyAccessedAPITypes"],
-            "Unexpected privacy manifest")
+    require(privacy["NSPrivacyTracking"] is False and not privacy.get("NSPrivacyTrackingDomains")
+            and not privacy.get("NSPrivacyCollectedDataTypes") and privacy["NSPrivacyAccessedAPITypes"],
+            "Unexpected tracking, data collection or missing privacy reasons")
     icons = json.loads(zf.read(f"{ICONS}/Contents.json"))["images"]
     require(any(i["size"] == "1024x1024" for i in icons), "Missing store icon")
     for icon in icons:

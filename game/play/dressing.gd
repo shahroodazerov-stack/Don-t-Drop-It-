@@ -1045,6 +1045,7 @@ func _moving(mesh:ArrayMesh,pose:Transform3D,id:int) -> ArrayMesh:
     return flexible
 
 func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
+    if last_tick<.0:scenery.reset_focus()
     for spring in springs:spring.tick(seconds)
     var gusts := Vector3(.24+gust*.24,seconds*2.3,.17)
     for material in breeze: material.set_shader_parameter("wind",gusts)

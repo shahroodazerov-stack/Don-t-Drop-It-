@@ -22,6 +22,9 @@ const LOADING := [
     Vector3(.96,.44,.58)
 ]
 
+# Keep the true subject before moving the picture to make room for a receipt.
+var subject:=Vector3.ZERO
+
 func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: float, comfort: float) -> void:
     if not stop or not is_instance_valid(stop.item):
         return
@@ -37,9 +40,11 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
         # Close on the people for the throw or the catch, then ease into the portrait.
         var late := smoothstep(.80,.995,t) if stop.inbound else 0.
         if late>0.:aim(camera,stop,d,rig,1.,0.,comfort)
-        var last := [camera.position,camera.target,camera.fov]
+        var last := [camera.position,camera.target,camera.fov,subject]
         _toss(camera,stop,t*stop.length(),aspect,sway)
-        if late>0.:camera.set_shot(camera.position.lerp(last[0],late),camera.target.lerp(last[1],late),lerpf(camera.fov,last[2],late))
+        if late>0.:
+            subject=subject.lerp(last[3],late)
+            camera.set_shot(camera.position.lerp(last[0],late),camera.target.lerp(last[1],late),lerpf(camera.fov,last[2],late))
         return
     var center := bounds.get_center()
     var size := bounds.size
@@ -147,12 +152,12 @@ func _porter(camera: Lens, stop: Dock, t: float, time: float, aspect: float, swa
         var drift:=sin(time*.317)*sway if t>=1. else .0
         var tent:=stop.model.global_transform
         var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75,4.8)
-        var subject:=tent*Vector3(.3*present,lerpf(2.36,1.78,set_down),-1.79)
+        var couple:=tent*Vector3(.3*present,lerpf(2.36,1.78,set_down),-1.79)
         var offset:=lerpf(.08,.407,present)
         var lens:=lerpf(56.,54.5,step)
-        var axes:=_axes(eye-subject,lens,aspect,offset)
+        var axes:=_axes(eye-couple,lens,aspect,offset)
         # _place measures distance along the lens axis.
-        _place(camera,axes,subject,axes.z.dot(eye-subject),lens,aspect,offset)
+        _place(camera,axes,couple,axes.z.dot(eye-couple),lens,aspect,offset)
         return
     var k := lerpf(.5,t*Porter.DROP/Porter.CUT,sway)
     var side := stop.side()
@@ -194,6 +199,7 @@ func _axes(direction: Vector3, aperture: float, aspect: float, offset: float) ->
     return Basis.looking_at(-axis,Vector3.UP)
 
 func _place(camera: Lens, axes: Basis, target: Vector3, distance: float, aperture: float, aspect: float, offset: float) -> void:
+    subject=target
     var center := target-axes.x*(distance*offset*aspect*tan(deg_to_rad(.5*aperture)))
     camera.set_shot(center+axes.z*distance,center,aperture)
 
@@ -251,6 +257,12 @@ func _launch(camera: Lens, stop: Dock, aspect: float, center: Vector3, bounds: A
         var axis:=_axes(pad.basis*eye,39.,aspect,offset)
         var distance:=lerpf(4.28,4.02,smoothstep(Pad.RETURN,Pad.RETURN+2.25,time))
         _place(camera,axis,seat,distance,39.,aspect,offset)
+        # A print has space for both the pilot and the engineer. Aim
+        # between their sightlines so the closer pilot stays in front.
+        var ray_to_pilot:=seat-camera.position
+        var engineer:=stop.greeters.host.global_position+Vector3.UP*1.15
+        var pair:=ray_to_pilot.normalized().slerp(camera.position.direction_to(engineer),.31)
+        subject=camera.position+pair*ray_to_pilot.length()
         rig.focus=seat
         return
     var from:=_axes(stop.global_basis*dir,42.,aspect,.407)

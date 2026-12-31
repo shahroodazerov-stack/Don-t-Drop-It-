@@ -428,15 +428,20 @@ func start_rush() -> void:
     start_route()
 
 func start_route() -> void:
-    # A second go at the same job starts on the road, not at the counter.
+    # A repeat starts at the wheel. Keep the scenery if its survey still
+    # matches, but always give the driver a fresh truck and a new receipt.
     replay=view in ["paid","confirm"] and journey!=null and int(journey.job.key)==int(current_order.key)
+    var next:=Journey.new()
+    if replay and journey.detail==int(profile.prefs.graphics) and journey.spec==spec:
+        next.take_scenery(journey)
     stack.clear()
     _free_scene()
-    db.trim()
-    ready_to_drive=false
+    if not replay:db.trim()
+    hold_step=.0
+    ready_to_drive=replay
     load_ratio=.027
     screen("packing")
-    journey=Journey.new()
+    journey=next
     journey.rush=rush
     scene=journey
     add_child(journey)
@@ -455,9 +460,12 @@ func _loading() -> void:
         if not journey.prepare():
             problem("Couldn’t assemble this route. The job is still on the board.")
             return
+        # On a repeat, retain the models until the new truck and stops
+        # have claimed them. The cache still enforces its hard limit.
+        if replay and journey.ready_stage==5:db.trim()
         load_ratio=clampf(journey.ready_stage*.196+.018,0.,1.)
         return
-    if _reading(.58):return
+    if _reading(.18 if replay else .58):return
     sharpness.start(get_viewport(),int(profile.prefs.graphics))
     journey.reveal()
     screen("loading","skip")

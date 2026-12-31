@@ -165,6 +165,17 @@ func flights() -> void:
     crest.again()
     expect(not crest.airborne and not crest.jumping,"no launch carried into a retry")
 
+    # Give each passing car time to clear the truck before takeoff.
+    var rover:=make(board.all[1351])
+    var cars:=rover.world.moving.filter(func(e:Dictionary)->bool:return e.type=="traffic")
+    var ramps:=rover.twist.pads
+    expect(ramps.size()==2 and cars.size()==2,"two passing manoeuvres with a jump after each")
+    for i in mini(ramps.size(),cars.size()):
+        while rover.s<ramps[i].s and rover.s<rover.route.finish:
+            rover.world.advance(DT,rover.s,16.)
+            rover.s+=16.*DT
+        expect(rover.s+rover.tail>cars[i].s+cars[i].l,"clear the other lane before launching")
+
 func fish() -> void:
     var d:=make(board.orders[16])
     var t:=d.twist
@@ -329,6 +340,21 @@ func assistance() -> void:
     t.goose=start
     t._eggs(DT)
     expect(t.goose-start>trained,"the chase gets harder on the next lap")
+
+    # On an owned prime mover the trailer extends past the old spawn.
+    var job:=board.specials[2]
+    var owned:=Depot.Factory.duplicate()
+    owned.truck=13
+    var spec:=depot.resolve(job,owned)
+    var tow:=Drive.new(Course.new(db,job,spec),depot.tune(job,spec),Drive.CLASSIC)
+    tow.s+=16.5
+    tow.twist._eggs(DT)
+    expect(tow.tail< -13. and tow.s+tow.tail-tow.twist.goose>9.,"leave room behind the long trailer")
+    for i in 24:
+        tow.s+=11.*DT
+        tow.twist._eggs(DT)
+    tow.twist.horn()
+    expect(tow.twist.left==3 and tow.twist.fright>0.,"the driver has time to honk before the first peck")
 
 func rules() -> void:
     var chase:=make(board.orders[3])
