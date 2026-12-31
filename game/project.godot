@@ -22,10 +22,14 @@ window/handheld/orientation=4
 ; attached to its platform when a model is imported as a PackedScene.
 scene={
 "nodes/use_name_suffixes": false,
-"nodes/use_node_type_suffixes": false
+"nodes/use_node_type_suffixes": false,
+"import_script/path": "res://inspection/bake.gd"
 }
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.86, 0.83, 0.76, 1)
+
+; A browser pays dearly for each draw call, and this pass doubles them.
+driver/depth_prepass/enable.web=false

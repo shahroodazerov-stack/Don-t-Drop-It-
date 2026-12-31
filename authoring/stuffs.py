@@ -152,6 +152,36 @@ mipmaps/generate=true
 detect_3d/compress_to=0
 """
 
+SHEET = """[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+
+[deps]
+
+source_file="res://materials/%s"
+
+[params]
+
+compress/mode=0
+compress/channel_pack=0
+mipmaps/generate=true
+slices/horizontal=1
+slices/vertical=8
+"""
+
+
+def sheets():
+    """Stack the maps, so one material can wear any stuff. The order is that of handmade.gdshaderinc."""
+    for tag in ("shade", "normal"):
+        name = "stuffs_%s.png" % tag
+        sheet = Image.new("RGB", (N, N * 8))
+        for i, stuff in enumerate(("clay", "foil", "felt", "yarn", "knit", "weave", "card", "brush")):
+            sheet.paste(Image.open(OUT / ("%s_%s.png" % (stuff, tag))), (0, N * i))
+        sheet.save(OUT / name, optimize=True)
+        (OUT / (name + ".import")).write_text(SHEET % name)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for make in (clay, foil, felt, yarn, knit, weave, card, brush):
@@ -168,3 +198,4 @@ if __name__ == "__main__":
             flat = np.clip(.965 + .34 * (shade - shade.mean()), 0, 1)
             Image.fromarray((np.dstack([flat] * 3) * 255).round().astype(np.uint8)).save(OUT.parent / "lettering/felt.png")
         print(make.__name__, "shade %.2f..%.2f" % (shade.min(), shade.max()), "slope %.2f" % np.abs(dx).mean())
+    sheets()

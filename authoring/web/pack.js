@@ -12,12 +12,14 @@ const Pack = {
 	url: (i) => `pack/${Pack.index.parts[i]}.bin`,
 
 	async open(preloader) {
+		const shaders = new Promise((started) => Shaders.open(started));
 		Pack.index = await (await fetch('pack.json', { cache: 'no-cache' })).json();
 		const { first, bytes, size } = Pack.index;
 		await Promise.all(Array.from({ length: first }, async (_, i) => {
 			const part = await preloader.loadPromise(Pack.url(i), Math.min(bytes, size - i * bytes), true);
 			Pack.parts.set(i, new Uint8Array(await part.arrayBuffer()));
 		}));
+		await shaders;
 	},
 
 	mount(FS, name) {
@@ -25,6 +27,7 @@ const Pack = {
 		const { node } = FS.lookupPath(name);
 		node.usedBytes = Pack.index.size;
 		Pack.asked = Pack.index.first;
+		Shaders.playing = true;
 		for (let lane = 0; lane < 4; lane++) Pack.follow();
 		node.stream_ops = { llseek: node.stream_ops.llseek, read: Pack.read };
 	},

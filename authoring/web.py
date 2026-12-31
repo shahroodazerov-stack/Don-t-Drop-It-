@@ -40,7 +40,7 @@ def original(name):
 def trace(*logs):
     """List what Godot loaded in its --verbose logs, in order. A gap follows the garage."""
     # Headless Godot skips the material pictures, but every model wears one.
-    names = dict.fromkeys(sorted(path.name for path in (HERE.parents[1] / "game/materials").glob("*.png")), True)
+    names = dict.fromkeys(sorted(path.name for path in (HERE.parents[1] / "game/materials").rglob("*.png")), True)
     garage = None
     for log in logs:
         for line in Path(log).read_text(errors="replace").splitlines():
@@ -121,14 +121,15 @@ def build(site):
         (folder / f"{parts[-1]}.bin").write_bytes(part)
     index = {"size": len(data), "bytes": BYTES, **ends, "parts": parts}
     (site / "pack.json").write_text(json.dumps(index))
-    (site / "pack.js").write_text((HERE / "pack.js").read_text())
+    for name in ("pack.js", "shaders.js", "shaders.json"):
+        (site / name).write_text((HERE / name).read_text())
     source.unlink()
     patch(site / "index.js",
           ('Module["copyToFS"]=GodotFS.copy_to_fs;', 'Module["copyToFS"]=GodotFS.copy_to_fs;Module["FS"]=FS;'),
           ("this.preloadFile(pack, pack),", "Pack.open(preloader),"),
           ("for (const file of preloader.preloadedFiles) {",
            "Pack.mount(me.rtenv['FS'], me.config.mainPack || `${me.config.executable}.pck`);\n\t\t\t\t\t\tfor (const file of preloader.preloadedFiles) {"))
-    patch(site / "index.html", ('<script src="index.js"></script>', '<script src="pack.js"></script>\n\t\t<script src="index.js"></script>'))
+    patch(site / "index.html", ('<script src="index.js"></script>', '<script src="shaders.js"></script>\n\t\t<script src="pack.js"></script>\n\t\t<script src="index.js"></script>'))
     print(f"{len(parts)} parts, {len(data) / 1e6:.0f} MB in all, {ends['first'] * BYTES / 1e6:.0f} MB before the game starts")
 
 

@@ -21,6 +21,7 @@ const PLAYING:=["drive","loading","crash","paid"]
 const MODES:=["garage","opening","ticket","jobs","freight","shop","fleet","shelf","collection"]
 const CATEGORIES:=["Any cargo","The big four","Animals","Edible","Furniture","Fragile","Farm",
     "Construction","Industrial","Liquids","Hazardous","Oversized","Valuables","Science","Strange","Oddities","Milestones"]
+var sharpness:=preload("res://play/sharpness.gd").new()
 var db:Assets
 var depot:Depot
 var profile:Profile
@@ -98,7 +99,8 @@ var real_time:=.0
 func _ready() -> void:
     qa="--qa" in OS.get_cmdline_user_args()
     if qa:album.directory="user://qa-%d/postcards/"%OS.get_process_id()
-    Engine.max_fps=90
+    # A browser already waits for the screen. A second limit makes fast screens stutter.
+    Engine.max_fps=0 if OS.has_feature("web") else 90
     name="DontDropIt"
     add_child(mix)
     overlay.name="Interface"
@@ -111,6 +113,7 @@ func _ready() -> void:
         get_window().min_size=Vector2i(768,432)
         get_window().grab_focus()
     get_tree().auto_accept_quit=false
+    get_window().size_changed.connect(func():if profile:sharpness.apply(get_viewport(),int(profile.prefs.graphics)))
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     _boot_options()
 
@@ -163,6 +166,7 @@ func _settings() -> void:
     var root:=get_viewport()
     var quality:=int(prefs.graphics)
     root.mesh_lod_threshold=[3.9,1.95,1.23][quality]
+    sharpness.apply(root,quality)
     root.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
     if barn:
         barn.sky.configure(quality)
@@ -404,6 +408,7 @@ func _loading() -> void:
         load_ratio=clampf(journey.ready_stage*.196+.018,0.,1.)
         return
     if timestamp<.58 and not qa:return
+    sharpness.start(get_viewport(),int(profile.prefs.graphics))
     screen("loading","skip")
     ui.veil=.92
     if replay:journey.skip()
@@ -583,6 +588,7 @@ func _process(dt:float) -> void:
         if gallery and view=="studio":gallery.tick(cap)
         if view=="album":album.fill_page()
         if journey and view in PLAYING:_flight(dt)
+        if view=="drive" and not qa and sharpness.watch(dt):sharpness.apply(get_viewport(),int(profile.prefs.graphics))
         if bindings and not typing and not capture_key:
             var motion_axis:=Vector2(bindings.axis(JOY_AXIS_RIGHT_X),bindings.axis(JOY_AXIS_RIGHT_Y))
             if view in ["studio","ticket","shop","fleet","photo"]:

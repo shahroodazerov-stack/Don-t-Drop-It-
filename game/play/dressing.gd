@@ -873,19 +873,8 @@ func _moving(m:MeshInstance3D,pose:Transform3D,id:int) -> ArrayMesh:
     var flexible := mesh.duplicate() as ArrayMesh
     var flex:Dictionary = db.assets[id].foliage
     for k in mesh.get_surface_count():
-        var surface := mesh.surface_get_material(k) as BaseMaterial3D
-        if not surface or surface.transparency or surface.emission_enabled: continue
-        var mat := ShaderMaterial.new()
-        mat.shader=Nature.Wind
-        Nature.Handmade.lay(mat,surface)
-        mat.set_shader_parameter("height_curve",Vector3(flex.base,flex.tip,flex.sway))
-        mat.set_shader_parameter("origin_height",pose.origin.y)
-        if surface.albedo_texture:
-            mat.set_shader_parameter("grain",surface.albedo_texture)
-            mat.set_shader_parameter("printed",true)
-        mat.set_shader_parameter("paint",surface.albedo_color)
-        mat.set_shader_parameter("finish",surface.roughness)
-        mat.set_shader_parameter("metal",surface.metallic)
+        var mat := Nature.bend_material(mesh.surface_get_material(k),flex,pose.origin.y)
+        if not mat: continue
         flexible.surface_set_material(k,mat)
         breeze.append(mat)
     return flexible

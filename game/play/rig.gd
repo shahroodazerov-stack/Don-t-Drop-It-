@@ -583,7 +583,7 @@ func _strap(belt: Node3D, hue: Color) -> void:
     if belt is MeshInstance3D: targets.push_back(belt)
     for mesh in targets:
         for s in mesh.mesh.get_surface_count():
-            var source: BaseMaterial3D = mesh.mesh.surface_get_material(s)
+            var source := mesh.mesh.surface_get_material(s) as BaseMaterial3D
             if source and source.resource_name.ends_with("canvas"):
                 var dyed := source.duplicate() as BaseMaterial3D
                 dyed.vertex_color_use_as_albedo = false

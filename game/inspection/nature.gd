@@ -10,6 +10,7 @@ const Handmade := preload("res://inspection/handmade.gd")
 const Motion := preload("res://inspection/motion.gd")
 const Routes := preload("res://inspection/routes.gd")
 const Wind := preload("res://inspection/breeze.gdshader")
+const WindMixed := preload("res://inspection/breeze_mixed.gdshader")
 
 var library: Library
 var routes: Routes
@@ -225,20 +226,8 @@ func batch(id: int, poses: Array, collision := false, flexible := false, seed_va
             var flex: Dictionary = row.foliage
             var changed := item.mesh.duplicate() as ArrayMesh
             for slot in changed.get_surface_count():
-                var surface := item.get_active_material(slot) as BaseMaterial3D
-                if not surface or surface.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or surface.emission_enabled:
-                    continue
-                var material := ShaderMaterial.new()
-                material.shader = Wind
-                Handmade.lay(material, surface)
-                material.set_shader_parameter("height_curve", Library.vector([flex.base,flex.tip,flex.sway]))
-                material.set_shader_parameter("origin_height", local.origin.y)
-                if surface.albedo_texture:
-                    material.set_shader_parameter("grain", surface.albedo_texture)
-                    material.set_shader_parameter("printed", true)
-                material.set_shader_parameter("paint", surface.albedo_color)
-                material.set_shader_parameter("finish", surface.roughness)
-                material.set_shader_parameter("metal", surface.metallic)
+                var material := bend_material(item.get_active_material(slot), flex, local.origin.y)
+                if not material: continue
                 changed.surface_set_material(slot, material)
                 fields.append(material)
             cloud.mesh = changed
@@ -269,3 +258,25 @@ static func wind(group: Node3D, horizontal: Vector2, phase := 0.0) -> int:
         material.set_shader_parameter("wind", Vector3(w.x, phase, w.y))
     return materials.size()
 
+## The surface, moving in the wind. Null for glass and lamps, which stay as they are.
+static func bend_material(source: Material, flex: Dictionary, height: float) -> ShaderMaterial:
+    var surface := source as BaseMaterial3D
+    var material := ShaderMaterial.new()
+    if source == Handmade.MIXED:
+        material.shader = WindMixed
+        for map in ["stuffs_shade","stuffs_normal"]:
+            material.set_shader_parameter(map, Handmade.MIXED.get_shader_parameter(map))
+    elif surface and not surface.transparency and not surface.emission_enabled:
+        material.shader = Wind
+        Handmade.lay(material, surface)
+        if surface.albedo_texture:
+            material.set_shader_parameter("grain", surface.albedo_texture)
+            material.set_shader_parameter("printed", true)
+        material.set_shader_parameter("paint", surface.albedo_color)
+        material.set_shader_parameter("finish", surface.roughness)
+        material.set_shader_parameter("metal", surface.metallic)
+    else:
+        return null
+    material.set_shader_parameter("height_curve", Vector3(flex.base,flex.tip,flex.sway))
+    material.set_shader_parameter("origin_height", height)
+    return material
