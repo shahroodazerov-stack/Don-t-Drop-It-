@@ -75,7 +75,7 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
             dir.z = .97
         elif actor in [11,12,22,23] or rig.carrier_id==90:
             radius += 1.29
-            if arrive and (rig.carrier_id==90 or actor==12):
+            if arrive and (rig.carrier_id==90 or actor in [12,22]):
                 # Look along the bed from the cab side, away from the banner.
                 dir=Vector3(.76*side,.55,.81)
         else:
@@ -184,7 +184,7 @@ func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
             1280,1286,1287,1293,1302,1306,1312,1313: ray = Vector3(side*.63,.58,-.806)
             1301: ray = Vector3(side,.202,.097)
             1303: ray = Vector3(side,.739,-.24)
-            1315: ray = stop.model.basis*Vector3(-1.,.233,.116)
+            1315: ray = Vector3(side,.3,-.18) # in from the road, through the open side
             1316: ray = Vector3(side,.218,-.06)
     elif stop._kind=="pasture":
         ray = Vector3(side,.331,-.756)

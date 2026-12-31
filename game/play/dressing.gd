@@ -88,6 +88,7 @@ var last_tick := -5.
 var span := 1.
 var sentry := false
 var bridges := []
+var banner: Node3D ## over the finish line
 var verges := []
 var near_batch := {}
 var templates := {}
@@ -250,7 +251,7 @@ func _post() -> void:
             _stamp(760,Transform3D(_face(far),valley.ground(far,side*5.4)),176.)
             _stamp(934,Transform3D(_face(far-1.6,side*.5),valley.ground(far-1.6,side*4.6)),120.)
     else:
-        _stamp(1019,Transform3D(_face(last-8.5).scaled_local(Vector3(doorway,scale_arch,1.)),arch_pos),176.)
+        banner=_single(1019,arch_pos,_face(last-8.5).scaled_local(Vector3(doorway,scale_arch,1.)),176.)
     for n in [-1.,1.]:
         var side := float(n)
         for j in 3:
