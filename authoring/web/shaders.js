@@ -10,14 +10,15 @@ const Shaders = {
 	used: 0,
 	missed: 0,
 
-	// Calls started once the programs for the usual detail setting are under way.
+	// Calls started once the programs for the usual detail setting are ready, or
+	// have had three seconds.
 	async open(started) {
 		try {
 			const { attributes, first, parts, sources, programs } = await (await fetch('shaders.json', { cache: 'no-cache' })).json();
 			// Godot later asks the same canvas and receives this very context.
 			const gl = document.getElementById('canvas').getContext('webgl2', attributes);
-			if (!gl) return;
-			gl.getExtension('KHR_parallel_shader_compile');
+			if (!gl) return started();
+			const parallel = gl.getExtension('KHR_parallel_shader_compile');
 			const text = sources.map((runs) => runs.map(([from, count]) => parts.slice(from, from + count).join('\n\n')).join('\n\n'));
 			const raw = {};
 			for (const name of ['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'linkProgram']) raw[name] = gl[name].bind(gl);
@@ -31,11 +32,30 @@ const Shaders = {
 				}
 				return made.get(i);
 			};
+			// The first question about a program waits for the graphics process, so ask
+			// before the game does, about finished ones only.
+			const query = gl.getProgramParameter.bind(gl);
+			const ask = gl.getUniformBlockIndex.bind(gl);
+			const settle = async (making) => {
+				while (making.length) {
+					const finished = making.filter((program) => !parallel || query(program, parallel.COMPLETION_STATUS_KHR));
+					for (const program of finished) {
+						if (query(program, gl.LINK_STATUS)) ask(program, '');
+						making.splice(making.indexOf(program), 1);
+						await new Promise((done) => setTimeout(done, Shaders.playing ? 60 : 0));
+					}
+					await new Promise((done) => setTimeout(done, 50));
+				}
+			};
+			const making = [];
 			Shaders.lend(gl);
 			for (const [n, [vertex, fragment]] of programs.entries()) {
 				// Handing over a source takes a few milliseconds. Leave room for the
 				// progress bar, and later for the game itself.
-				if (n === first) started();
+				if (n === first) {
+					settle(making).then(started);
+					setTimeout(started, 3000); // Slow graphics drivers finish during the game.
+				}
 				if (Shaders.playing) await new Promise((done) => setTimeout(done, 250));
 				else if (n % 6 === 5) await new Promise((done) => setTimeout(done));
 				const program = raw.createProgram();
@@ -45,11 +65,12 @@ const Shaders = {
 				if (!Shaders.ready.has(text[vertex])) Shaders.ready.set(text[vertex], new Map());
 				Shaders.ready.get(text[vertex]).set(text[fragment], program);
 				Shaders.known.add(text[vertex]).add(text[fragment]);
+				if (n < first) making.push(program);
 			}
 		} catch (error) {
 			console.warn(error); // Only slower.
+			started();
 		}
-		started();
 	},
 
 	// Godot keeps its own handles. Each stands for a finished program or for itself.
