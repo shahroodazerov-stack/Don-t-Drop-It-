@@ -11,6 +11,13 @@ GODOT=godot4.8
 "$GODOT" --path game
 ```
 
+A checkout that was imported before `bake.gd` existed keeps its old, slower models. Delete the generated sidecars and import again. New models need nothing special.
+
+```sh
+find game -name '*.glb.import' -delete
+"$GODOT" --headless --path game --import
+```
+
 ## Where to change things
 
 | Area | Start here | Contract |
@@ -24,7 +31,7 @@ GODOT=godot4.8
 | World | [valley](../game/play/valley.gd), [roadside](../game/play/roadside.gd), [dressing](../game/play/dressing.gd), [acts](../game/play/acts.gd), [habitat](../game/play/habitat.gd) | Respect road clearances. Use deterministic seeds for scenery and keep interactive subjects independent of detail settings. |
 | Photos | [postcards](../game/play/postcards.gd), [fieldbook](../game/play/fieldbook.gd) | The album stores local PNGs and metadata. Safari credit comes from seeing a target on the right route through the lens. |
 | Saves | [profile](../game/play/profile.gd), [bindings](../game/play/bindings.gd) | Keep old profiles readable. Write and check a temporary file before rotating `user://bluebell.cfg.previous`. Use an isolated profile for tests. |
-| Art | [asset cache](../game/play/assets.gd), [library](../game/inspection/library.gd), [authoring](../authoring/README.md) | GLBs, marker data and book JSON are versioned together. Use the library to load and tint instances. GLB sidecars and extracted textures are regenerated. |
+| Art | [asset cache](../game/play/assets.gd), [library](../game/inspection/library.gd), [authoring](../authoring/README.md) | GLBs, marker data and book JSON are versioned together. Use the library to load and tint instances. GLB sidecars and extracted textures are regenerated. [bake.gd](../game/inspection/bake.gd) joins the painted surfaces of each model while Godot imports it. |
 | Audio | [audio guide](AUDIO.md), [mixer](../game/audio/mixer.gd), [soundtrack](../game/play/soundtrack.gd) | Keep loop points, bus assignment, region beds and sound captions in sync. |
 
 ## Regression checks
@@ -43,6 +50,7 @@ test_game feel
 test_game handmade
 test_game handmade career
 test_game rush
+test_game sharpness
 test_game usage
 test_game game --qa - career fast
 mkdir -p build/reports
@@ -93,6 +101,14 @@ python -m http.server --directory build/Web
 ```
 
 [web.py](../authoring/web.py) splits the pack into 512 KB parts, and [pack.js](../authoring/web/pack.js) downloads them as the game reads them. The garage loads first and the career follows ahead of the player. Its docstring shows how to renew the loading order after large changes to the jobs.
+
+A browser stops the picture while it compiles a graphics program. [shaders.js](../authoring/web/shaders.js) therefore prepares the programs in [shaders.json](../authoring/web/shaders.json) during the download. Renew that list after changing shaders or materials, or updating Godot. An old list never breaks the game. It only brings back some short freezes.
+
+```sh
+python authoring/shaders.py "$GODOT"
+```
+
+[sharpness.gd](../game/play/sharpness.gd) lowers the resolution of the 3D view, never of the interface, while a computer cannot keep up. `render_cost` prints the draw calls and triangles of a job. Keep an eye on both after adding scenery: in the browser each draw call costs processor time.
 
 ## Capture the gameplay reel
 

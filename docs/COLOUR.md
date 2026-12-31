@@ -52,9 +52,9 @@ Shadows, highlights and gloss should come from the stuff itself. Avoid glossy hi
 
 ## Test
 
-After import, run the following with a graphics display or a virtual one such as Xvfb. The test reads the updated graphics buffers. Godot's dummy headless driver cannot verify those writes.
+The import already converts the colours of the packed models, see [bake.gd](../game/inspection/bake.gd). This test covers the conversion of a source file. Run it with a graphics display or a virtual one such as Xvfb. The test reads the updated graphics buffers. Godot's dummy headless driver cannot verify those writes.
 
 ```sh
-godot4.8 --path game --rendering-method gl_compatibility --audio-driver Dummy -s inspection/check_pigment.gd -- --all
+godot4.8 --path game --rendering-method gl_compatibility --audio-driver Dummy -s inspection/check_pigment.gd -- --raw --all
 ```
 
