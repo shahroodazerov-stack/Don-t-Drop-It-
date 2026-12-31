@@ -252,14 +252,14 @@ def wonky_fondue():
     fountain = Original(
         224,
         "Bent fountain",
-        "Bent the chocolate cascade across one lip of the brass basin without disturbing the red heater or dial. Solid ribbons drain into a new pool below the fold",
+        "Slumped the chocolate tower towards one lip of the brass basin without disturbing the red heater or dial. A thick spill feeds the pool and shorter runs hang off the rim",
     )
     with at((-0.403, 0.031, 0)):
         fountain.take(pick=range(23))
 
     def bent(v):
         x, y, z = v
-        a = 0.83 * soften((z - 0.482) / 0.843)
+        a = 0.3 * soften((z - 0.482) / 0.843)
         return (
             x * cos(a) + max(0, z - 0.523) * sin(a),
             y - 0.146 * max(0, z - 0.542),
@@ -269,29 +269,33 @@ def wonky_fondue():
     with part("Folds", (-0.403, 0.031, 0.512)), at((-0.403, 0.031, 0)):
         fountain.take(pick=range(23, 44), bend=bent)
         role("Folds", "settle")
-    for j in range(4):
-        y = -0.199 + 0.102 * j
-        p = [
-            (0.57 - j * 0.047, y, 1.239 - j * 0.083),
-            (0.914 - j * 0.11, y, 1.353 - j * 0.146),
-            (0.847 - j * 0.041, y, 0.122),
-            (0.872 - 0.057 * j, y, 0.044),
+    # One thick spill over the low lip, then runs of uneven length that stop short.
+    for j, (a, foot, r) in enumerate(
+        [
+            (-0.38, 0.045, 0.1),
+            (-0.16, 0.045, 0.125),
+            (0.08, 0.045, 0.11),
+            (-0.95, 0.27, 0.05),
+            (-1.35, 0.39, 0.044),
+            (-1.9, 0.2, 0.052),
+            (-2.5, 0.36, 0.046),
+            (0.75, 0.31, 0.05),
         ]
-        curl(p, 0.087 - 0.01 * j, "J743424", k=18, n=10)
-    for j in range(5):
-        a = -1.744 + 0.269 * j
+    ):
         v = V((cos(a), sin(a), 0))
         path = [
             V((-0.403, 0.031, z)) + d * v
             for z, d in [
-                (0.513, 0.402),
-                (0.586, 0.67),
-                (0.497, 0.742),
-                (0.096, 0.78),
-                (0.036, 0.767),
+                (0.56, 0.42),
+                (0.6, 0.63),
+                (0.52, 0.735),
+                ((0.52 + foot) / 2, 0.755 if foot > 0.1 else 0.8),
+                (foot, 0.75 if foot > 0.1 else 0.86),
             ]
         ]
-        curl(path, 0.055 + 0.017 * sin(j), "J743424", n=9)
+        curl(path, r, "J743424", n=10)
+        if foot > 0.1:
+            ell(path[-1], (r * 1.25, r * 1.25, r * 1.6), "J743424", n=10, m=7)
     pool(
         "Cocoa",
         (0.479, -0.312),

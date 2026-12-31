@@ -89,9 +89,9 @@ def drift():
             z += 0.025 * rim0 - 0.062 * shadow
             line.append((x, y, z))
             tint = mix(
-                "92c0d6",
-                "fffefa",
-                min(1, max(0, 0.261 + z * 0.714 + 0.214 * cos(v * 1.213))),
+                "5b9cc6",
+                "f6fbff",
+                min(1, max(0, 0.08 + z * 0.66 + 0.24 * cos(v * 1.213))),
             )
             palette.append(tone(mix(tint, "6798b7", shadow), 1 + 0.049 * rim0))
         patch.append(line)
@@ -474,7 +474,7 @@ def snowball(center, r, col):
                     - 0.008 * cos(6.7 * d.z)
                 )
             )
-            tint.append(mix("88bdda", col, min(1, max(0, 0.784 + 0.626 * d.z))))
+            tint.append(mix("4f93c4", col, min(1, max(0, 0.6 + 0.62 * d.z))))
         local_tint(tint, k)
 
 

@@ -583,9 +583,8 @@ def swan():
                 (0.933, 0.241),
                 (0.802, 0.291),
             ],
-            frost,
-            12,
-            flat=True,
+            "J5fb9d6",
+            32,
         )
         lathe(
             O,
@@ -597,8 +596,7 @@ def swan():
                 (0.779, 0.296),
             ],
             "G8adffe",
-            12,
-            flat=True,
+            32,
         )
         for t in range(21):
             with at(rot=(0, 0, t * T / 21)):
@@ -621,11 +619,10 @@ def swan():
     ]
     skin(
         [
-            [(x * w, y, z + v * h) for x, v in circle(14)]
+            [(x * w, y, z + v * h) for x, v in circle(26)]
             for y, w, h, z in contour[::-1]
         ],
         pale,
-        flat=True,
     )
     # A rising S carved in ten-sided sections with a finer taper down from the crown.
     neck = [
@@ -639,17 +636,16 @@ def swan():
         (0, -0.893, 1.931),
     ]
     taper_curve(
-        neck, [0.213, 0.221, 0.169, 0.137, 0.102, 0.107, 0.138, 0.109], snow, 11, 4
+        neck, [0.213, 0.221, 0.169, 0.137, 0.102, 0.107, 0.138, 0.109], snow, 18, 4
     )
-    ell((0, -0.786, 1.979), (0.142, 0.209, 0.132), snow, (-0.271, 0, 0), n=12, m=8)
+    ell((0, -0.786, 1.979), (0.142, 0.209, 0.132), snow, (-0.271, 0, 0), n=20, m=12)
     with at((0, -0.928, 1.939), rot=(0.46, 0, 0)):
         lathe(
             O,
             [(0.094, -0.036), (0.088, 0.071), (0.038, 0.215), (0.011, 0.247)],
-            "4493ae",
-            8,
+            "2f7fa3",
+            14,
             F,
-            flat=True,
         )
     for s in sides:
         with at(scale=(s, 1, 1)):
@@ -657,7 +653,7 @@ def swan():
             ell((0.141, -0.858, 2.023), 0.008, white, n=7)
             # Broad coverts support a cut fan of separate primaries.
             with at((0.384, 0.02, 0.779), rot=(0.691, 0.2, 0.031)):
-                ell(O, (0.179, 0.612, 0.29), pale, n=12, m=7)
+                ell(O, (0.179, 0.612, 0.29), frost, n=20, m=10)
             for j in range(8):
                 t = j / 7
                 a = V((0.37 - 0.12 * t, 0.218 - 0.561 * t, 0.607 + 0.13 * t))
@@ -682,10 +678,10 @@ def swan():
                         pts.append(
                             [
                                 (0.49 * r * x + 0.084 * (z / h) ** 2, r * y, z)
-                                for x, y in circle(7)
+                                for x, y in circle(10)
                             ]
                         )
-                    skin(pts, [frost, snow, pale][j % 3], flat=True)
+                    skin(pts, ["J6fc4df", snow, frost][j % 3])
                     tube(
                         [p[0] for p in pts],
                         [0.019, 0.016, 0.013, 0.011, 0.003],
@@ -703,7 +699,7 @@ def swan():
                     n=7,
                 )
     edit(
-        "Cut a single arcing neck into a crowned swan with separate primary feathers, hollow gaps and a translucent edge on the floe. Kept the larger frosted facets opaque so the bird reads through the gondola glass"
+        "Cut a single arcing neck into a crowned swan with separate primary feathers, hollow gaps and a translucent edge on the floe. Polished the body smooth, dyed alternate feathers a deeper blue and kept the body opaque so the bird reads through the gondola glass"
     )
 
 
@@ -778,13 +774,31 @@ def deep_space():
             def sag(r):
                 return 0.401 + 0.262 * r * r
 
+            # Back sheet, then twelve sewn gores with a coloured rim band.
             lathe(
                 O,
                 [(r, sag(r) - 0.039) for r in radii]
-                + [(r, sag(r)) for r in radii[::-1]],
-                "f3eee3",
+                + [(r, sag(r) - 0.006) for r in radii[::-1]],
+                "d9d3c4",
                 48,
             )
+            for i in range(12):
+                rows = [
+                    [
+                        (r * cos(a), r * sin(a), sag(r))
+                        for a in [(i + k / 4) * T / 12 for k in range(5)]
+                    ]
+                    for r in radii[:-1]
+                ]
+                surface(rows, "f1e8d2" if i % 2 else "a9c9c6", True)
+                rim = [
+                    [(r * cos(a), r * sin(a), sag(r)) for a in [(i + k / 4) * T / 12 for k in range(5)]]
+                    for r in radii[-2:]
+                ]
+                surface(rim, "d2623e" if i % 2 else "f1e8d2", True)
+                with at(rot=(0, 0, i * T / 12)):
+                    tube([(r, 0, sag(r) + 0.003) for r in radii], 0.011, "5f7d86", n=5)
+            ring((0, 0, sag(1.261) + 0.003), 1.261, 0.012, "5f7d86", n=48, k=5)
             ring((0, 0, sag(1.439) - 0.018), 1.439, 0.048, "4d727f", n=48, k=6)
             for i in range(12):
                 with at(rot=(0, 0, i * T / 12)):

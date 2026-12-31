@@ -32,7 +32,7 @@ def bullion():
                     (x, y, 0.256 + 0.112 * layer),
                     rot=(0, 0, 0.04 * sin(3 * i + 5 * j) if layer >= 2 else 0),
                 ):
-                    c = tone("Hfac654", 0.972 + 0.037 * cos(j + 3 * i + layer))
+                    c = tone("Hffd35a", 0.94 + 0.07 * cos(j + 3 * i + layer))
                     press(
                         O,
                         [
