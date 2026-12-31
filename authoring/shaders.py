@@ -24,22 +24,25 @@ TOURS = ["1,0,9,19,30,33", "1,3000,3003,16,26,41,55", "0,0,24,43", "2,0,12,37,47
 
 
 def squeeze(lists):
-    """Most lines are the same in every program, so a source is a list of [first line, count]."""
-    lines, sources, programs = {}, {}, {}
-    for pairs in lists:
+    """Most paragraphs are the same in every program, so a source is a list of [first one, count]."""
+    parts, sources, programs = {}, {}, {}
+    first = 0
+    for pairs, tour in zip(lists, TOURS):
         for pair in pairs["pairs"]:
             programs[tuple(sources.setdefault(text, len(sources)) for text in pair)] = True
+        if tour[0] == "1":
+            first = len(programs)  # Standard detail. The other settings may come later.
     table = []
     for text in sources:
         runs = []
-        for line in text.split("\n"):
-            at = lines.setdefault(line, len(lines))
+        for part in text.split("\n\n"):
+            at = parts.setdefault(part, len(parts))
             if runs and runs[-1][0] + runs[-1][1] == at:
                 runs[-1][1] += 1
             else:
                 runs.append([at, 1])
         table.append(runs)
-    return {"attributes": lists[0]["attributes"], "lines": list(lines), "sources": table, "programs": list(programs)}
+    return {"attributes": lists[0]["attributes"], "first": first, "parts": list(parts), "sources": table, "programs": list(programs)}
 
 
 def main(godot):

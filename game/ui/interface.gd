@@ -13,6 +13,7 @@ var log_frames:=[]
 var hovered_tip:=""
 var fx:=[]
 var flash:=.0
+var rested:=false
 
 func tick(dt:float) -> void:
     step_ui(dt)
@@ -23,7 +24,9 @@ func tick(dt:float) -> void:
     for i in range(fx.size()-1,-1,-1):
         fx[i].t+=dt
         if fx[i].t>fx[i].life:fx.remove_at(i)
-    queue_redraw()
+    # The gauges read just as well at half the rate, and drawing them is a fifth of a frame.
+    rested=view=="drive" and not rested and dt<.025
+    if not rested:queue_redraw()
 
 func notice(t:String,color:=PINE,duration:=2.29) -> void:
     toast=t

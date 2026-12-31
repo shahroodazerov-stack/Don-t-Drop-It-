@@ -41,7 +41,7 @@ func visit(key:int) -> void:
         while j.d.progress()<stop and j.phase==Journey.DRIVING:
             if hand is Player:hand.read(j.d,1./60.)
             else:hand.read(j.d)
-            j.advance(1./60.,hand.gas,hand.brake,hand.steer,hand.grip,hand.horn)
+            j.advance(1./60.,hand.gas,hand.brake,hand.steer,false,hand.horn)
         j.present(.016)
         await frames(2)
     if j.phase==Journey.DRIVING:

@@ -6,40 +6,50 @@
 const Shaders = {
 	ready: new Map(), // vertex source -> Map(fragment source -> program)
 	known: new Set(),
+	playing: false, // pack.js sets this when the game starts
 	used: 0,
 	missed: 0,
 
-	async open() {
+	// Calls started once the programs for the usual detail setting are under way.
+	async open(started) {
 		try {
-			const { attributes, lines, sources, programs } = await (await fetch('shaders.json', { cache: 'no-cache' })).json();
+			const { attributes, first, parts, sources, programs } = await (await fetch('shaders.json', { cache: 'no-cache' })).json();
 			// Godot later asks the same canvas and receives this very context.
 			const gl = document.getElementById('canvas').getContext('webgl2', attributes);
 			if (!gl) return;
 			gl.getExtension('KHR_parallel_shader_compile');
-			const text = sources.map((runs) => runs.map(([from, count]) => lines.slice(from, from + count).join('\n')).join('\n'));
+			const text = sources.map((runs) => runs.map(([from, count]) => parts.slice(from, from + count).join('\n\n')).join('\n\n'));
+			const raw = {};
+			for (const name of ['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'linkProgram']) raw[name] = gl[name].bind(gl);
 			const made = new Map();
 			const compile = (i, type) => {
 				if (!made.has(i)) {
-					const shader = gl.createShader(type);
-					gl.shaderSource(shader, text[i]);
-					gl.compileShader(shader);
+					const shader = raw.createShader(type);
+					raw.shaderSource(shader, text[i]);
+					raw.compileShader(shader);
 					made.set(i, shader);
 				}
 				return made.get(i);
 			};
-			for (const [vertex, fragment] of programs) {
-				const program = gl.createProgram();
-				gl.attachShader(program, compile(vertex, gl.VERTEX_SHADER));
-				gl.attachShader(program, compile(fragment, gl.FRAGMENT_SHADER));
-				gl.linkProgram(program);
+			Shaders.lend(gl);
+			for (const [n, [vertex, fragment]] of programs.entries()) {
+				// Handing over a source takes a few milliseconds. Leave room for the
+				// progress bar, and later for the game itself.
+				if (n === first) started();
+				if (Shaders.playing) await new Promise((done) => setTimeout(done, 250));
+				else if (n % 6 === 5) await new Promise((done) => setTimeout(done));
+				const program = raw.createProgram();
+				raw.attachShader(program, compile(vertex, gl.VERTEX_SHADER));
+				raw.attachShader(program, compile(fragment, gl.FRAGMENT_SHADER));
+				raw.linkProgram(program);
 				if (!Shaders.ready.has(text[vertex])) Shaders.ready.set(text[vertex], new Map());
 				Shaders.ready.get(text[vertex]).set(text[fragment], program);
 				Shaders.known.add(text[vertex]).add(text[fragment]);
 			}
-			Shaders.lend(gl);
 		} catch (error) {
 			console.warn(error); // Only slower.
 		}
+		started();
 	},
 
 	// Godot keeps its own handles. Each stands for a finished program or for itself.
@@ -52,6 +62,7 @@ const Shaders = {
 			const call = native(name);
 			gl[name] = (program, ...rest) => call(real(program), ...rest);
 		}
+		const create = native('createShader');
 		const source = native('shaderSource');
 		const compile = native('compileShader');
 		const status = native('getShaderParameter');
@@ -66,6 +77,11 @@ const Shaders = {
 			source(shader, shader.text);
 			compile(shader);
 		};
+		gl.createShader = (type) => {
+			const shader = create(type);
+			shader.place = type === gl.VERTEX_SHADER ? 0 : 1;
+			return shader;
+		};
 		gl.shaderSource = (shader, text) => {
 			shader.text = text;
 			shader.waits = Shaders.known.has(text);
@@ -74,7 +90,7 @@ const Shaders = {
 		gl.compileShader = (shader) => shader.waits || compile(shader);
 		gl.getShaderParameter = (shader, name) => (shader.waits && name === gl.COMPILE_STATUS) || status(shader, name);
 		gl.attachShader = (program, shader) => {
-			(program.parts ??= []).push(shader);
+			(program.parts ??= [])[shader.place] = shader;
 			attach(program, shader);
 		};
 		gl.transformFeedbackVaryings = (program, ...rest) => {

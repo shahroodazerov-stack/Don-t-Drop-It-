@@ -20,11 +20,16 @@ function watch() {
 	const gl = WebGL2RenderingContext.prototype;
 	const wrap = (name, note) => {
 		const native = gl[name];
-		gl[name] = function (...args) { note(...args); return native.apply(this, args); };
+		gl[name] = function (...args) { note.apply(this, args); return native.apply(this, args); };
 	};
 	wrap('shaderSource', (shader, text) => { shader.text = text; });
-	wrap('attachShader', (program, shader) => { (program.parts ??= []).push(shader.text); });
+	wrap('attachShader', function (program, shader) {
+		// Vertex source first, whatever the order.
+		(program.parts ??= [])[this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER ? 0 : 1] = shader.text;
+	});
 	wrap('transformFeedbackVaryings', (program) => { program.streams = true; });
+	// Nobody looks at the pictures, and painting them without a graphics card takes minutes.
+	for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) gl[name] = () => {};
 	wrap('linkProgram', (program) => { if (!program.streams) list.pairs.push(program.parts); });
 }
 
@@ -56,5 +61,5 @@ function watch() {
 	}));
 	await browser.close();
 	server.close();
-	process.stdout.write(JSON.stringify(lists));
+	process.stdout.write(JSON.stringify(lists), () => process.exit());
 })().catch((error) => { console.error(error); process.exit(1); });
