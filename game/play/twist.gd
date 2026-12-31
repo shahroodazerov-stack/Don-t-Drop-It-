@@ -33,12 +33,34 @@ const PLAIN := {
     "piano":{"goal":"The brakes are gone. Save the %s","how":"Hit the hay to slow down",
         "lost":["That took a knock!","It won't take another!","So much for the %s"],
         "said":["","It arrived. Mostly.","A few dents add character.","Smooth as you like."]},
+    "fuse":{"goal":"Don't let the %s blow up","how":"Splash through the puddles to cool it",
+        "lost":["That was a warning shot!","One more and it goes!","Three, two, one..."],
+        "said":["","Mostly smoke by now.","A bit singed. Still counts.","Cool as you like."]},
+    "glass":{"goal":"Not one crack in the %s","how":"Every pothole counts. Weave between them",
+        "lost":["Crack!","It is holding by a splinter!","That was the sound of money"],
+        "said":["","It has character now.","Turn that side to the wall.","You could sell it as new."]},
     "ice":{"goal":"Get the %s there before it melts","how":"Stay in the shade of the cloud",
         "lost":["It's dripping!","Is it meant to be that small?","That's a puddle"],
         "said":["","Bring a straw.","A little slimmer. It suits it.","Still frosty."]},
     "bear":{"goal":"Keep the %s nice and calm","how":"The engine upsets it. Let go and coast",
         "lost":["Easy now!","Not happy at all...","That's quite enough of that"],
         "said":["","We'll walk next time.","Only a little fuss.","Calm as anything."]}}
+## What the customer wrote on a freight order.
+const ASKS := {
+    "strap":["The last driver tied it down with string. It is in the lake now.","I have told everybody it is coming. Please let it come.",
+        "It wobbles. It has always wobbled. That is why I love it.","Three straps should do. Two if you are brave.",
+        "My sister said it could not be done. Prove her wrong."],
+    "eggs":["Something has been following the van all week. It looks hungry.","Do not stop to feed it. That is how this started.",
+        "There used to be more of these. Keep an eye on your mirror."],
+    "piano":["The brakes? We were going to mention the brakes."],
+    "fuse":["It ticks. I am sure that is normal.","Please keep it away from candles, sparks and my brother.","If it starts to whistle, find water.",
+        "Insurance would not pick up the phone."],
+    "glass":["The road crew never came back. You will see why.","I can hear a chip from across the street.","It survived two wars and a cat. It can survive you.",
+        "Wrap it in something. Anything."],
+    "ice":["It was twice this size when I ordered it. Please hurry.","The weather lady says sunny. The weather lady is not my friend.",
+        "Find some shade and stay in it."],
+    "bear":["Quiet, please. We only just got everyone settled.","It startles easily. So do I.","Gently does it. Nobody sing."],
+    "fish":["They have been practising all week."],"cake":["Same again, please. We ate the first one."]}
 ## Career jobs with a rule other than the straps, and the animal in a chase.
 const RULES := {5:["piano"],8:["bear"],9:["eggs",1033],10:["bear"],11:["eggs",1039],16:["fish"],19:["ice"],25:["ice"],
     26:["eggs",1057],27:["eggs",1042],28:["eggs",1025],30:["bear"],31:["strap"],33:["eggs",1035],36:["eggs",1049],43:["eggs",1058],
@@ -97,6 +119,15 @@ func _init(drive) -> void:
             var side:=-signf(turn) if absf(turn)>.02 else (1. if hay.size()%2 else -1.)
             hay.append({"s":a,"x":LANE*.7*side,"hit":false})
             a+=21.
+    elif kind in ["fuse","glass"]:
+        # Puddles to drive through, or holes to drive around. Never twice in the same place.
+        rng.seed=int(d.job.seed)
+        var side:=1. if rng.randf()<.5 else -1.
+        while a<b+10.:
+            if not (kind=="glass" and absf(d.route.bend(a))>.035 or d.route.is_bridge(a) or d.route.road(a).id in d.Course.TUNNELS):
+                hay.append({"s":a,"x":side*rng.randf_range(.75 if kind=="fuse" else .4,1.)*LANE,"hit":false})
+            if rng.randf()<.72:side=-side
+            a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
     reset()
 
 func reset() -> void:
@@ -128,6 +159,8 @@ static func rule(job:Dictionary) -> Array:
     match str(job.kind):
         "bear","live":return ["bear"]
         "cold":return ["ice"]
+        "hot":return ["fuse"]
+        "glass":return ["glass"]
     if int(job.key)>=1000 and job.family=="edible":return ["eggs",PESTS[job.zone]]
     return ["strap"]
 
@@ -206,6 +239,8 @@ func step(dt:float) -> void:
         "eggs":_eggs(dt)
         "piano":_piano()
         "ice":_ice(dt)
+        "fuse":_fuse(dt)
+        "glass":_glass()
     if d.state==d.RUNNING and l.lost:
         l.settle()
         if kind=="piano":
@@ -299,6 +334,37 @@ func _piano() -> void:
             d.grace=0.
             drop("knock")
             return
+
+## The spots on the road that the nose has just reached. Each one counts once.
+func _reached(reach:float) -> Dictionary:
+    for spot in hay:
+        if spot.hit or d.s+d.nose<spot.s:continue
+        spot.hit=true
+        spot["on"]=absf(d.x-spot.x)<d.width*.5+reach and not d.airborne
+        return spot
+    return {}
+
+func _fuse(dt:float) -> void:
+    if d.v>.5 or melt>0.:melt+=dt*.17*level
+    var pool:=_reached(.45)
+    if pool and pool.on:
+        melt=maxf(0.,melt-.5)
+        pay(3.,"Splash")
+        d.emit("puddle",pool)
+    if melt>=1.:
+        melt=.25
+        d.grace=0.
+        drop("bang")
+
+func _glass() -> void:
+    var hole:=_reached(-.4+.3*level)
+    if not hole:return
+    if not hole.on:
+        pay(3.,"Dodged")
+        return
+    d.emit("pothole",hole)
+    d.pitch_rate-=.45
+    if d.v>5.:drop("crack")
 
 func _ice(dt:float) -> void:
     if d.v>.5 or cloud.x>d.route.start+2.:

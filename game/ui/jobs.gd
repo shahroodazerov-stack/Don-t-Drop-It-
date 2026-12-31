@@ -308,8 +308,8 @@ func _ticket() -> void:
     badge(summary+Vector2(395.,0.),_tag_line(job),"",174.,hue,IVORY,21)
     var top:=p+Vector2(43.,463.)
     if job.get("twist",""):
-        paragraph(Twists.words(job,"goal")+".",center+Vector2(0.,452.),430.,27,COCOA,.5)
-        paragraph(Twists.words(job,"how"),center+Vector2(0.,508.),440.,20,PINE,.5)
+        text_at(Twists.words(job,"goal"),center+Vector2(0.,470.),30,COCOA,.5,452.)
+        text_at(Twists.words(job,"how"),center+Vector2(0.,514.),21,PINE,.5,452.,true)
     else:
         var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
         for k in 3:
@@ -325,7 +325,8 @@ func _ticket() -> void:
         stamp(job.reward,p+Vector2(447.,596.),Vector2(79.,73.))
         text_at("Earned" if medals else "Prize",p+Vector2(366.,600),22,COCOA,1.,87.)
     else:
-        text_at("Open freight",p+Vector2(466.,600.),20,PINE,1.,161.,true)
+        var record:=int(courier.scores.get(job.key,{}).get("tip",0))
+        if record:text_at("Best tip %d"%record,p+Vector2(466.,600.),22,PINE,1.,190.)
     var at:=Vector2(lerpf(receipt.end.x,w,.5),79.)
     var right_len:=minf(w-receipt.end.x-52.,690.)
     var cargo_label:String=host.board.label(job.cargo)

@@ -46,6 +46,11 @@ func read(d,dt:float) -> void:
         "ice":
             aim=t.cloud.y
             top=minf(top+1.,d.v+(t.cloud.x-d.s)*1.2)
+        "fuse","glass":
+            for spot in t.hay:
+                if spot.hit or spot.s-d.s-d.nose>24.:continue
+                aim=spot.x if t.kind=="fuse" else (0. if absf(spot.x)>d.width*.5+.5 else clampf(spot.x-signf(spot.x)*(d.width*.5+.5),-1.9,1.9))
+                break
         "piano":
             for bale in t.hay:
                 if bale.s>d.s+1. and not bale.hit:

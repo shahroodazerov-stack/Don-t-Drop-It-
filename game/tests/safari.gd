@@ -55,7 +55,7 @@ func test_album()->void:
         if not expect(game.view=="loading","pickup"):return
         game.journey.skip()
         if not expect(game.journey.phase==Journey.DRIVING,"road"):return
-        game.pilot=Pilot.new()
+        game.pilot=Hand.new("sharp")
         var j:=game.journey
         var list:=j.houses.shore.exhibits
         for tick in 2400:

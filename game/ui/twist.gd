@@ -46,7 +46,7 @@ func gauges(dt:float) -> void:
 func _thing(kind:String,index:int,p:Vector2,r:float,have:bool) -> void:
     # Only the originals have their own drawings. Everybody else is the load itself.
     var job:Dictionary=host.journey.job
-    if kind in ["eggs","piano","ice","bear"] and job.cargo not in [264,230,337,1021]:
+    if kind in ["eggs","piano","ice","bear","fuse","glass"] and job.cargo not in [264,230,337,1021]:
         stamp(job.cargo,p,Vector2.ONE*r*2.7,Color.WHITE if have else Color(.1,.12,.16,.5),false)
         return
     var tint:=IVORY if have else trim(IVORY,.2)
@@ -105,7 +105,7 @@ func _driving() -> void:
     var card:=Rect2(Vector2(24.,22.),Vector2(196.,66.))
     board(card,15.,INK,BLACK,3.)
     # Maple's sleep and the swan's cold run out in front of the player.
-    var used:=d.load_state.heat if t.kind=="bear" else (fposmod(t.melt*Rules.FULL,1.) if t.kind=="ice" else -1.)
+    var used:=d.load_state.heat if t.kind=="bear" else (fposmod(t.melt*Rules.FULL,1.) if t.kind=="ice" else (minf(t.melt,1.) if t.kind=="fuse" else -1.))
     _things(t,card.position+Vector2(42.,33. if used<.0 else 27.),18.,56.,t.left)
     if used>=.0:bar(Rect2(card.position+Vector2(20.,50.),Vector2(156.,9.)),1.-used,SKY if used<.6 else FLAME,BLACK,STEEL)
     var purse:=Vector2(250.,55.)
@@ -118,7 +118,7 @@ func _driving() -> void:
         var since:=1.5-tip_time
         var pop:=lerpf(1.35,1.,smoothstep(.0,.16,since))*(.86+.07*t.chain)
         var fade_out:=smoothstep(.0,.35,tip_time)
-        text_at(tip_note,Vector2(mid+215.,h*.5-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.2*maxi(t.chain-1,0)),fade_out),.5,360.,false,7,trim(COCOA,fade_out))
+        text_at(tip_note,Vector2(mid+250.,h*.47-46.*(1.-exp(-3.*since))),roundi(36.*pop),trim(SUN.lerp(FLAME,.2*maxi(t.chain-1,0)),fade_out),.5,360.,false,7,trim(COCOA,fade_out))
     if t.chain>1:_chain(t,purse+Vector2(150.,0.))
     _road_line(d,t)
     _corner("pause",Vector2(w-56.,57.),0)
@@ -186,6 +186,15 @@ func _nudge(d:Drive,t:Rules) -> void:
         var gap:=t.cloud-Vector2(d.s,d.x)
         text="Back into the shade"
         icon="up" if gap.x>Rules.SHADE.y*.6 else ("down" if gap.x< -Rules.SHADE.y*.6 else ("right" if gap.y>.0 else "back"))
+    elif t.kind=="fuse" and t.melt>.5 or t.kind=="glass":
+        for spot in t.hay:
+            var gap:float=spot.s-d.s-d.nose
+            if spot.hit or gap<0.:continue
+            var off:float=spot.x-d.x
+            if gap>26. or t.kind=="fuse" and absf(off)<1.2 or t.kind=="glass" and absf(off)>d.width*.5+.2:break
+            text="Into the puddle" if t.kind=="fuse" else "Pothole!"
+            icon="right" if (off>0.)==(t.kind=="fuse") else "back"
+            break
     elif t.kind=="eggs" and t.goose>-INF and d.s+d.tail-t.goose<4. and t.full<=.0:
         text="Honk   "+host.key_name("horn") if t.honk_wait<=.0 else "Faster!"
         icon="sound"

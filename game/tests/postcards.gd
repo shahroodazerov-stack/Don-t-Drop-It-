@@ -88,7 +88,7 @@ func test_album()->void:
             game._process(.075)
         if not expect(game.view=="loading","start job"):return
         game.journey.skip()
-        game.pilot=Pilot.new()
+        game.pilot=Hand.new("sharp")
         advance(7.7)
         game.command("photo")
         advance(.35)

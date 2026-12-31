@@ -2,7 +2,7 @@
 ## and somebody practised usually gets it all. Prints rows for play/levels.gd.
 ## godot --headless --path game -s res://tests/level.gd -- part parts [job,job]
 extends "res://tests/handmade.gd"
-const RANGE:={"strap":[.5,4.5],"bear":[.5,3.],"piano":[.3,1.7],"eggs":[.55,1.25],"ice":[.4,3.]}
+const RANGE:={"strap":[.5,4.5],"bear":[.5,3.],"piano":[.3,1.7],"eggs":[.55,1.25],"ice":[.4,3.],"fuse":[.5,3.],"glass":[.2,2.4]}
 
 func score(d:Drive,level:float) -> Array:
     d.twist.level=level

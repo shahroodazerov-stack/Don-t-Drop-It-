@@ -52,13 +52,15 @@ Every job has three things to save, and every one that arrives is a star. Losing
 | Something edible | An animal is after it. Stay ahead and honk to scare it |
 | Runaway trucks | No brakes. Hit the hay to slow down |
 | Ice and ice cream | Keep it in the shade of the cloud |
+| Hot and explosive loads | They heat up. Splash through puddles to cool them |
+| Glass and china | Weave between the potholes |
 | The aquarium | The fish jump. Drive under the ring to catch them |
 
 The tip is the score to beat. Saves, slides, close shaves and stamps each add to it. Do the next one within a few seconds and it is worth more, up to five times as much. Losing something breaks the chain and costs a quarter of the tip.
 
 Top tips, purchases, settings and keepsakes save locally. Finish four jobs in a district to open the next. The seventh district ends with a delivery to the launch pad.
 
-![The two toppers, their full-size counterparts and the three-star receipt](play/wedding.jpg)
+![The two toppers, their full-size counterparts and the receipt](play/wedding.jpg)
 
 ## Change what you carry
 

@@ -44,7 +44,7 @@ func ready_to_go() -> bool:
         if game.view!="loading":break
         game._process(.05)
     if not expect(game.view=="drive","road"):return false
-    game.pilot=Pilot.new()
+    game.pilot=Hand.new("sharp")
     return true
 
 func seek(p:float) -> bool:

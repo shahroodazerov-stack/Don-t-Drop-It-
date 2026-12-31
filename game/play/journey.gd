@@ -548,11 +548,20 @@ func _station_view(stop:Dock,fraction:float) -> void:
 
 func _aftermath() -> void:
     var u:=smoothstep(.0,.8,seconds)
-    var away:=(twist.focus-d.frame.origin).dot(d.frame.basis.x)
-    var side:=1. if away>0. else -1.
-    var eye:=twist.focus+d.frame.basis*Vector3(side*3.4,1.5,-4.6)
-    eye.y=maxf(eye.y,earth.elevation(eye)+.7)
-    camera.set_shot(camera_home.origin.lerp(eye,u),look_at_home.lerp(twist.focus,u),lerpf(aperture,42.,u))
+    var away:=twist.focus-d.frame.origin
+    var side:=1. if away.dot(d.frame.basis.x)>0. else -1.
+    # From across the road and just ahead, so neither the truck nor the bushes get between.
+    var s:=d.s+away.dot(route.tangent(d.s))+1.6
+    var fixed:bool=route.is_bridge(s) or route.road(s).id in Course.TUNNELS
+    var size:float=twist.loose[-1].half.length() if twist.loose else .8
+    var room:=route.width(s)+(-1.1 if fixed else -.4)
+    var eye:=route.at(s,side*room)
+    var gap:=(eye-twist.focus).slide(Vector3.UP).length()
+    # Bridges are narrow. Step back along the deck, not through the railing.
+    var want:=4.6+size*.9
+    if gap<want:eye=route.at(s+sqrt(want*want-gap*gap),side*room)
+    eye.y=maxf(twist.focus.y+.8+size*.25,earth.elevation(eye)+.7)
+    camera.set_shot(camera_home.origin.lerp(eye,u),look_at_home.lerp(twist.focus,u),lerpf(aperture,46.,u))
 
 func _failure_view() -> void:
     var t:=minf(1.,seconds/1.65) if phase==SPILL else 1.
