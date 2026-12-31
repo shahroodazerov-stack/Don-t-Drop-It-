@@ -62,9 +62,17 @@ const ASKS := {
     "bear":["Quiet, please. We only just got everyone settled.","It startles easily. So do I.","Gently does it. Nobody sing."],
     "fish":["They have been practising all week."],"cake":["Same again, please. We ate the first one."]}
 ## Career jobs with a rule other than the straps, and the animal in a chase.
-const RULES := {5:["piano"],8:["bear"],9:["eggs",1033],10:["bear"],11:["eggs",1039],16:["fish"],19:["ice"],25:["ice"],
-    26:["eggs",1057],27:["eggs",1042],28:["eggs",1025],30:["bear"],31:["strap"],33:["eggs",1035],36:["eggs",1049],43:["eggs",1058],
-    46:["bear"],50:["bear"]}
+const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],6:["glass"],8:["bear"],9:["eggs",1033],10:["bear"],11:["eggs",1039],12:["fuse"],14:["bear"],16:["fish"],17:["glass"],19:["ice"],25:["ice"],
+    26:["eggs",1057],27:["glass"],28:["eggs",1025],30:["bear"],31:["strap"],33:["eggs",1035],36:["eggs",1049],37:["glass"],43:["eggs",1058],
+    44:["strap"],46:["bear"],48:["fuse"],50:["bear"]}
+## Jobs that borrow a rule but not its words.
+const OWN := {
+    1:{"goal":"Don't spill the milk","how":"Every pothole spills some. Weave between them",
+        "lost":["There goes a pint!","The cats are following us!","No use crying over it"],
+        "said":["","Black coffee it is, then.","Enough for porridge.","Full to the brim."]},
+    6:{"goal":"Bring the cello with all four strings","how":"Every pothole costs a string. Weave between them",
+        "lost":["There goes the A!","That was the G!","Four strings, none of them attached"],
+        "said":["","A very short concert.","We'll skip the high part.","In tune. How?"]}}
 const PESTS := [1023,1033,1061,1025,1049,1058,1035]
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
@@ -167,6 +175,7 @@ static func rule(job:Dictionary) -> Array:
 ## Every line a job can say. Maple, the goose and the cake have their own.
 static func words(job:Dictionary,key:String):
     var own:bool=job.cargo in {"cake":[210],"bear":[1021],"fish":[303],"eggs":[264],"piano":[230],"ice":[337]}.get(job.twist,[])
+    if OWN.has(int(job.key)):return OWN[int(job.key)][key]
     if own:return TEXT[job.twist][key]
     var name0:String=job.pest_name if job.twist=="eggs" else job.load_name
     var line=PLAIN[job.twist][key]

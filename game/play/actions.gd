@@ -23,7 +23,7 @@ func edit_search(enable:bool) -> void:
     search_input.show()
     if ui.buttons.has("search"):
         var area:Rect2=ui.buttons.search
-        search_input.position=area.position*ui.ui_scale
+        search_input.position=ui.to_screen(area.position)
         search_input.size=area.size*ui.ui_scale
     search_input.text=query
     search_input.caret_column=query.length()
@@ -272,7 +272,8 @@ func command(tag:String) -> void:
     var id:=int(value)
     match tag.get_slice(".",0):
         "start":
-            home()
+            if profile.scores.is_empty():activate_order(0,"garage",true) # first launch goes straight to the cake
+            else:home()
             mix.play(&"ready",-8.)
         "back","cancel","apply":go_back()
         "quit":confirm("quit")

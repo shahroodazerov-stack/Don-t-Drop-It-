@@ -81,6 +81,8 @@ func run() -> void:
     if await wait_for("opening"):
         await play_for(.57)
         press(KEY_ENTER)
+        verify(game.view=="packing","first launch drives")
+        game.home()
         if await wait_for("garage"):
             await play_for(.5)
             press(KEY_ENTER)

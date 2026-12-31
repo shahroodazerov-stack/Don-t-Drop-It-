@@ -19,7 +19,7 @@ func _input(event:InputEvent) -> void:
         _pad_button(event.button_index)
     elif event is InputEventMouseButton:
         if event.device==InputEvent.DEVICE_ID_EMULATION:return
-        var p:Vector2=event.position/ui.ui_scale
+        var p:Vector2=ui.to_page(event.position)
         if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
             var step:=-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1
             if view in ORBIT_SCREENS:
@@ -29,14 +29,14 @@ func _input(event:InputEvent) -> void:
             _pointer(p,event.pressed,event.button_index==MOUSE_BUTTON_RIGHT)
     elif event is InputEventMouseMotion:
         if event.device==InputEvent.DEVICE_ID_EMULATION:return
-        _move(event.position/ui.ui_scale)
+        _move(ui.to_page(event.position))
     elif event is InputEventScreenTouch:
         if event.device==InputEvent.DEVICE_ID_EMULATION:return
         touch_active=true
-        _touch(event.index,event.position/ui.ui_scale,event.pressed,event.canceled)
+        _touch(event.index,ui.to_page(event.position),event.pressed,event.canceled)
     elif event is InputEventScreenDrag:
         if event.device==InputEvent.DEVICE_ID_EMULATION:return
-        var p:Vector2=event.position/ui.ui_scale
+        var p:Vector2=ui.to_page(event.position)
         if event.index==touch_owner:_move(p)
         elif event.index in bindings.touches:bindings.touches[event.index]=_drive_button(p)
     elif event is InputEventMagnifyGesture and view in ORBIT_SCREENS:

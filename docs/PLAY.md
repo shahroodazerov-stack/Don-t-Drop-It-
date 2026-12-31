@@ -41,6 +41,10 @@ Stop at closed crossings. Pass animals slowly.
 
 **Training** helps with steering and slows for corners. **Classic** helps follow the road. **Manual** leaves cornering to you. Find these in Settings → Driving.
 
+On a phone, steer with the left thumb and drive with the right. The buttons keep clear of the camera notch.
+
+![The milk round on a phone, with the steering arrows and pedals](play/phone.jpg)
+
 ## One rule each
 
 Every job has three things to save, and every one that arrives is a star. Losing one never stops the run, losing the last one does. Then let go of the gas and press it again, or tap anywhere, and you are straight back at the start. The flag shows your best distance.
@@ -81,7 +85,7 @@ The ticket says which rule a job has. If a job needs special equipment the garag
 
 Select the truck or open **Vehicle shed** to change vehicles. The Workshop Special has a choice of beds and engines. The Bluebell can tow trailers. The workshop shows available parts for your current truck. You can try out springs, restraints and other tools, see which ones affect speed, grip or balance, then choose a paint colour. Visit the trophy shelf to display a keepsake.
 
-Open the model gallery to browse all **1,500** pieces, rotate them, try moving parts and take pictures. The album keeps photos from the gallery and the road. In photo mode, drag to orbit and use the wheel to zoom. The shutter hides the interface for the saved frame.
+Open the toy box to browse all **1,500** pieces, rotate them, try moving parts and take pictures. The album keeps photos from the toy box and the road. In photo mode, drag to orbit and use the wheel to zoom. The shutter hides the interface for the saved frame.
 
 | | |
 |---|---|
