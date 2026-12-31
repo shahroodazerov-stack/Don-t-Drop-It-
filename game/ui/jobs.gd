@@ -36,12 +36,13 @@ func _pinned_board() -> void:
     var open:=player.open(zone)
     var special:=zone==Board.SPECIAL_PAGE
     var cards:Array=[host.board.orders[0]]+host.board.specials if special else host.board.orders.slice(zone*8,zone*8+8)
+    var arriving:=_leaf(zone,Board.REGIONS.size())*17.
     for i in cards.size():
         var col:=i%(3 if special else 4)
         var row:=i/(3 if special else 4)
         var x:=(col-1.)*332. if special else (col-1.5)*274.
         var center:=home+Vector2(x,-107.+row*225.)
-        _order_photo(cards[i],i,center,hue,open,special)
+        _order_photo(cards[i],i,center+arriving,hue,open,special)
     var local:=player.count(zone)
     var meter:="%d of 8 delivered"%local
     if special:

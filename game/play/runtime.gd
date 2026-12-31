@@ -14,6 +14,7 @@ const Journey:=preload("res://play/journey.gd")
 const Gallery:=preload("res://play/gallery.gd")
 const Mixer:=preload("res://audio/mixer.gd")
 const Bank:=preload("res://audio/bank.gd")
+const Border:=preload("res://play/print_border.gd")
 const Paper:=preload("res://ui/interface.gd")
 const STEP:=1./60.
 const PAUSED:=["settings","pause","help","photo","confirm","credits","licenses"]
@@ -86,7 +87,14 @@ var lesson:=0
 var capture_key:=""
 var confirm_for:=""
 var resume_screen:=""
-var hide_ui:=false
+var framed_print:=false
+var border:Border
+var hide_ui:=false:
+    set(value):
+        hide_ui=value
+        if value and framed_print and view=="photo":
+            _print_frame(profile.safari.framed(journey.camera,journey.earth))
+        elif not value:_clear_frame()
 var shutter:=false
 var album:=preload("res://play/postcards.gd").new()
 var radio_last:=&"first_light"
@@ -126,6 +134,17 @@ func _ready() -> void:
     _resized()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     _boot_options()
+
+func _print_frame(creature:int) -> void:
+    if view!="photo" or not framed_print or border:return
+    border=Border.new()
+    overlay.add_child(border)
+    border.compose(self,creature)
+
+func _clear_frame() -> void:
+    if border:
+        border.free()
+        border=null
 
 func _boot_options() -> void:
     touch_mode=DisplayServer.is_touchscreen_available() and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))

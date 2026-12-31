@@ -43,10 +43,51 @@ func sample(d:Drive, rig:Rig, fps:int, amount:float, comfort:float) -> Vector3:
     camera.free()
     return at_tenth
 
+## Even on a perfectly centred approach the driver needs to see a
+## cooling pool over the launch rig. Cargo view can use the rising jet.
+func clearance(db:Library,depot:Depot,job:Dictionary) -> void:
+    var spec:=depot.resolve(job,Depot.Factory,true)
+    var road:=Course.new(db,job,spec)
+    var d:=Drive.new(road,depot.tune(job,spec),Drive.CLASSIC)
+    d.v=16.
+    var rig:=Rig.new()
+    # Outer bounds of the standard rocket and trailer in metres.
+    rig.front=4.4
+    rig.rear=-14.6
+    rig.height=4.
+    rig.width=7.1
+    rig.handmade=true
+    var camera:=Camera.new()
+    expect(d.twist.wide_fuse and not d.twist.hay.is_empty(),"No launch pools to aim for in job %d"%job.key)
+    for mode in 3:
+        camera.mode=mode
+        var clear:=INF
+        var bottom:=-INF
+        for pool in d.twist.hay:
+            d.x=pool.x
+            d.s=pool.s-d.axles.x-1.3*d.v
+            d._pose(1./60.,true)
+            camera.chase(d,rig,0.,false,true)
+            var local:=d.frame.affine_inverse()
+            var eye:=local*camera.position
+            var target:=road.at(pool.s,pool.x)+Vector3.UP*(2. if mode==2 else .1)
+            var aim:=local*target
+            var ray:=eye.lerp(aim,inverse_lerp(eye.z,aim.z,rig.front))
+            clear=minf(clear,ray.y-rig.height)
+            var rear:=camera.transform.affine_inverse()*d.frame*Vector3(0.,.8,rig.rear)
+            bottom=maxf(bottom,rear.y/rear.z/tan(deg_to_rad(camera.fov*.5)))
+        expect(clear>.1,"View %d masks a pool with 1.3 seconds left to steer in job %d"%[mode,job.key])
+        expect(bottom<.95,"View %d cuts off the rear bumper in job %d"%[mode,job.key])
+    camera.free()
+    rig.free()
+
 func _init() -> void:
     var db:=Library.new()
     var depot:=Depot.new(db)
-    var job:Dictionary=Board.new(db,depot).orders[0]
+    var board:=Board.new(db,depot)
+    clearance(db,depot,board.orders[55])
+    clearance(db,depot,board.all[1386])
+    var job:Dictionary=board.orders[0]
     var spec:=depot.resolve(job,Depot.Factory,true)
     var road:=Course.new(db,job,spec)
     var d:=Drive.new(road,depot.tune(job,spec),Drive.CLASSIC)

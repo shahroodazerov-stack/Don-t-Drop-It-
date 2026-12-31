@@ -123,9 +123,11 @@ func shutter_release() -> void:
         number+=1
     shutter=true
     ui.hide()
+    _print_frame(creature)
     await RenderingServer.frame_post_draw
     var picture:=get_viewport().get_texture().get_image()
-    var saved:=picture.save_png(filename)
+    _clear_frame()
+    var saved:=picture.save_png(filename) if picture and not picture.is_empty() else ERR_UNAVAILABLE
     ui.show()
     shutter=false
     if saved==OK:
@@ -383,6 +385,10 @@ func command(tag:String) -> void:
             if qa:return
             if DirAccess.make_dir_recursive_absolute(folder)!=OK or OS.shell_show_in_file_manager(folder,false)!=OK:
                 ui.notice("Saved in "+folder,Paper.SEA,6.)
+        "frame_photo":
+            if view=="photo":
+                framed_print=not framed_print
+                mix.varied(&"page",-9.)
         "snap":shutter_release()
         "hide":
             ui.toast=""

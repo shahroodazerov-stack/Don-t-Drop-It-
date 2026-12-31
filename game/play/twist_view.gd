@@ -13,6 +13,8 @@ const Coin := preload("res://play/coin.gd")
 const Contact := preload("res://play/contact.gd")
 const Spring := preload("res://play/spring.gd")
 const GRAVITY := 13.
+const JET_DROPS := 32
+const SPLASH_DROPS := 6 ## at each end of the jet
 const CLOSED := [5,9,14,18,83,91]
 const ICING := [Color("fff5e4"),Color("f79bb0"),Color("fff5e4"),Color("f3d293")]
 const YOLKS := [Color("ffc93c"),Color("fff3d6"),Color("ffb52e")]
@@ -35,6 +37,7 @@ var goose_run:=0.
 var cloud:Node3D
 var shade:Node3D
 var ring:Node3D
+var shower:MultiMesh
 var bales:Array[Node3D]=[]
 var cones:Array[Node3D]=[] ## one beside each pothole, seen long before the hole is
 var flag:Node3D
@@ -92,7 +95,10 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
             ring=_ring(.78,.12,Color("ffe04d"))
             ring.hide()
         "fuse":
-            ring=_ring(1.15,.09,Color("7fe3ff"))
+            if t.wide_fuse:
+                ring=_ring(1.53,.21,Color("98edff"))
+                _make_shower()
+            else:ring=_ring(1.15,.09,Color("7fe3ff"))
             for pool in t.hay:
                 var water:=_splat(Twist.POOL_RADIUS,Color("3d9cc6"))
                 (water.material_override as StandardMaterial3D).roughness=.06
@@ -171,10 +177,11 @@ func _treasure() -> void:
         var width:=rng.randf_range(1.93,4.48)+maxf(.0,rig.width-2.1)*.53
         gusts.append(Vector3(width*side,rng.randf_range(.47,3.26),i+rng.randf()))
 
-func _many(mesh:Mesh,count:int) -> MultiMesh:
+func _many(mesh:Mesh,count:int,colours:=false) -> MultiMesh:
     var item:=MultiMeshInstance3D.new()
     var batch:=MultiMesh.new()
     batch.transform_format=MultiMesh.TRANSFORM_3D
+    batch.use_colors=colours
     batch.mesh=mesh
     batch.instance_count=count
     item.multimesh=batch
@@ -413,6 +420,48 @@ func _ring(radius:float,thick:float,hue:Color) -> MeshInstance3D:
     item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(item)
     return item
+
+## A cooling jet rises high enough to see over the rocket. One batch
+## serves the whole route, always over the currently marked pool.
+func _make_shower() -> void:
+    var drop:=SphereMesh.new()
+    drop.radius=1.
+    drop.height=2.
+    drop.radial_segments=7
+    drop.rings=4
+    var tint:=_flat(Color.WHITE)
+    tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    tint.vertex_color_use_as_albedo=true
+    drop.material=tint
+    shower=_many(drop,JET_DROPS+2*SPLASH_DROPS,true)
+    for i in shower.instance_count:
+        var foam:=i%5==0 if i<JET_DROPS else i%2==0
+        shower.set_instance_color(i,Color("edffff") if foam else Color("3bd6fa"))
+
+## Stretch each drop along its velocity. The same gravity shapes
+## the continuous arch and the shorter splashes at the waterline.
+func _droplet(i:int,start:Vector3,reach:Vector3,life:float,phase:float,radius:float) -> void:
+    var u:=fposmod(clock/life+phase,1.)
+    var rise:=.5*GRAVITY*life*life
+    var pos:=start+reach*u+Vector3.UP*rise*u*(1.-u)
+    var flow:=reach+Vector3.UP*rise*(1.-2.*u)
+    var size:=Vector3(radius,radius,radius+.021*flow.length())
+    var basis:=Basis.looking_at(flow,Vector3.BACK,true).scaled_local(size)
+    shower.set_instance_transform(i,ring.transform*Transform3D(basis,pos))
+
+func _spray() -> void:
+    shower.visible_instance_count=shower.instance_count if ring.visible else 0
+    if not ring.visible:return
+    var source:=Vector3(-1.45,0.,0.)
+    for i in JET_DROPS:
+        var foam:=i%5==0
+        var offset:=Vector3(.11 if i%2 else -.11,.16,.11) if foam else Vector3.ZERO
+        _droplet(i,source+offset,-2.*source,1.35,float(i)/JET_DROPS,.10 if foam else .155)
+    for i in SPLASH_DROPS:
+        var phase:=float(i)/SPLASH_DROPS
+        var reach:=Vector3(.56 if i%2 else -.56,.0,.64 if i%3==0 else -.84)
+        _droplet(JET_DROPS+i,source,reach,.54,phase,.125)
+        _droplet(JET_DROPS+SPLASH_DROPS+i,-source,-reach,.63,phase+.25,.14)
 
 func _cloud() -> Node3D:
     var puff:=Node3D.new()
@@ -848,6 +897,7 @@ func draw(dt:float,driving:bool) -> void:
         var spot:=t.next_spot()
         ring.visible=not spot.is_empty()
         if ring.visible:ring.transform=d.route.frame(spot.s,spot.x).translated_local(Vector3.UP*.1)
+        if shower:_spray()
     flag.visible=t.tries>0 and not t.rush and t.best_s>d.route.start+12.
     if flag.visible:
         flag.transform=d.route.frame(t.best_s,d.route.width(t.best_s)-.25)

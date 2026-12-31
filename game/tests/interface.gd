@@ -24,6 +24,12 @@ func run() -> void:
     if expect(game.view=="opening","boot"):
         print("Interface at ",root.size," / page ",Vector2(game.ui.w,game.ui.h))
         frames()
+        var unit:int=game.profile.prefs.unit
+        game.profile.prefs.unit=0
+        expect(game.ui._odometer(16.09344)=="16.1 km","metric odometer")
+        game.profile.prefs.unit=1
+        expect(game.ui._odometer(16.09344)=="10.0 mi","US odometer")
+        game.profile.prefs.unit=unit
         targets()
         lane_hints()
         fish_hints()
@@ -77,7 +83,10 @@ func drive(id:int) -> void:
         advance(.3)
         touch(0,"gas",false)
         expect(game.journey.started and d.v>.0,kind+" touch launch")
-    if id==0:await recovery()
+    if id==0:
+        await pause_menu()
+        await field_trip()
+        await recovery()
     game.home()
 
 func frames() -> void:
@@ -117,6 +126,7 @@ func options() -> void:
         expect(game.profile.prefs.ghost==ghost,"pace switch on")
         await draw()
         expect(game.ui.hot("opt.ghost"),"a mouse can still hover after a touch")
+        await control_pages()
         click("apply")
 
 func tap(tag:String) -> void:
@@ -250,7 +260,7 @@ func sheet() -> void:
                 var p:=area.position+area.size*Vector2(fx,fy)
                 hit=hit and ui.target_at(p)==tag
         expect(hit,"unobstructed "+tag)
-        if game.view in ["garage","jobs","ticket","freight","collection","shelf","shop","fleet"]:
+        if game.view in ["garage","jobs","ticket","freight","collection","shelf","shop","fleet","settings","pause","photo","drive"]:
             var padded:=true
             var radius:=48. if game.view in ["jobs","shop","fleet"] and ui.w<1452. else 56.
             for x in [-radius,.0,radius]:
@@ -458,3 +468,125 @@ func workbench() -> void:
     await draw()
     expect(not service.up and service.stand and not service.stand.visible,"lower the truck before painting")
     game.profile.build.trailer=previous
+
+func control_pages() -> void:
+    var tabs:=game.settings_pages()
+    var ui:=game.ui
+    expect(tabs==(3 if OS.has_feature("mobile") else 4),"platform tab count")
+    expect(("quit" in ui.buttons)==ui.own_window,"only desktop windows have Quit")
+    expect(("tab.3" in ui.buttons)==(tabs==4),"desktop key bindings")
+    expect(("opt.touch" in ui.buttons)==(tabs==4),"keep phone pedals available")
+    sheet()
+    tap("tab.1")
+    await draw()
+    sheet()
+    var before:=float(game.profile.prefs.Master)
+    tap("slider.Master")
+    expect(is_equal_approx(game.profile.prefs.Master,.5),"set volume on the middle of the track")
+    await draw()
+    tap("more.Master")
+    expect(is_equal_approx(game.profile.prefs.Master,.55),"raise volume one step")
+    var area:Rect2=ui.buttons["slider.Master"].grow(-9.)
+    game.slider("slider.Master",area.position.x+area.size.x*before,true)
+    tap("tab.2")
+    await draw()
+    expect(("opt.fullscreen" in ui.buttons)==(tabs==4),"desktop full screen")
+    sheet()
+    if tabs==4:
+        tap("tab.3")
+        await draw()
+        sheet()
+        tap("bind.gas")
+        await draw()
+        expect(game.capture_key=="gas" and ui.buttons.keys()==["cancel"],"capture only the selected key")
+        tap("cancel")
+        await draw()
+        expect(not game.capture_key,"cancel key capture")
+    game.navigate_book(1)
+    await draw()
+    expect(game.settings_tab==0,"wrap to driving from the last tab")
+
+func pause_menu() -> void:
+    tap("pause")
+    await draw()
+    if not expect(game.view=="pause","pause by touch"):return
+    sheet()
+    expect("photo" in game.ui.buttons and "skip" not in game.ui.buttons,"photo during a drive")
+    await photo_tools()
+    tap("settings")
+    await draw()
+    expect(not "credits" in game.ui.buttons and not "quit" in game.ui.buttons,"keep this run in reach")
+    tap("apply")
+    await draw()
+    if not expect(game.view=="pause","return to pause"):return
+    tap("resume")
+    await draw()
+    expect(game.view=="drive","return to the road")
+
+func photo_tools() -> void:
+    tap("photo")
+    await draw()
+    if not expect(game.view=="photo","open camera from pause"):return
+    sheet()
+    expect(not game.framed_print and not game.border,"plain pictures by default")
+    tap("frame_photo")
+    await draw()
+    expect(game.framed_print and not game.border,"save style without covering the controls")
+    tap("hide")
+    await draw()
+    expect(game.hide_ui and game.border and game.ui.buttons.is_empty(),"preview the postcard")
+    var event:=InputEventScreenTouch.new()
+    event.index=13
+    event.position=game.ui.to_screen(game.ui.home)
+    for state in [true,false]:
+        event.pressed=state
+        game._input(event)
+    await draw()
+    expect(not game.hide_ui and not game.border,"tap back to the camera")
+    tap("frame_photo")
+    await draw()
+    expect(not game.framed_print,"return to plain pictures")
+    tap("back")
+    await draw()
+    expect(game.view=="pause","close the camera and stay paused")
+
+## Approach the first wildlife subject on an ordinary delivery. The
+## camera cannot claim a tap intended for the view or pause buttons.
+func field_trip() -> void:
+    var j:=game.journey
+    var guide:=game.profile.safari
+    var found:=0
+    game.pilot=Hand.new("sharp",0)
+    for tick in 500:
+        if j.phase!=Journey.DRIVING:break
+        found=guide.closest(j.houses.shore.exhibits,j.d.s)
+        if found:break
+        game._process(.05)
+    game.pilot=null
+    if not expect(found>0,"wildlife on the wedding route"):return
+    await draw()
+    expect("wild_shot" not in game.ui.buttons,"first delivery stays clear")
+    game.profile.scores[0]={"stars":1,"runs":1}
+    j.rush=true
+    await draw()
+    expect("wild_shot" not in game.ui.buttons,"no safari detour in Rush")
+    j.rush=false
+    game.ui.camera_time=.5
+    await draw()
+    expect("wild_shot" not in game.ui.buttons,"camera label has priority")
+    game.ui.camera_time=.0
+    await draw()
+    sheet()
+    if expect(not game.loan and "wild_shot" in game.ui.buttons,"wildlife on a regular job"):
+        tap("wild_shot")
+        await draw()
+        expect(game.view=="photo" and guide.subject()==found,"focus the advertised subject")
+        sheet()
+        tap("back")
+        await draw()
+        expect(game.view=="drive","continue the delivery")
+        guide.seen[found]="job-0000-photo.png"
+        await draw()
+        expect("wild_shot" not in game.ui.buttons,"only offer unseen subjects")
+        guide.seen.erase(found)
+    game.profile.scores.erase(0)

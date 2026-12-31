@@ -114,6 +114,24 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         aim+=.74*compact*smoothstep(.03,.92,speed)
         aperture+=3.4
         back+=.45
+    if d.twist and d.twist.wide_fuse and not reverse:
+        # Keep the launch lane in view over a long deck. The shallow
+        # chase angle hides a cooling pool directly behind the rocket.
+        elevation+=length*.365
+        if mode==1:
+            elevation+=1.65
+            aim-=.43
+            aperture+=3.
+        elif low:
+            # The cargo camera still favours the load, with room above
+            # it for the approaching shower.
+            aim-=1.25
+            aperture+=16.5
+            back+=.4
+        else:
+            aim-=.68
+            back+=.85
+            aperture+=3.8
     var tight := .0
     for g in route.stretches:
         if int(g.id) not in Course.TUNNELS and int(g.id) not in [652,661]: continue

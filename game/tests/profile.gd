@@ -84,7 +84,56 @@ func _init() -> void:
     again.read()
     verify(Bindings.new(again).assigned==map.assigned,"custom controls retained")
     verify(again.scores==profile.scores and again.build==profile.build,"preserve progress after invalid options")
-    for suffix in ["", ".previous"]:
+    # An old unmarked save still opens. New saves can detect a write cut
+    # immediately after the truck number, before any of the fitted parts.
+    var legacy:=ConfigFile.new()
+    legacy.load(temp)
+    if legacy.has_section_key("valley","revision"):legacy.erase_section_key("valley","revision")
+    if legacy.has_section("end"):legacy.erase_section("end")
+    legacy.save(temp)
+    var imported:=Profile.new(garage,temp)
+    imported.read()
+    verify(imported.save_problem.is_empty() and imported.build==again.build,"Existing career")
+    imported.build.paint=6
+    verify(imported.save(),"New paint")
+    var good:=FileAccess.get_file_as_string(temp)
+    imported.coins+=135
+    imported.build.paint=3
+    verify(imported.save(),"A later journey")
+    var fresh:=FileAccess.get_file_as_string(temp)
+    var cut:=fresh.find("\n",fresh.find("truck=",fresh.find("[garage]")))
+    var stub:=FileAccess.open(temp,FileAccess.WRITE)
+    stub.store_string(fresh.left(cut+1))
+    stub.close()
+    var interrupted:=Profile.new(garage,temp)
+    interrupted.read()
+    verify(interrupted.save_problem.begins_with("Recovered"),"Detect a cut after truck")
+    verify(interrupted.build.paint==6 and interrupted.coins==imported.coins-135,"Keep a whole earlier garage")
+    # Another failed attempt can change the notice. It must not change
+    # which file is safe to rotate into the backup slot.
+    interrupted.save_problem="Couldn’t save. Check free space and folder permissions."
+    verify(interrupted.save(),"Retry after an error")
+    verify(good==FileAccess.get_file_as_string(temp+".previous"),"Preserve the intact backup")
+    # Simulate suspension after rotating the old file but before the new
+    # verified sibling has acquired its final name.
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+    var pending:=FileAccess.open(temp+".write",FileAccess.WRITE)
+    pending.store_string(fresh)
+    pending.close()
+    var resumed:=Profile.new(garage,temp)
+    resumed.read()
+    verify(resumed.coins==imported.coins and resumed.build.paint==3,"Recover the completed write")
+    verify(FileAccess.file_exists(temp) and not FileAccess.file_exists(temp+".write"),"Finish the interrupted rename")
+    verify(resumed.save(),"Save after suspension")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+    pending=FileAccess.open(temp+".write",FileAccess.WRITE)
+    pending.store_string(fresh.left(cut+1))
+    pending.close()
+    var short_write:=Profile.new(garage,temp)
+    short_write.read()
+    verify(short_write.build.paint==6,"Ignore a partial write during recovery")
+    for suffix in ["", ".previous", ".write"]:
+        if not FileAccess.file_exists(temp+suffix):continue
         DirAccess.remove_absolute(ProjectSettings.globalize_path(temp+suffix))
     print("Route and save checks ",checks,". Errors ",errors)
     quit(1 if errors else 0)

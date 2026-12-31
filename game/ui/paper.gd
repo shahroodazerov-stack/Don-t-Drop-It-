@@ -29,6 +29,9 @@ var hint:=""
 var age:=.0
 var view:=""
 var visible_page:=""
+var leaf_index:=-1
+var leaf_side:=.0
+var leaf_time:=.0
 var press_at:=Vector2.ZERO
 var active_overlays:=0
 var action_tip:=""
@@ -44,6 +47,7 @@ var receipts:=[]
 var elapsed:=.0
 
 func new_sheet(key:String,primary:="") -> void:
+    if key!=view:visible_page=""
     age=.0
     view=key
     if via_keys:focus=primary
@@ -56,6 +60,24 @@ func new_sheet(key:String,primary:="") -> void:
     drive_buttons.clear()
     touch_pad.clear()
     queue_redraw()
+
+## A new batch of stamps slides a short way onto the page. The arrows,
+## tabs and search stay put. No movement if the player has turned it off.
+func _leaf(index:int,count:int) -> Vector2:
+    if visible_page!=view:
+        visible_page=view
+        leaf_index=index
+        leaf_side=.0
+    elif index!=leaf_index:
+        var delta:=index-leaf_index
+        leaf_index=index
+        leaf_side=signf(delta)
+        if absi(delta)>count*.5:leaf_side=-leaf_side
+        leaf_time=tm
+    var t:=(tm-leaf_time)*5.5
+    if not leaf_side or t>=1. or count<2 or host.typing:return Vector2.ZERO
+    var ease:=pow(1.-t,3.)-.15*sin(t*PI)
+    return Vector2(leaf_side*ease,-sin(t*PI)*.21)*float(host.profile.prefs.shake)
 
 func step_ui(dt:float) -> void:
     tm+=dt

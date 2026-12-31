@@ -141,8 +141,8 @@ func _driving() -> void:
     _speedometer(d,t.boost>.0)
     round_button("view",Vector2(w-176.,57.),"eye","Change view",33.)
     round_button("pause",Vector2(w-60.,57.),"pause","Pause",35.)
-    if host.loan:_wild_shot(j,d)
-    elif camera_time>.0:
+    _wild_shot(j,d)
+    if camera_time>.0:
         var label:String=["Chase camera","High camera","Cargo camera"][j.camera.mode]
         badge(Vector2(w-155.,133.),label,"eye",245.,TARMAC,IVORY,25)
     if host.touch():_pads(t)
@@ -283,7 +283,8 @@ func _briefing(t:Rules,seconds:float) -> void:
     var rise:=(1.-smoothstep(.0,.24,age))*motion
     var center:=Vector2(mid,142.-15.*rise)
     var title:=t.text("goal")
-    var room:=minf(740.,w-2.*(_caption_width()+48.))
+    var side:=maxf(_caption_width(),288. if "wild_shot" in buttons else .0)
+    var room:=minf(740.,w-2.*(side+48.))
     text_at(title,center,39,trim(IVORY,u),.5,room,false,10,trim(TARMAC,u))
     if not host.profile.prefs.guide:return
     var desc:=t.text("how")
@@ -326,7 +327,9 @@ func _captions() -> void:
     var width:=_caption_width()
     if width<=.0:return
     var text:String=host.journey.audio.caption
-    var pos:=Vector2(w-24.-width*.5,190. if host.loan or camera_time>.0 else 135.)
+    var y:=190. if camera_time>.0 else 135.
+    if "wild_shot" in buttons:y=244.
+    var pos:=Vector2(w-24.-width*.5,y)
     pill(pos,Vector2(width,44.),14.,TARMAC)
     text_at(text,pos,23,IVORY,.5,width-27.,true)
 

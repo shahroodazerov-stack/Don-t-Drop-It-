@@ -31,9 +31,10 @@ func _index(freight:bool) -> void:
     var cols:=4 if freight else 6
     var box:=Rect2(base-Vector2(600.,184.),Vector2(1200.,462.))
     inset(box.grow(7.),18.,board_ink.darkened(.27))
-    _index_grid(box,cols,freight)
     var bottom:=base+Vector2(0.,344.)
     var pages:=ceili(total/float(host.capacity()))
+    box.position+=_leaf(host.page,pages)*10.
+    _index_grid(box,cols,freight)
     page_controls(bottom,239.,host.page,pages)
     if total>1:chip("random" if freight else "surprise",bottom+Vector2(459.,0.),Vector2(289.,68.),"Surprise me","star",BUTTER,COCOA,28)
     if freight:
@@ -171,6 +172,7 @@ func _shelf() -> void:
     var frame:=Rect2(base-Vector2(620.,294.),Vector2(1240.,588.))
     board(frame,22.,NUT,COCOA,9.)
     var capacity:=int(host.capacity())
+    var arriving:=_leaf(host.page,ceili(host.matches.size()/float(capacity)))*9.
     for row in 3:
         var plank:=frame.position+Vector2(17.,185.+row*187.)
         inset(Rect2(plank-Vector2(0.,169.),Vector2(1206.,170.)),12.,Color("653b2e"))
@@ -179,7 +181,7 @@ func _shelf() -> void:
             if offset>=host.matches.size():break
             var id:=int(host.matches[offset])
             var owned:=id in player.prizes
-            var at:=plank+Vector2(102.+col*200.,-85.)
+            var at:=plank+arriving+Vector2(102.+col*200.,-85.)
             var slot:=Rect2(at-Vector2(95.,80.),Vector2(190.,160.))
             var tag:="prize."+str(id)
             var lit:=register(tag,slot)

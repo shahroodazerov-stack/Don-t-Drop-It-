@@ -2,7 +2,7 @@
 extends "res://ui/gauges.gd"
 const FlightPad:=preload("res://play/launch_pad.gd")
 const SETTINGS:=[
-    [["assist","Steering"],["guide","Driving tips"],["camera","Camera"],["unit","Speed in"],
+    [["assist","Steering"],["guide","Driving tips"],["camera","Camera"],["unit","Speed units"],
         ["ghost","Race your best time"],["touch","On-screen pedals"],["rumble","Vibration"],["invert","Invert orbit"]],
     [["Master","Overall volume"],["Music","Music"],["Vehicle","Vehicle"],["Effects","Cargo & effects"],
         ["Environment","Environment"],["Interface","Menu sounds"],["captions","Sound captions"]],
@@ -14,22 +14,22 @@ const LABELS:={
     "graphics":["Low","Standard","High"],"assist":["Training","Classic","Manual"],"camera":["Chase","High","Cargo"],
     "unit":["km/h","mph"],"swivel":["Slow","Normal","Fast"]}
 const DRIVING:=[
-    "Training slows for tight turns. You still steer and brake for traffic.",
-    "Classic helps you follow bends. Brake early and steer towards stamps.",
+    "Training limits your speed and helps you turn. Brake for traffic.",
+    "Classic helps you follow bends. Brake early and steer towards the coins.",
     "Manual leaves every turn to you. Small steering inputs work best."]
 const THUMBS:=[
-    ["next","Steer","Left thumb. Two arrows, one for each way. Short presses keep the load calmer than long ones."],
-    ["up","Go","Right thumb. Let go to roll. Most loads would rather roll through a bend than be driven through it."],
-    ["down","Brake","Just beside it. Brake before the bend, not in it."]]
+    ["Steer","Slide your left thumb between the arrows. Stay near the middle for a gentle turn. Hold an arrow for a tighter one."],
+    ["Go","Hold Go with your right thumb. Let go to coast into a bend and steady your load."],
+    ["Brake","Hold Brake to slow down. At speed, tap it as you steer into a bend. Hold the arrow until the chime, then let go for a kick."]]
 ## Settings that only make sense at a desk.
 const DESK:=["touch","fullscreen"]
 const COURSE_NOTES:=[
-    ["Three things","Every job has three things that can go wrong, and each one you save is a star. Lose the last and the trip is over. Going again is instant."],
-    ["Keep it upright","When the load leans, steer the same way to get back under it. Slow down before a bend and drive off gently."],
-    ["Tricks pay","Tricks pile up coins, and each one in a row multiplies the whole pile. Take a breather and it is safe. Drop something or crash first and it is all over the road."],
-    ["Slide and boost","Tap the brake in a bend to slide. Straighten up for a kick of speed. Five tricks fill the boost: it saves the pile, and nothing falls while it burns."],
-    ["A truck that fits","Try parts on the lift before buying. If a job needs a different truck, you can borrow one for free. Your own build stays in the garage."],
-    ["Find more work","Finish four jobs in a district to unlock the next one. The freight board lets you drive any cargo right away, including the bear, fish and magnet."]]
+    ["Keep all three","Each mark at the top left counts for a star. If you lose the last one, tap the road to try again."],
+    ["Follow the lean","If the cake leans left, steer left to get under it. Carrying glass? Dodge potholes or crawl over them."],
+    ["Bank your tips","Link tricks to multiply your tips. They’re safe after three seconds without a trick. Drop cargo and you lose the combo."],
+    ["Slide and boost","Tap Brake in a bend to slide. Straighten for a kick. Five tricks charge Boost. Use it to bank tips and protect your load."],
+    ["A truck that fits","Try parts on the lift before buying. If a job needs a different truck, borrow one for free. Your own build stays in the garage."],
+    ["Find more work","Finish four jobs in a district to unlock the next one. The freight board lets you take any cargo right away."]]
 
 func _payment() -> void:
     var j:Journey=host.journey
@@ -138,167 +138,237 @@ func _crash() -> void:
     round_button("photo",Vector2(w-59.,61.),"photo","Photo mode",30.)
 
 func _pause() -> void:
-    shade(.53)
     var j:Journey=host.journey
-    var run:=j.phase==Journey.DRIVING
+    var driving:=j.phase==Journey.DRIVING
     var p:=home
-    board(Rect2(p-Vector2(311.,285.),Vector2(622.,570.)),31.,FOAM)
-    ribbon(p-Vector2(0,266),343.,"Paused",SEA,38)
-    text_at(j.job.title,p-Vector2(.0,183.),38,COCOA,.5,543.)
-    var distance_text:="%d m of %d m   •   %s"%[roundi(j.progress*j.route.distance),roundi(j.route.distance),timer(j.d.time,true)]
-    text_at(distance_text,p-Vector2(0.,132.),21,UMBER,.5,461.,true)
-    chip("resume",p-Vector2(0.,59.),Vector2(461.,64.),"Resume","play",YOLK,COCOA,28)
-    if run:chip("retry",p+Vector2(0.,25.),Vector2(454.,56.),"Start again","again",FOAM,COCOA,23)
+    shade(.58)
+    board(Rect2(p-Vector2(344.,327.),Vector2(688.,654.)),32.,FOAM)
+    ribbon(p-Vector2(0.,310.),361.,"Paused",SEA,42)
+    text_at(j.job.title,p-Vector2(0.,232.),41,TARMAC,.5,599.)
+    var distance:="%d m of %d m"%[roundi(j.progress*j.route.distance),roundi(j.route.distance)]
+    text_at(distance,p-Vector2(257.,179.),25,UMBER,.0,346.,true)
+    text_at(timer(j.d.time,true),p+Vector2(257.,-179.),27,TARMAC,1.,158.)
+    bar(Rect2(p-Vector2(260.,153.),Vector2(520.,13.)),j.progress,PINE,BISCUIT,CRUST)
+    chip("resume",p-Vector2(0.,79.),Vector2(518.,76.),"Resume","play",BUTTER,TARMAC,35)
+    chip("retry",p+Vector2(-137.,36.),Vector2(244.,67.),"Start again","again",FOAM,TARMAC,28)
+    if driving:
+        chip("photo",p+Vector2(137.,36.),Vector2(244.,67.),"Take a photo","photo",FOAM,TARMAC,28)
     else:
-        chip("retry",p+Vector2(-121.,25.),Vector2(212.,56.),"Retry","again",FOAM,COCOA,23)
-        chip("skip",p+Vector2(121.,25.),Vector2(212.,56.),"Skip","next",FOAM,COCOA,23)
-    chip("help",p+Vector2(-121.,108.),Vector2(212.,57.),"How to play","help",FOAM,COCOA,23)
-    chip("settings",p+Vector2(121.,108.),Vector2(212.,57.),"Options","config",FOAM,COCOA,23)
-    chip("leave",p+Vector2(0.,200.),Vector2(461.,59.),"Leave for the garage","home",SEA,IVORY,25)
-    if run:
-        round_button("photo",Vector2(w-75.,72.),"camera","Photo mode",32.)
+        chip("skip",p+Vector2(137.,36.),Vector2(244.,67.),"Skip intro","next",FOAM,TARMAC,28)
+    chip("help",p+Vector2(-137.,151.),Vector2(244.,67.),"How to play","help",FOAM,TARMAC,28)
+    chip("settings",p+Vector2(137.,151.),Vector2(244.,67.),"Options","config",FOAM,TARMAC,28)
+    chip("leave",p+Vector2(0.,266.),Vector2(518.,68.),"Leave for the garage","home",SEA,IVORY,30)
 
 func _options() -> void:
-    shade(.62)
-    back()
-    section("Options")
+    var active:String=host.capture_key
+    if active:
+        shade(.73)
+        board(Rect2(home-Vector2(362.,124.),Vector2(724.,248.)),23.,FOAM)
+        text_at("Press a key for "+Controls[active],home-Vector2(0.,49.),38,TARMAC,.5,646.)
+        chip("cancel",home+Vector2(.0,45.),Vector2(215.,60.),"Cancel","back",PAGE,TARMAC,27)
+        return
     var tab:int=host.settings_tab
+    var n:int=host.settings_pages()
+    var phone:=n==3
+    var p:=home+Vector2(.0,9.)
+    shade(.66)
+    section("Options")
+    back()
+    board(Rect2(p-Vector2(616.,278.),Vector2(1232.,556.)),28.,FOAM)
+    for i in n:
+        var at:=p+Vector2((i-float(n-1)*.5)*226.,-299.)
+        chip("tab."+str(i),at,Vector2(213.,63.),TITLES[i],"",BUTTER if i==tab else STEEL,TARMAC if i==tab else IVORY,29)
+    if not is_instance_valid(host.journey):
+        chip("credits",p+Vector2(-418.,338.),Vector2(259.,64.),"Credits","star",FOAM,TARMAC,28)
+        if own_window:chip("quit",p+Vector2(418.,338.),Vector2(259.,64.),"Quit","close",FOAM,TARMAC,28)
+    chip("apply",p+Vector2(0.,338.),Vector2(294.,72.),"Done","check",BUTTER,TARMAC,32)
+    if tab==3:
+        _bindings(p)
+        return
     var prefs:Dictionary=host.profile.prefs
     var guided:bool=is_instance_valid(host.journey) and host.journey.training
     if guided:
         prefs=prefs.duplicate()
         prefs.assist=Drive.TRAINING
-    var p:=home+Vector2(.0,18.)
-    board(Rect2(p-Vector2(439.,304.),Vector2(878.,608.)),26.,FOAM)
-    var phone:=OS.has_feature("mobile")
-    var tabs:=3 if phone else 4 # no keys to rebind on a phone
-    for i in tabs:
-        chip("tab."+str(i),p+Vector2((i-(tabs-1)*.5)*207.,-313.),Vector2(194.,57.),TITLES[i],"",SUN if i==tab else PAGE,COCOA,25)
-    if tab==3:
-        _bindings(p)
+    var total:=0
+    for row:Array in SETTINGS[tab]:
+        if not phone or row[0] not in DESK:total+=1
+    var split:=ceili(total*.5)
+    var i:=0
+    dash(p-Vector2(0.,220.),p+Vector2(0.,179.),CRUST,2.,8.)
+    for row:Array in SETTINGS[tab]:
+        var key:String=row[0]
+        if phone and key in DESK:continue
+        var right:=i>=split
+        var x:=300. if right else -300.
+        var count:=total-split if right else split
+        var y:=-10.+(float(i%split)-float(count-1)*.5)*114.
+        var at:=p+Vector2(x,y)
+        if i%split>0:line(at-Vector2(256.,57.),at+Vector2(256.,-57.),BISCUIT,2.)
+        _setting(key,row[1],prefs[key],at)
+        i+=1
+    var note:String=[DRIVING[prefs.assist],"Changes take effect right away. Turn any channel down to zero to mute it.",
+        "Lower detail draws fewer trees and shorter shadows."][tab]
+    if tab==0 and guided:note="Training stays on until you finish this run or change steering."
+    text_at(note,p+Vector2(.0,231.),24,UMBER,.5,1144.,true)
+
+func _setting(key:String,label:String,value:Variant,p:Vector2) -> void:
+    if value is float:
+        _level(key,label,value,p)
+        return
+    text_at(label,p-Vector2(268.,.0),29,TARMAC,.0,317. if value is bool else 178.)
+    if value is bool:
+        chip("opt."+key,p+Vector2(151.,0.),Vector2(213.,61.),"On" if value else "Off","check" if value else "",PINE if value else PAGE,IVORY if value else UMBER,26)
     else:
-        var items:Array=SETTINGS[tab].filter(func(row:Array)->bool:return not phone or row[0] not in DESK)
-        for i in items.size():
-            var row:Array=items[i]
-            var key:String=row[0]
-            var value=prefs[key]
-            var where:=p+Vector2(-366.,-236.+60.*i)
-            text_at(row[1],where,25,COCOA,.0,322.)
-            var center:=where+Vector2(553.,0.)
-            if value is bool:
-                chip("opt."+key,center,Vector2(165.,43.),"On" if value else "Off","check" if value else "",PINE if value else PAGE,IVORY if value else UMBER,22)
-            else:
-                round_button("less."+key,center-Vector2(161.,0.),"prev","",20.)
-                round_button("more."+key,center+Vector2(161.,0.),"next","",20.)
-                if value is int:
-                    var label:String=LABELS[key][value]
-                    chip("opt."+key,center,Vector2(235.,43.),label,"",PAGE,COCOA,21)
-                else:
-                    var pos:=center-Vector2(122.,0.)
-                    var rect:=Rect2(pos-Vector2(0.,9.),Vector2(183.,18.))
-                    var live:=register("slider."+key,rect.grow(9.))
-                    bar(rect,value,PINE if live else SEA,BISCUIT,EDGE)
-                    text_at("%d%%"%roundi(value*100.),center+Vector2(121.,0.),19,UMBER,1.,53.)
-                    dot(Vector2(rect.position.x+float(value)*rect.size.x,center.y),11.,COCOA)
-                    dot(Vector2(rect.position.x+float(value)*rect.size.x,center.y),9.,YOLK)
-        var note:String=[DRIVING[prefs.assist],"Volume changes apply immediately. Set any channel to zero to mute it.",
-            "Lower detail shortens shadow range and reduces scenery."][tab]
-        if tab==0 and guided:note="Training is active until you finish this run or change steering."
-        text_at(note,p+Vector2(.0,245.),20,UMBER,.5,789.,true)
-    if not is_instance_valid(host.journey):
-        chip("credits",p+Vector2(-321.,353.),Vector2(211.,51.),"Credits","star",FOAM,COCOA,23)
-        if not phone:chip("quit",p+Vector2(321.,353.),Vector2(211.,51.),"Quit","close",FOAM,COCOA,23)
-    chip("apply",p+Vector2(0.,353.),Vector2(228.,54.),"Done","check",YOLK,COCOA,25)
+        var center:=p+Vector2(98.,0.)
+        round_button("less."+key,center-Vector2(135.,0.),"prev","",30.)
+        round_button("more."+key,center+Vector2(135.,0.),"next","",30.)
+        chip("opt."+key,center,Vector2(148.,61.),LABELS[key][value],"",PAGE,TARMAC,26)
+
+## The knob sits on the track. The entire channel between the two
+## buttons also accepts a drag, so a finger never has to find the knob.
+func _level(key:String,label:String,amount:float,p:Vector2) -> void:
+    round_button("less."+key,p-Vector2(230.,0.),"prev","",30.)
+    round_button("more."+key,p+Vector2(230.,0.),"next","",30.)
+    var box:=Rect2(p-Vector2(156.,40.),Vector2(312.,80.))
+    var live:=register("slider."+key,box.grow(9.))
+    if live:selected(box.grow(8.),16.)
+    text_at(label,p-Vector2(156.,20.),26,TARMAC,.0,216.)
+    text_at("%d%%"%roundi(amount*100.),p+Vector2(156.,-20.),25,UMBER,1.,81.)
+    var rail:=Rect2(p-Vector2(156.,-10.),Vector2(312.,19.))
+    var knob:=rail.position+rail.size*Vector2(amount,.5)
+    bar(rail,amount,PINE if live else SEA,BISCUIT,EDGE)
+    dot(knob,18.,TARMAC)
+    dot(knob,15.,GOLD)
+    dot(knob-Vector2(0.,3.),14.,BUTTER)
+    for x in [-3.,3.]:line(knob+Vector2(x,-8.),knob+Vector2(x,2.),TARMAC,2.)
 
 func _bindings(p:Vector2) -> void:
     var keys:=Controls.keys()
-    for n in keys.size():
-        var key:String=keys[n]
-        var col:=floori(n/6.)
-        var at:=p+Vector2(-397.+col*414.,-231.+70.*(n%6))
-        var key_name:String=host.key_name(key,true)
-        text_at(Controls[key],at,21,COCOA,0.,191.,true)
-        chip("bind."+key,at+Vector2(284.,0.),Vector2(177.,45.),key_name,"",PAGE,COCOA,21)
-        text_at(host.bindings.PAD[key],at+Vector2(338.,34.),14,UMBER,1.,126.,true)
-    chip("defaults",p+Vector2(0.,193.),Vector2(213.,48.),"Reset keys","undo",PAGE,COCOA,20)
-    text_at("Select a key to change it. The controller binding sits below.",p+Vector2(0.,258.),20,UMBER,.5,743.,true)
-    var active:String=host.capture_key
-    if active:
-        shade(.68)
-        buttons.clear()
-        board(Rect2(home-Vector2(323.,96.),Vector2(646.,192.)),20.,FOAM)
-        text_at("Press a key for "+Controls[active],home-Vector2(0.,31.),32,COCOA,.5,609.)
-        chip("cancel",home+Vector2(.0,38.),Vector2(178.,46.),"Cancel","back",PAGE,COCOA,21)
+    for i in keys.size():
+        var key:String=keys[i]
+        var at:=p+Vector2(-394.+394.*floori(i/4.),-181.+114.*(i%4))
+        text_at(Controls[key],at-Vector2(174.,16.),26,TARMAC,.0,187.)
+        text_at("Pad   "+host.bindings.PAD[key],at-Vector2(174.,-18.),21,UMBER,.0,190.,true)
+        chip("bind."+key,at+Vector2(102.,0.),Vector2(142.,62.),host.key_name(key,true),"",PAGE,TARMAC,24)
+    for x in [-197.,197.]:dash(p+Vector2(x,-220.),p+Vector2(x,172.),CRUST,2.,8.)
+    chip("defaults",p+Vector2(299.,222.),Vector2(208.,51.),"Reset keys","undo",FOAM,TARMAC,26)
+    text_at("Select a key to change it. Gamepad controls are fixed.",p+Vector2(-194.,222.),24,UMBER,.5,699.,true)
 
 func _help() -> void:
-    shade(.63)
-    back()
-    section("Driving school","Get it there in one piece. Or three.")
     var page:int=host.lesson
-    var p:=home
-    var box:=Rect2(p-Vector2(533.,269.),Vector2(1066.,547.))
-    board(box,26.,FOAM)
-    if page==0 and host.touch() and not host.is_pad():
-        for k in 3:
-            var item:Array=THUMBS[k]
-            var at:=p+Vector2(-406.,-165.+167.*k)
-            var hue:Color=[INK,PINE,RUST][k]
-            board(Rect2(at-Vector2(52.,58.),Vector2(104.,116.)),18.,hue,hue.darkened(.33),4.)
-            symbol(item[0],at,27.,IVORY,hue)
-            text_at(item[1],at+Vector2(127.,-46.),30,COCOA,.0,634.)
-            paragraph(item[2],at+Vector2(127.,-2.),735.,22,UMBER,0.,1.17,true)
-    elif page==0:
+    var thumbs:bool=host.touch() and not host.is_pad()
+    var controls:="Steering and pedals" if thumbs else "Keyboard and gamepad"
+    shade(.64)
+    section("Driving school",[controls,"Cargo, stars and tips","Boost, trucks and new districts"][page])
+    back()
+    board(Rect2(home-Vector2(587.,269.),Vector2(1174.,547.)),26.,FOAM)
+    var p:=home+_leaf(page,3)*14.
+    if page==0 and not thumbs:
         var keys:=Controls.keys()
         for n in keys.size():
             var key:String=keys[n]
-            var at:=p+Vector2(-489.+floori(n/6.)*513.,-164.+70.*(n%6))
-            text_at(Controls[key],at,24,COCOA,.0,224.)
-            var screen:String=host.key_name(key,true)
-            var pad:String=host.bindings.PAD[key]
-            pill(at+Vector2(286.,0.),Vector2(115.,41.),12.,BISCUIT)
-            text_at(screen,at+Vector2(286.,0.),20,COCOA,.5,102.)
-            text_at(pad,at+Vector2(410.,0.),18,UMBER,.5,112.,true)
+            var at:=p+Vector2(-537.+floori(n/6.)*562.,-164.+70.*(n%6))
+            text_at(Controls[key],at,26,TARMAC,.0,204.)
+            pill(at+Vector2(288.,.0),Vector2(138.,49.),14.,BISCUIT)
+            text_at(host.key_name(key,true),at+Vector2(288.,.0),24,TARMAC,.5,125.)
+            text_at(host.bindings.PAD[key],at+Vector2(445.,.0),22,UMBER,.5,142.,true)
         for i in 2:
-            text_at("Keyboard   /   Controller",p+Vector2(-138.+i*513.,-223.),18,UMBER,.5,340.,true)
+            text_at("Keyboard   /   Controller",p+Vector2(-174.+i*562.,-223.),22,UMBER,.5,340.,true)
     else:
         for k in 3:
-            var idx:=(page-1)*3+k
-            var item:Array=COURSE_NOTES[idx]
-            var at:=p+Vector2(-406.,-165.+167.*k)
-            var id:int=[1,210,1020,1326,46,1021][idx]
-            stamp(id,at+Vector2(0,9.),Vector2(157.,134.))
-            text_at(item[0],at+Vector2(127.,-46.),30,COCOA,.0,634.)
-            paragraph(item[1],at+Vector2(127.,-2.),735.,22,UMBER,0.,1.17,true)
-    page_controls(p+Vector2(.0,344.),196.,page,3,"lesson")
-    chip("settings",p+Vector2(-377.,341.),Vector2(255.,56.),"Options","config",FOAM,COCOA,24)
-    chip("apply",p+Vector2(377.,341.),Vector2(255.,56.),"Got it","check",YOLK,COCOA,26)
+            var row:=(page-1)*3+k
+            var item:Array=THUMBS[k] if page==0 else COURSE_NOTES[row]
+            var at:=p+Vector2(-451.,-165.+167.*k)
+            if page==0:_practice(k,at)
+            else:_lesson_art(row,at)
+            text_at(item[0],at+Vector2(150.,-48.),32,TARMAC,.0,785.)
+            paragraph(item[1],at+Vector2(150.,-5.),842.,25,UMBER,0.,1.16,true)
+    page_controls(home+Vector2(.0,344.),269.,page,3,"lesson")
+    chip("settings",home+Vector2(-424.,344.),Vector2(259.,64.),"Options","config",FOAM,TARMAC,27)
+    chip("apply",home+Vector2(424.,344.),Vector2(259.,64.),"Got it","check",BUTTER,TARMAC,29)
+
+func _practice(k:int,p:Vector2) -> void:
+    if k==0:
+        for side in [-1.,1.]:
+            var button:=p+Vector2(45.*side,0.)
+            enamel(Rect2(button-Vector2(40.,42.),Vector2(80.,84.)),17.,STEEL,TARMAC,5.,3.)
+            symbol("prev" if side<0. else "next",button,30.,IVORY,STEEL)
+        return
+    var color:=Color("147854") if k==1 else Color("ad4035")
+    enamel(Rect2(p-Vector2(51.,58.),Vector2(102.,116.)),22.,color,TARMAC,5.,3.)
+    turn(p-Vector2(0.,19.),-TURN if k==1 else TURN)
+    print_tile(Tile.NEXT,Vector2.ZERO,30.,IVORY)
+    begin_print()
+    text_at(THUMBS[k][0],p+Vector2(0.,23.),24,IVORY,.5,86.)
+
+func _lesson_art(row:int,p:Vector2) -> void:
+    match row:
+        0:
+            pill(p-Vector2(.0,17.),Vector2(191.,76.),23.,TARMAC)
+            for i in 3:
+                var mark:=p+Vector2((i-1)*55.,-17.)
+                print_tile(Tile.HEART if i==2 else Tile.CAKE,mark,26.)
+                star(mark+Vector2(0.,64.),20.,BUTTER,TARMAC)
+        1:
+            var angle:=sin(tm*2.31)*.207*float(host.profile.prefs.shake)-.09
+            turn(p,angle)
+            stamp(210,Vector2.ZERO,Vector2(151.,128.))
+            begin_print()
+            var left:=angle<.0
+            var mark:=p+Vector2(-76. if left else 76.,0.)
+            dot(mark,23.,TARMAC)
+            symbol("prev" if left else "next",mark,14.,IVORY,TARMAC)
+        2:
+            coin(p-Vector2(37.,17.),36.)
+            coin(p+Vector2(33.,-18.),36.)
+            coin(p+Vector2(.0,5.),37.)
+            badge(p+Vector2(.0,51.),"x3","",88.,PINE,IVORY,24)
+        3:
+            dot(p,69.,TARMAC)
+            dot(p,62.,BUTTER)
+            symbol("flame",p-Vector2(0.,14.),28.,TARMAC,BUTTER)
+            text_at("Boost",p+Vector2(.0,23.),25,TARMAC)
+        4:
+            stamp(1,p-Vector2(25.,.0),Vector2(158.,115.))
+            stamp(46,p+Vector2(54.,7.),Vector2(97.,120.))
+        5:
+            stamp(1021,p-Vector2(.0,16.),Vector2(157.,117.))
+            for i in 4:
+                var mark:=p+Vector2(40.*i-60.,45.)
+                dot(mark,17.,PINE)
+                symbol("check",mark,12.,IVORY,PINE)
+
+func _odometer(km:float) -> String:
+    if host.profile.prefs.unit==1:return "%.1f mi"%(km/1.609344)
+    return "%.1f km"%km
 
 func _credits() -> void:
     shade(.57)
     var p:=home
     var flight:bool=host.profile.finished
-    board(Rect2(p-Vector2(401.,323.),Vector2(802.,646.)),28.,PAGE)
+    board(Rect2(p-Vector2(409.,323.),Vector2(818.,612.)),28.,PAGE)
     ribbon(p-Vector2(0.,311.),489.,"Don’t Drop It!",RED,42)
     text_at("All the way to the stars" if flight else "The valley delivery service",p-Vector2(0.,237.),37,COCOA)
     stamp(1317 if flight else 1,p-Vector2(197.,81.),Vector2(304.,231.))
     var profile:Profile=host.profile
     var totals:=[["Jobs finished",str(profile.scores.size())+" / 248"],["Career stars",str(profile.stars())+" / 168"],
-        ["Distance","%.1f km"%profile.km],["Best chain",str(profile.best_chain)],["Keepsakes",str(profile.prizes.size())+" / 65"]]
+        ["Distance",_odometer(profile.km)],["Best chain",str(profile.best_chain)],["Keepsakes",str(profile.prizes.size())+" / 65"]]
     for k in totals.size():
         var at:=p+Vector2(0.,-166.+44.*k)
         text_at(totals[k][0],at,22,UMBER,.0,180.,true)
         text_at(totals[k][1],at+Vector2(327.,0.),25,COCOA,1.,131.)
     dash(p+Vector2(-346.,88.),p+Vector2(346.,88.),NUT,2.1,7.)
-    text_at("Sazeri02   •   Made with Godot and Blender",p+Vector2(0.,131.),25,COCOA)
-    text_at("Londrina Solid and Grandstander   /   SIL Open Font License",p+Vector2(0.,171.),18,UMBER,.5,715.,true)
-    text_at("Listen to the score",p+Vector2(0.,220.),18,UMBER,.5,640.,true)
+    text_at("Sazeri02   •   Made with Godot and Blender",p+Vector2(0.,121.),26,TARMAC)
+    text_at("Londrina Solid and Grandstander   /   SIL Open Font License",p+Vector2(0.,158.),22,UMBER,.5,715.,true)
+    text_at("Listen to the score",p+Vector2(0.,192.),22,UMBER,.5,640.,true)
     var track:=host.mix.song as StringName
     var track_title:String=SENSE.SONGS.get(track,"First Light")
-    round_button("song-1",p+Vector2(-223.,264.),"prev","Previous track",22.)
-    round_button("song+1",p+Vector2(223.,264.),"next","Next track",22.)
-    badge(p+Vector2(.0,264.),track_title,"musical",373.,PINE,IVORY,24)
-    chip("licenses",p+Vector2(-195.,371.),Vector2(296.,54.),"Licences","list",FOAM,COCOA,23)
-    chip("back",p+Vector2(195.,371.),Vector2(296.,54.),"Back","back",YOLK,COCOA,24)
+    round_button("song-1",p+Vector2(-261.,230.),"prev","Previous track",30.)
+    round_button("song+1",p+Vector2(261.,230.),"next","Next track",30.)
+    badge(p+Vector2(.0,230.),track_title,"musical",373.,PINE,IVORY,24)
+    chip("licenses",p+Vector2(-195.,349.),Vector2(296.,64.),"Licences","list",FOAM,COCOA,23)
+    chip("back",p+Vector2(195.,349.),Vector2(296.,64.),"Back","back",YOLK,COCOA,24)
 
 func _licenses() -> void:
     shade(.72)
@@ -310,13 +380,14 @@ func _licenses() -> void:
     var pages:Array=host.licenses
     if not pages:return
     var page:int=host.license_page
+    box.position+=_leaf(page,pages.size())*14.
     text_at(pages[page][0],p-Vector2(.0,265.),29,COCOA,.5,1021.)
     var lines:PackedStringArray=pages[page][1]
     var i:=0
     for glyphs in lines:
         text_at(glyphs,box.position+Vector2(42.,95.+24.*i),18,COCOA,0.,1039.,true)
         i+=1
-    page_controls(p+Vector2(.0,366.),180.,page,pages.size(),"license")
+    page_controls(p+Vector2(.0,349.),274.,page,pages.size(),"license")
 
 func _confirm() -> void:
     shade(.68)

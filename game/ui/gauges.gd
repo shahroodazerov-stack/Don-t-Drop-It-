@@ -342,11 +342,14 @@ func _control_hints(d:Drive) -> void:
         var tutorial:="%s / %s  Steer       %s  Brake       %s  Horn       %s  View"%[host.key_name("left"),host.key_name("right"),host.key_name("brake"),host.key_name("horn"),host.key_name("camera")]
         hint_line(tutorial,Vector2(mid,h-35.))
 
+## Ordinary deliveries and requests from the field guide use the same
+## subject order as the camera. Let new drivers finish the cake first.
 func _wild_shot(j:Journey,d:Drive) -> void:
+    if camera_time>.0 or j.rush or host.profile.medals(0)==0:return
     var animal:int=host.profile.safari.closest(j.houses.shore.exhibits,d.s)
-    if animal and host.profile.medals(0)>0: # not while learning to drive
-        var label0:String=host.board.label(animal)
-        chip("wild_shot",Vector2(w-140.,124.),Vector2(230.,49.),label0,"photo",YOLK,COCOA,21,"Photograph "+label0)
+    if not animal:return
+    var label:String=host.board.label(animal)
+    chip("wild_shot",Vector2(w-168.,174.),Vector2(288.,63.),label,"photo",YOLK,TARMAC,26,"Photograph "+label)
 
 func _driving() -> void:
     var j:Journey=host.journey
@@ -387,24 +390,47 @@ func _loading() -> void:
 
 func _photo() -> void:
     if host.hide_ui:return
-    fade(true,.177,.42)
-    fade(false,.176,.45)
-    back("Back")
-    if not host.profile.safari.nearby:
-        text_at("Photo mode",Vector2(mid,51.),37,IVORY,.5,623.,false,5,COCOA)
-    chip("snap",Vector2(w-144.,h-61.),Vector2(221.,62.),"Save PNG","photo",YOLK,COCOA,24)
-    chip("hide",Vector2(132.,h-61.),Vector2(205.,55.),"Hide HUD","eye",FOAM,COCOA,23)
-    round_button("plus",Vector2(w-62.,cy-41.),"plus","Zoom in",28.)
-    round_button("minus",Vector2(w-62.,cy+41.),"minus","Zoom out",28.)
-    round_button("center",Vector2(w-62.,58.),"again","Reset camera",28.)
     var guide=host.profile.safari
+    var pad:bool=host.is_pad()
+    var touch:bool=host.touch() and not pad
+    var framed:bool=host.framed_print
+    fade(true,.19,.53)
+    fade(false,.18,.55)
+    back()
     if guide.nearby:
         var id:int=guide.subject()
         var title:String=host.board.label(id) if id else "Vehicle"
         var active:bool=id and guide.framed(host.journey.camera,host.journey.earth)==id
-        var swap:String="D-pad" if host.is_pad() else "Tap" if host.touch() else "[   ]"
-        chip("catch",Vector2(mid-127. if id else mid,54.),Vector2(327.,56.),swap+"    "+title,"next",FOAM,COCOA,23,"Switch subject")
+        var swap:="D-pad" if pad else ("Tap" if touch else "[   ]")
+        chip("catch",Vector2(mid-149. if id else mid,62.),Vector2(369.,64.),swap+"    "+title,"next",FOAM,TARMAC,27,"Switch subject")
         if id:
             var check:String="In frame" if guide.seen.has(id) else "In frame    +%d"%guide.FEE
-            badge(Vector2(mid+170.,54.),check if active else "Reframe subject","photo",228.,PINE if active else RUST)
-    hint_line("Drag or use the stick to orbit   •   Scroll to zoom",Vector2(mid,h-61.))
+            badge(Vector2(mid+190.,62.),check if active else "Reframe subject","photo",263.,PINE if active else RUST,IVORY,24)
+    else:
+        text_at("Photo mode",Vector2(mid,45.),37,IVORY,.5,623.,false,6,TARMAC)
+        var tip:="Drag to orbit   •   Scroll to zoom"
+        if pad:tip="Right stick to orbit   •   Triggers to zoom"
+        elif touch:tip="Drag to orbit   •   Tap + or − to zoom"
+        text_at(tip,Vector2(mid,91.),23,IVORY,.5,w-555.,true,5,TARMAC)
+    round_button("center",Vector2(w-65.,62.),"again","Reset camera",31.)
+    round_button("plus",Vector2(w-65.,cy-62.),"plus","Zoom in",33.)
+    round_button("minus",Vector2(w-65.,cy+62.),"minus","Zoom out",33.)
+    var y:=h-67.
+    chip("hide",Vector2(161.,y),Vector2(263.,68.),"Preview","eye",FOAM,TARMAC,28,"Press anywhere to return")
+    _frame_switch(Vector2(mid,y),framed)
+    var label:="Save postcard" if framed else "Save photo"
+    chip("snap",Vector2(w-198.,y),Vector2(335.,73.),label,"photo",BUTTER,TARMAC,31)
+
+func _frame_switch(p:Vector2,on:bool) -> void:
+    var box:=Rect2(p-Vector2(174.,34.),Vector2(348.,68.))
+    var lit:=register("frame_photo",box,"Switch between a plain photo and a postcard")
+    var rise:=4. if down=="frame_photo" else (-2. if lit else .0)
+    p.y+=rise
+    box.position.y+=rise
+    enamel(box,21.,IVORY if lit else FOAM,CRUST,5.-rise,3.,lit)
+    symbol("mail",p-Vector2(131.,0.),21.,TARMAC,FOAM)
+    text_at("Postcard",p-Vector2(43.,0.),28,TARMAC,.5,132.)
+    var track:=p+Vector2(93.,0.)
+    pill(track,Vector2(122.,45.),22.,PINE if on else STEEL)
+    dot(track+Vector2(38. if on else -38.,0.),17.,IVORY)
+    text_at("On" if on else "Off",track+Vector2(-16. if on else 16.,0.),23,IVORY)
