@@ -350,7 +350,7 @@ func _album() -> void:
     shade(.52,COCOA)
     section("Postcard album","%d favourites"%book.entries.size() if book.favorites_only else "Your pictures from the road")
     back("Garage")
-    if not OS.has_feature("mobile"):chip("folder",Vector2(w-137.,54.),Vector2(218.,56.),"Open folder","mail",PAGE,COCOA,24)
+    if own_window:chip("folder",Vector2(w-137.,54.),Vector2(218.,56.),"Open folder","mail",PAGE,COCOA,24)
     var tally:int=host.profile.safari.seen.size()
     chip("wildlife",Vector2(w-178.,h-52.),Vector2(304.,55.),"Photo safari    %d / 18"%tally,"photo",YOLK,COCOA,23)
     if not book.entries:
@@ -466,7 +466,7 @@ func _enlargement() -> void:
         round_button("postcard-1",Vector2(54.,cy),"prev","Previous picture",30.)
         round_button("postcard+1",Vector2(w-54.,cy),"next","Next picture",30.)
         badge(Vector2(mid,h-48.),"%d / %d"%[i+1,book.entries.size()],"",164.,COCOA,FOAM,23)
-    if not OS.has_feature("mobile"):chip("folder",Vector2(147.,h-52.),Vector2(230.,56.),"Open folder","mail",PAGE,COCOA,24)
+    if own_window:chip("folder",Vector2(147.,h-52.),Vector2(230.,56.),"Open folder","mail",PAGE,COCOA,24)
     if card.known:
         var target:=Vector2(w-161.,h-52.)
         chip("subject",target,Vector2(264.,57.),"See model" if card.model else "View delivery","cube" if card.model else "road",YOLK,COCOA,25)

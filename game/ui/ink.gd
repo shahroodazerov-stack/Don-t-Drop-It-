@@ -39,6 +39,8 @@ const NOVIS := Color.TRANSPARENT
 const SKY := Color("80c3d1")
 const SWATCHES := [Color("c68442"),Color("4b7f63"),Color("4a8d9e"),Color("6585a6"),
     Color("bf5f47"),Color("86669a"),Color("41557f"),Color("a8493a")]
+## Phones and browsers have no quit button and no folder to open.
+var own_window:=not(OS.has_feature("mobile") or OS.has_feature("web"))
 var regular:FontVariation
 var patches:={}
 var w:=1440.

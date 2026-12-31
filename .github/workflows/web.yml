@@ -1,0 +1,54 @@
+# Builds the browser version from main and publishes it on GitHub Pages.
+name: Play in the browser
+on:
+  push:
+    branches: [main]
+    paths: [game/**, authoring/web.py, authoring/web/**, .github/workflows/web.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+env:
+  GODOT: 4.8-stable
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            game
+            authoring/web
+          sparse-checkout-cone-mode: true
+      - name: Get Godot
+        working-directory: ${{ runner.temp }}
+        run: |
+          from="https://github.com/godotengine/godot/releases/download/$GODOT"
+          for file in "Godot_v${GODOT}_linux.x86_64.zip" "Godot_v${GODOT}_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -O "$from/$file"
+          done
+          sha512sum --ignore-missing -c SHA512-SUMS.txt
+          unzip -q "Godot_v${GODOT}_linux.x86_64.zip"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT/-/.}"
+          mkdir -p "$templates"
+          unzip -qj "Godot_v${GODOT}_export_templates.tpz" 'templates/web_nothreads_*' templates/version.txt -d "$templates"
+          mv "Godot_v${GODOT}_linux.x86_64" godot
+      - name: Build
+        run: |
+          "$RUNNER_TEMP/godot" --headless --path game --import
+          mkdir -p build/Web
+          "$RUNNER_TEMP/godot" --headless --path game --export-release Web
+          python3 authoring/web.py build/Web
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/Web
+      - id: pages
+        uses: actions/deploy-pages@v5

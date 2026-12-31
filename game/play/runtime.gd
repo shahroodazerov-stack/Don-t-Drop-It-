@@ -113,7 +113,7 @@ func _ready() -> void:
     _boot_options()
 
 func _boot_options() -> void:
-    touch_mode=DisplayServer.is_touchscreen_available() and OS.has_feature("mobile")
+    touch_mode=DisplayServer.is_touchscreen_available() and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
     var prefs:=ConfigFile.new()
     if qa or prefs.load(Profile.FILE)!=OK:return
     for bus:StringName in Mixer.FADERS:

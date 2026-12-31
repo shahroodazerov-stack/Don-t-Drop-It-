@@ -88,7 +88,7 @@ func _opening() -> void:
     elif host.touch():input="Tap to start"
     text_at(input,p+Vector2(0,71.),20,IVORY,.5,488.,true,4,COCOA)
     round_button("settings",Vector2(w-58.,59.),"config","Options",30.)
-    if not OS.has_feature("mobile"):round_button("quit",Vector2(55.,h-59.),"close","Quit game",26.)
+    if own_window:round_button("quit",Vector2(55.,h-59.),"close","Quit game",26.)
     if host.profile.save_problem:hint_line(host.profile.save_problem,Vector2(mid,h-59.))
 
 func _draw() -> void:

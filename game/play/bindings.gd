@@ -76,7 +76,7 @@ func key_name(action:String,real_key:=false) -> String:
     if code==KEY_ESCAPE:return "Esc"
     if code==KEY_SHIFT:return "Shift"
     if code==KEY_SPACE:return "Space"
-    if DisplayServer.get_name()=="headless":return OS.get_keycode_string(code)
+    if DisplayServer.get_name() in ["headless","web"]:return OS.get_keycode_string(code)
     var local:=DisplayServer.keyboard_get_keycode_from_physical(code)
     return OS.get_keycode_string(local if local!=KEY_NONE else code)
 
