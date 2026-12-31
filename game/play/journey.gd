@@ -205,7 +205,7 @@ func prepare() -> bool:
             if houses.springs:audio.waterfall=houses.springs[0].station
             start.sample(.0)
             if start.length()>0.:pickup_time=start.length()
-            # Draw the road once behind the loading card, so the drive starts with it prepared.
+            # Stage actors, camera and scenery before the first visible frame.
             camera.chase(d,rig,0.,false,true)
             sky.tick(.01)
             houses.tick(.01,d.frame.origin)

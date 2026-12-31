@@ -257,6 +257,7 @@ func _process(dt:float) -> void:
     if pan or up or zoom_delta:orbit(pan.limit_length()*dt*2.,zoom_delta*dt,up*dt)
 
 func _exit_tree() -> void:
+    get_viewport().disable_3d=original_3d_disabled
     if is_instance_valid(mix):mix.stop_all()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     Input.set_default_cursor_shape(Input.CURSOR_ARROW)

@@ -160,6 +160,15 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
     check(dock.focus().is_finite(),"focus")
     check(dock.model.is_inside_tree(),"building")
     check(dock.site_id==int(d.job.end if dock.inbound else d.job.origin),"stop ID")
+    if dock._kind in ["yard","garage","pasture"]:
+        var bay:=dock._slot.get_parent()
+        var part:=str({"yard":"Boardwalk","garage":"Parking","pasture":"Fencing"}[dock._kind])
+        var deck:=bay.get_node(part) as MeshInstance3D
+        check(deck.mesh.get_surface_count()==1,"batched stage")
+        if dock._kind=="yard":
+            var edge:=deck.get_aabb().end.y
+            check(edge>=dock._slot.position.y-.001 and edge<=dock._slot.position.y+.006,"standing height")
+        check(dock._shade and dock._shade.get_parent()==bay,"contact rides with the boards")
     var who := item.get_instance_id()
     var count := 80 if dense else 16
     var poses: Array[Transform3D] = []
@@ -177,6 +186,9 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
         var body := inv*item.global_transform
         poses.append(body)
         _framing(dock,d,rig,t,.0)
+        if dock.toss:
+            _silhouettes(dock,t)
+            if k==0 and dock.toss.path.is_valid():_entrance(dock.toss)
         check(body.is_finite() and absf(body.basis.determinant()-1.)<.001,"shape changed")
         # The walk across the lawn is a cut in the picture, not travel.
         var cut := dock.porter!=null and dock.inbound and float(k-1)/count<Dock.Porter.CUT/Dock.Porter.DROP and t>=Dock.Porter.CUT/Dock.Porter.DROP
@@ -184,6 +196,8 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
             peak = maxf(peak,poses[k-1].origin.distance_to(body.origin))
         if trace:
             saved.append([_arr(body),_arr(inv*rig.global_transform)])
+        if dock._shade and (k==0 or k==count):
+            check(dock._shade.visible==(dock.inbound==(k==count)),"freight shadow remains on empty platform")
         if k==0:
             check((rig.is_ancestor_of(item) if dock.inbound else dock.is_ancestor_of(item)),"incorrect initial endpoint")
         elif k==count:
@@ -243,6 +257,29 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
             view.aim(camera,dock,d,rig,1.,.0,1.)
             check(pad.cradle.visible and pad.stage.visible and pad.stage.transform.is_equal_approx(Transform3D.IDENTITY),"rewound")
             check(_near(inv*item.global_transform,poses[count]),"launch lost freight")
+
+func _entrance(toss:Dock.Toss) -> void:
+    var p:=toss.b
+    var count:=240 if dense else 60
+    for i in range(1,count+1):
+        var q:=toss.push_in(float(i)/count).origin
+        check(p.distance_to(q)<toss.shove*14./count,"load sped through doorway")
+        p=q
+    check(p.distance_to(toss.path.call(1.).origin)<.0001,"missed final shelf")
+
+# The two actors should never walk into each other or share a face in projection.
+func _silhouettes(dock: Dock, t: float) -> void:
+    var a:=dock.greeters.hero.global_position
+    var b:=dock.greeters.host.global_position
+    check((a-b).slide(Vector3.UP).length()>.88,"greeters collide at %.3f" % t)
+    var hero:=camera.to_local(a+Vector3.UP*1.50)
+    var host:=camera.to_local(b+Vector3.UP*1.48)
+    var delta:=Vector2(hero.x,hero.y)/hero.z-Vector2(host.x,host.y)/host.z
+    var separation:=.21*(1./-hero.z+1./-host.z)
+    check(delta.length()>separation,"faces overlap at %.3f" % t)
+    if dock.toss.boards:
+        var deck:=dock.greeters.deck.y+dock.toss.boards.position.y-dock.toss._boards_y
+        check(absf(dock.greeters.host.position.y-dock.greeters.host.hop-deck)<.002,"feet slide off deck")
 
 func _arr(p: Transform3D) -> Array:
     var a := []

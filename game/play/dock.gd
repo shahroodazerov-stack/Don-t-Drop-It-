@@ -26,7 +26,9 @@ const AISLE := {
 }
 const CLOSED := [5,9,14,18,21,74,78,83,91]
 const COLOR := ["2c8287","366b57","31719a","546daa","bf5b3e","974877","207d89"]
-const BOARD := ["b97b4c","dc9a5b","e1aa69","c88750"]
+const Carpentry:=preload("res://play/carpentry.gd")
+const Contact:=preload("res://play/contact.gd")
+const STONES:=["bfa28c","ab9983","c1b4a0","c7c7d6","c78e77","ba9889","a49fb0"]
 const ROLL_IN := .154
 const SILL := .534 ## how far along a landmark transfer the load waits outside the opening
 const TALL := [4,12,22,23,70,72,75,88,92,944] ## stakes to lift over
@@ -81,6 +83,7 @@ var _bind := false
 var _complete := false
 var _kind := ""
 var _gate := ""
+var _shade:MeshInstance3D
 var _glass: Node3D
 var _rear := false
 var _hooked := false
@@ -205,7 +208,7 @@ func _frontage(wall: Basis, edge: float, local: Vector3, z: float) -> void:
     var seat := model.position+bounds.get_center()
     seat.y = -.27
     var span := Vector3(bounds.size.x+.34,.536,bounds.size.z+.34)
-    Yard.slab(self,"StoneFooting",seat,span,Color("988880"))
+    Carpentry.new().paving(self,seat,span,Color(STONES[_drive.job.zone]))
 
 func _landmark(stage: Vector3) -> void:
     _kind = "fitted"
@@ -306,12 +309,13 @@ func _loading_yard(stage: Vector3) -> void:
     _slot.transform = Transform3D(turn,Vector3.UP*height)
     _unloaded = Transform3D(Basis.IDENTITY,-_base+Vector3.UP*.0009)
     if _kind=="garage":
-        _parking(pad,bay)
+        Carpentry.new().parking(pad,bay)
     elif pen:
         _paddock(pad,bay)
     else:
         _apron(pad,bay,height)
         _hosts(pad.position+Vector3.UP*height,bay)
+    _contact(pad,bay,height)
     _view = stage.lerp(pad.position+Vector3.UP*height,.5)+Vector3.UP*(_size.y*.46+.43)
 
 func _lamp(at: Vector3,tint: Color,radius: float) -> void:
@@ -322,47 +326,29 @@ func _lamp(at: Vector3,tint: Color,radius: float) -> void:
     lamp.omni_range = radius
     add_child(lamp)
 
-func _parking(pad: Node3D,span: Vector3) -> void:
-    Yard.slab(pad,"Concrete",Vector3(0,-.124,0),Vector3(span.x,.252,span.z),Color("858586"))
-    for s in [-1.,1.]:
-        Yard.slab(pad,"Line",Vector3((span.x*.5-.19)*s,.005,0),Vector3(.104,.003,span.z-.31),Color("ffde91"))
-    for i in 6:
-        var m := Vector3(-1.19+float(i)*.442,.008,span.z*.5-.27)
-        Yard.slab(pad,"Stripe",m,Vector3(.173,.003,.27),Color("ffde91")).rotation.y=.61
-
 func _paddock(pad: Node3D,span: Vector3) -> void:
-    Yard.slab(pad,"Straw",Vector3(0,-.12,0),Vector3(span.x,.248,span.z),Color("ac994e"))
-    var half := span.z*.48
-    var rail := -_side*span.x*.472
-    for sign_z in [-1.,1.]:
-        for p in [-.5,.5]:
-            var at := Vector3((p+.5)*rail,.535,sign_z*half)
-            Yard.slab(pad,"Post",at,Vector3(.123,1.07,.123),Color("866042"))
-        for y in [.38,.826]:
-            Yard.slab(pad,"Slat",Vector3(.5*rail,y,sign_z*half),Vector3(absf(rail),.157,.079),Color("efd398"))
-    for y in [.38,.826]:
-        Yard.slab(pad,"Slat",Vector3(rail,y,0),Vector3(.079,.157,2.*half),Color("efd398"))
+    var bed:=Yard.slab(pad,"Straw",Vector3(0,-.12,0),Vector3(span.x,.248,span.z),Color("d4b560"))
+    bed.mesh.material.albedo_texture=preload("res://materials/prints/Cut_straw.png")
+    bed.mesh.material.uv1_scale=Vector3(2.8,3.1,1.)
+    Carpentry.new().corral(pad,span,_side)
 
 func _apron(pad: Node3D,span: Vector3,h: float) -> void:
-    # A short boardwalk on two skids. Scale only the carpentry to the load.
-    var frame := Color(COLOR[int(_drive.job.zone)])
-    var pale := Color("f1d4a1")
-    var plank_count := clampi(ceili(span.z/.308),5,21)
-    var stride := (span.z-.076)/plank_count
-    Yard.slab(pad,"Foot",Vector3(0.,h*.42-.133,0.),Vector3(span.x-.184,h*.84+.25,span.z-.159),Color("484550"))
-    Yard.slab(pad,"Fascia",Vector3(0.,h-.131,0.),Vector3(span.x,.152,span.z),frame)
-    for j in plank_count:
-        var p := Vector3(0.,h-.028,(j+.5)*stride-.5*(span.z-.076))
-        Yard.slab(pad,"Plank",p,Vector3(span.x-.062,.056,stride-.009),Color(BOARD[(3*j+1)%4]))
-    for s in [-1.,1.]:
-        for end in [-1.,1.]:
-            var mark := Vector3((span.x*.5-.178)*s,h-.12,end*span.z*.5)
-            Yard.slab(pad,"Reflector",mark,Vector3(.213,.073,.014),pale)
-            var cuff := Vector3(s*span.x*.5,h-.12,end*(span.z*.5-.157))
-            Yard.slab(pad,"Corner",cuff,Vector3(.014,.134,.193),Color("f7ba54"))
+    Carpentry.new().stage(pad,span,h,Color(COLOR[int(_drive.job.zone)]))
     if _drive.job.night:
         _lamp(pad.position+Vector3(-_side*1.37,2.41,1.02),Color("ffcc91"),5.5)
+    # The shoulder lies just over a tenth below the carriageway. Leave
+    # this patch on the ground when a heavy delivery rocks the planks.
+    var under:=Contact.footprint(Vector2(span.x+.82,span.z+1.42),.54)
+    under.position=pad.position-Vector3.UP*.088
+    add_child(under)
 
+func _contact(pad:Node3D,span:Vector3,h:float) -> void:
+    var base:=_slot.transform*AABB(Vector3.ZERO,_size)
+    _shade=Contact.footprint(Vector2(minf(span.x-.08,base.size.x*1.45),minf(span.z,base.size.z*1.39)),.47)
+    _shade.name="FreightShadow"
+    _shade.position.y=h+.008
+    _shade.hide()
+    pad.add_child(_shade)
 
 ## The load can still be displayed at a different stop when this one is
 ## constructed. Capture only after the caller has parked at this stop.
@@ -408,7 +394,7 @@ func _prepare() -> bool:
             toss.near = flat.size.z*.5
             if _kind=="fitted":
                 # Caught on the pavement in front of the opening, then in along the clear way.
-                toss.path = _way_in
+                toss.set_path(_way_in)
                 toss.b = _transfer(SILL)*_base
                 toss.stand = _transfer(SILL).basis
                 toss.rest = Vector3(greeters.deck.x,0.,toss.b.z)
@@ -472,6 +458,12 @@ func sample(fraction: float) -> void:
             _attach(self,_transfer(q))
         if _kind=="pasture" and (q<=0. or q>=1.):
             Motion.reset(item)
+    if _shade:
+        var p:Vector3=_slot.get_parent().to_local(item.global_transform*_base)
+        var away:=Vector2(p.x,p.z).length()
+        var contact:=(1.-smoothstep(.08,1.36,p.y-_slot.position.y))*(1.-smoothstep(.09,.75,away))
+        _shade.visible=contact>.005
+        if _shade.visible:_shade.material_override.set_shader_parameter("strength",.53*contact)
     _secure(q)
     if not toss: _greet(q)
     _posed = item.transform

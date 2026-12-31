@@ -94,7 +94,7 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
         "fuse":
             ring=_ring(1.15,.09,Color("7fe3ff"))
             for pool in t.hay:
-                var water:=_splat(.95,Color("3d9cc6"))
+                var water:=_splat(Twist.POOL_RADIUS,Color("3d9cc6"))
                 (water.material_override as StandardMaterial3D).roughness=.06
                 water.transform=d.route.frame(pool.s,pool.x).scaled_local(Vector3(1.,.14,1.2))
                 bales.append(water)
@@ -845,12 +845,9 @@ func draw(dt:float,driving:bool) -> void:
     if ring and t.kind=="fish":_fish()
     elif ring:
         # Straw on a dirt road is hard to see, so the next bale is ringed.
-        ring.visible=false
-        for bale in t.hay:
-            if bale.hit or bale.s<d.s+d.nose:continue
-            ring.visible=true
-            ring.transform=d.route.frame(bale.s,bale.x).translated_local(Vector3.UP*.1)
-            break
+        var spot:=t.next_spot()
+        ring.visible=not spot.is_empty()
+        if ring.visible:ring.transform=d.route.frame(spot.s,spot.x).translated_local(Vector3.UP*.1)
     flag.visible=t.tries>0 and not t.rush and t.best_s>d.route.start+12.
     if flag.visible:
         flag.transform=d.route.frame(t.best_s,d.route.width(t.best_s)-.25)

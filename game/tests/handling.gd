@@ -197,6 +197,51 @@ func fish() -> void:
     t._fish(DT)
     expect(not t.leap.is_empty(),"the same fish can leap on a retry")
 
+func markers() -> void:
+    var d:=make(board.orders[5])
+    var hay:=d.twist
+    var bale:=hay.next_spot()
+    d.s=bale.s-d.nose+.04
+    expect(hay.next_spot()==hay.hay[1],"guide the driver to the next bale after passing one")
+    d.x=bale.x
+    hay._piano()
+    expect(bale.hit,"a corner of the truck can still clip the bale")
+
+    var milk:=make(board.orders[1])
+    var glass:=milk.twist
+    var hole:=glass.next_spot()
+    milk.s=hole.s-milk.nose-.04
+    glass._glass()
+    expect(glass.spot_gap(hole)>0. and not hole.hit,"the approaching pothole stays marked")
+    milk.s+=.08
+    glass._glass()
+    expect(hole.hit and glass.next_spot()!=hole,"mark the next pothole after contact")
+    for spot in glass.hay:spot.hit=true
+    expect(glass.next_spot().is_empty(),"no markers after the last one")
+
+func rocket() -> void:
+    var d:=make(board.orders[55])
+    var t:=d.twist
+    # Two puddles let a newcomer learn the timing before the first switch.
+    var pool:=t.hay[2]
+    t.hay[0].hit=true
+    t.hay[1].hit=true
+    d.s=pool.s-d.nose+.1
+    expect(t._reached(.45).is_empty() and t.next_spot()==pool,"the water marker waits for the tyres")
+    d.s=pool.s-d.axles.x+.01
+    var dry:=t._reached(.45)
+    expect(dry==pool and not dry.on,"a wing can pass over the water without cooling the load")
+    expect(is_equal_approx(t._line(pool.s),pool.x),"coins lead to the cooling pools")
+    d.again()
+    t.hay[0].hit=true
+    t.hay[1].hit=true
+    d.yaw=.24
+    d.s=pool.s-d.axles.x*cos(d.yaw)+.01
+    var wet:=t._reached(.45)
+    expect(wet==pool and wet.on,"turn the front wheel into the pool for a splash")
+    d.again()
+    expect(trip(d,"gas")<3,"the final delivery requires steering")
+
 func rules() -> void:
     var chase:=make(board.orders[3])
     chase.twist.horn()
@@ -229,6 +274,8 @@ func _init() -> void:
     slides()
     flights()
     fish()
+    markers()
+    rocket()
     rules()
     print("Handling ",checks," checks, ",issues," failures.")
     quit(1 if issues else 0)

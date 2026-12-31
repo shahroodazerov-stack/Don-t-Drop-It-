@@ -39,6 +39,8 @@ var qa:=false
 var touch_mode:=false
 var boot_progress:=.0
 var boot_stage:=0
+var card_since:=0
+var original_3d_disabled:=false
 var timestamp:=.0
 var current_order:Dictionary={}
 var order_id:=0
@@ -110,6 +112,8 @@ func _ready() -> void:
     overlay.add_child(ui)
     ui.setup(self)
     ui.new_sheet("splash")
+    original_3d_disabled=get_viewport().disable_3d
+    _cover()
     if DisplayServer.get_name()!="headless":
         if not OS.has_feature("web") and not OS.has_feature("mobile"):
             get_window().min_size=Vector2i(768,432)
@@ -128,6 +132,16 @@ func _boot_options() -> void:
         if level is float and is_finite(level):mix.volume(bus,level)
     if prefs.get_value("options","fullscreen",false) and DisplayServer.get_name()!="headless":
         get_window().mode=Window.MODE_FULLSCREEN
+
+## Both loading cards completely cover the camera. Avoid rendering the
+## half-built world underneath on every frame. Shaders and model loading
+## still count toward the minimum time someone has to read the card.
+func _cover() -> void:
+    card_since=Time.get_ticks_msec()
+    get_viewport().disable_3d=true
+
+func _reading(seconds:float) -> bool:
+    return not qa and maxf(timestamp,(Time.get_ticks_msec()-card_since)*.001)<seconds
 
 func _boot() -> void:
     match boot_stage:
@@ -152,13 +166,11 @@ func _boot() -> void:
         3:
             if not _new_home():return
         4:
-            build_licenses()
-        5:
-            if not qa and timestamp<.86:return
+            if _reading(.86):return
             screen("opening","start")
             ui.veil=.72
     boot_stage+=1
-    boot_progress=minf(1.,boot_stage/5.)
+    boot_progress=minf(1.,boot_stage/4.)
 
 func _resized() -> void:
     if profile:sharpness.start(get_viewport(),int(profile.prefs.graphics),view=="photo")
@@ -222,6 +234,8 @@ func screen(key:String,primary:="") -> void:
     var prev:=view
     if prev in ["album","print"] and key not in ["album","print"]:album.release()
     view=key
+    if key=="packing":_cover()
+    elif prev=="packing" or prev=="splash":get_viewport().disable_3d=original_3d_disabled
     if journey and (key=="photo" or prev=="photo"):
         sharpness.apply(get_viewport(),int(profile.prefs.graphics),key=="photo")
     ui.new_sheet(key,primary)
@@ -408,7 +422,7 @@ func _loading() -> void:
             return
         load_ratio=clampf(journey.ready_stage*.196+.018,0.,1.)
         return
-    if timestamp<.58 and not qa:return
+    if _reading(.58):return
     sharpness.start(get_viewport(),int(profile.prefs.graphics))
     journey.reveal()
     screen("loading","skip")

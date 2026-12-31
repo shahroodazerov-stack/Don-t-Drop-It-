@@ -26,7 +26,8 @@ var near:=.5 ## and along it
 var heavy:=false ## too much for one person
 var clear:=APEX ## how high it has to fly, over stakes and rails
 var path:=Callable() ## at a landmark: the load's way in through the opening, 0 to 1
-const SHOVE:=.44 ## seconds along it
+var shove:=.44 ## seconds to push the load in past the threshold
+var _marks:=PackedFloat32Array()
 var rest:=Vector3.ZERO ## where the two of them end up
 var boards:Node3D ## the boardwalk, which gives under a stomp or a landing
 var _boards_y:=0.
@@ -36,8 +37,35 @@ func _init(who:Greeters,planks:Node3D) -> void:
     boards=planks
     if boards:_boards_y=boards.position.y
 
+# A snow globe goes much further into the igloo than a tray into a hatch.
+# Retime the fitted path by distance without cutting corners at either jamb.
+func set_path(route:Callable) -> void:
+    path=route
+    var at:Transform3D=path.call(0.)
+    var distances:=PackedFloat32Array([0.])
+    const SAMPLES:=160
+    for k in range(1,SAMPLES+1):
+        var next:Transform3D=path.call(float(k)/SAMPLES)
+        distances.append(distances[-1]+at.origin.distance_to(next.origin))
+        at=next
+    var metres:=distances[-1]
+    shove=maxf(.44,metres/8.85)
+    _marks.clear()
+    if metres<.01:return
+    # Leave some time for the turn in place and the final gentle set-down.
+    for i in distances.size():
+        _marks.append(lerpf(distances[i]/metres,float(i)/(distances.size()-1),.16))
+
+func push_in(u:float) -> Transform3D:
+    if not _marks.is_empty():
+        var p:=lerpf(u,smoothstep(0.,1.,u),.24)
+        var k:=clampi(_marks.bsearch(p),1,_marks.size()-1)
+        var local:=inverse_lerp(_marks[k-1],_marks[k],p)
+        u=(k-1+local)/(_marks.size()-1)
+    return path.call(u)
+
 func length(inbound:bool) -> float:
-    var more:=SHOVE if path.is_valid() else 0.
+    var more:=shove if path.is_valid() else 0.
     if heavy:return (2.35 if inbound else 3.05)+more
     return IN+more if inbound else OUT
 
@@ -71,10 +99,15 @@ func _hero(at:Vector3,yaw:float) -> void:
 
 func _host(load:Vector3,clip:String,mood:String,up:=0.) -> void:
     var host:=people.host
-    var from:=Vector3(b.x-people.side*(people.span.x*.5+.5),0.,b.z+.35)
-    if path.is_valid():from=rest+Vector3(0.,0.,near+.95)
+    # Keep the two silhouettes apart. At a fitted door the greeter
+    # stands just clear of the truck, otherwise on the far end of the skids.
+    var feet:=people.deck.y+(boards.position.y-_boards_y if boards else 0.)
+    var from:=Vector3(b.x+people.side*(people.span.x*.5-.35),feet,b.z+near+.72)
+    if path.is_valid():
+        var line:=maxf(absf(b.x)-half-.19,people.kerb+.42)
+        from=Vector3(-people.side*line,.0,b.z+near+.97)
     host.hop=.35*sin(up*PI)
-    host.position=from.lerp(Vector3(rest.x-people.side*.1,people.deck.y,b.z+near+.42),up)+Vector3.UP*host.hop
+    host.position=from.lerp(Vector3(rest.x-people.side*.1,feet,b.z+near+.42),up)+Vector3.UP*host.hop
     var way:Vector3=load-host.position
     # Watching the load, but never with their back to you.
     host.rotation.y=lerp_angle(atan2(way.x,way.z),_viewer(),.45)
@@ -144,7 +177,7 @@ func _crash(t:float) -> Transform3D:
         p.y+=feet-people.deck.y
         if path.is_valid():
             # Bounces off the pavement and in through the opening.
-            late=SHOVE
+            late=shove
             var up:=clampf((t-CATCH)/.36,0.,1.)
             p.y=lerpf(p.y,b.y,1.-(1.-up)*(1.-up))
             if up>=1.:return _enter(t,CATCH+.36,_crash_people.bind(t,p,feet,late))
@@ -153,7 +186,7 @@ func _crash(t:float) -> Transform3D:
 
 func _enter(t:float,from:float,act:Callable) -> Transform3D:
     act.call()
-    return path.call(clampf((t-from)/SHOVE,0.,1.))
+    return push_in(clampf((t-from)/shove,0.,1.))
 
 func _crash_people(t:float,p:Vector3,feet:float,late:float) -> void:
     var hero:=people.hero
@@ -232,7 +265,7 @@ func inside(t:float) -> Transform3D:
         tilt*=1.-u
     var lower:=over(t,2.02,2.22)
     var indoors:=path.is_valid()
-    var late:=SHOVE if indoors else 0.
+    var late:=shove if indoors else 0.
     # At a landmark the courier comes round to the road side and shoves it in.
     var way:=-1. if indoors else 1.
     _hero(Vector3(b.x+dither*.13+sway*.30,feet,b.z)-Vector3(way*side*(half+.24)*lower,0.,0.),lerp_angle(side*PI*.5*(1.-2.*lower if indoors else 1.),_viewer(),.3*over(t,CATCH,1.3)*(1.-lower)))
@@ -250,7 +283,7 @@ func inside(t:float) -> Transform3D:
     var hold:=over(t,CATCH-.10,CATCH)*(1.-over(t,DOWN+late*.4,DOWN+late*.4+.1))
     var there:=Transform3D(Basis(Vector3.BACK,tilt)*pose,p)
     if indoors and t>DOWN:
-        there=path.call(clampf((t-DOWN)/SHOVE,0.,1.))
+        there=push_in(clampf((t-DOWN)/shove,0.,1.))
         p=there.origin
     if lower<=0. or not indoors:_palms(p,hold,over(t,2.06,2.28))
     else:

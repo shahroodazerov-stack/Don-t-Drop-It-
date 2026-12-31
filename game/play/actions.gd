@@ -340,6 +340,7 @@ func command(tag:String) -> void:
             ui.notice("Original keys restored")
         "credits":credits()
         "licenses":
+            if licenses.is_empty():build_licenses()
             license_page=0
             popup("licenses","license+1")
         "photo":toggle_photo()
