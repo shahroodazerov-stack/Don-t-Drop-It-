@@ -261,6 +261,7 @@ func rescue() -> void:
     _impact=.0
     effects.reset()
     road.reset()
+    houses.crowd.reset()
     _rig_update=true
     _launch()
     _events()
@@ -273,6 +274,7 @@ func again() -> void:
     rig.scared=.0
     effects.reset()
     road.reset()
+    houses.crowd.reset()
     passed_stamp=-1
     best_progress=.0
     path=PackedFloat32Array([.0])
@@ -335,7 +337,7 @@ func _park() -> void:
     rig.roll(d.trip,.0,d.time)
     _flourish(.0)
     rig.pose(Vector2.ZERO,Vector2.ZERO,d.time,.0)
-    if twist: end.joy=clampi(d.twist.left,1,3)
+    end.joy=clampi(d.twist.left if twist else int(stats.stars),1,3)
     end.show()
     end.sample(.0)
     _change(HANDOFF)
@@ -477,6 +479,8 @@ func _events() -> void:
         audio.event(key,value)
         event_sent.emit(key,value)
         if twist:twist.event(key,value)
+        houses.crowd.event(key)
+        rig.cue(key)
         match key:
             "lose":
                 _freeze=.09
@@ -646,8 +650,13 @@ func _draw(dt:float) -> void:
                 camera.position+=Vector3(cos(71.*seconds),sin(64.*seconds),.0)*launch.light_shake*camera.comfort
     for stop in [start,end]:
         if is_instance_valid(stop) and stop.visible:stop.animate(dt)
+    if phase in [DRIVING,SPILL,RECOVER]:
+        houses.crowd.step(dt,d,rig.position)
+        if houses.crowd.roar:
+            houses.crowd.roar=false
+            if mixer:mixer.varied(&"cheer",-15.,.12)
     if twist:twist.draw(dt,phase==DRIVING)
-    rig.animate(dt,d.load_state.risk if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.))
+    rig.animate(dt,d.load_state.risk if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.),d)
     if is_instance_valid(crash):crash.animate(dt)
     if rig.courier and is_instance_valid(rig.courier.actor):
         # One courier. Never in the cab and on foot at once.

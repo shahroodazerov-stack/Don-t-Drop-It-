@@ -3,6 +3,8 @@
 ## stepping agree. Units are metres in the stop's space, as in porter.gd.
 extends RefCounted
 const Actor:=preload("res://play/actor.gd")
+const Porter:=preload("res://play/porter.gd")
+const Crowd:=preload("res://play/crowd.gd")
 const ROOM:=1.25 ## deck kept free at each end for one person
 var hero:Node3D
 var host:Node3D
@@ -14,11 +16,12 @@ var tail:=0. ## a loading machine does the lifting, the courier guides it in pas
 var arm:=0. ## from the middle of the load to its forward face
 var light:=true ## one person could plausibly carry this
 
-func _init(stop:Node3D,key:int,customer:=true) -> void:
+func _init(stop:Node3D,key:int,customer:=true,zone:=0) -> void:
     hero=Actor.make("courier",3)
     stop.add_child(hero)
     if not customer:return
-    host=Actor.make("gran" if key%3==1 else "guest",key%17+7)
+    var local:Array=Crowd.LOCALS[clampi(zone,0,6)]
+    host=Actor.make(["gran",str(local[key%local.size()]),"guest",str(local[(key+3)%local.size()])][key%4],key%17+7)
     stop.add_child(host)
 
 func _ground(x:float) -> float:
@@ -48,8 +51,7 @@ func pose(load:Vector3,height:float,q:float,till:float,joy:int) -> void:
     hero.rotation.y=lerp_angle(atan2(near.x,near.z),atan2(side*.72,-.72),smoothstep(.2,.9,till))
     var held:=smoothstep(.3,.42,q)*(1.-smoothstep(.93,.99,q)) if light else 0.
     if q>=1. and till>.25:
-        hero.play("cheer" if joy>1 and till<4.4 else "clap",.2)
-        hero.mood="Cheer" if till<4.4 else "Happy"
+        Porter.party(hero,till-.25,joy)
     elif q<.3 or q>.97:
         hero.play("idle",.2)
         hero.mood="Happy"
@@ -64,7 +66,7 @@ func pose(load:Vector3,height:float,q:float,till:float,joy:int) -> void:
     var toward:=(load-back) if till<=0. else Vector3(side*.72,0.,-.72)
     host.rotation.y=lerp_angle(host.rotation.y,atan2(toward.x,toward.z),1. if till<=0. else .12)
     if till>.12:
-        host.play(("cheer" if joy>1 else "clap") if till<4. else "sway",.2)
+        host.play(["clap","cheer","flag"][joy-1] if till<4. else ("clap" if joy>2 and till<7. else "sway"),.2)
         host.mood="Cheer" if till<4. else "Happy"
     elif q>.2 and q<.97:
         host.play("worry",.25)
@@ -77,7 +79,7 @@ func pose(load:Vector3,height:float,q:float,till:float,joy:int) -> void:
 func leave() -> void:
     hero.hide()
     if host:
-        host.play("cheer",.3)
+        host.play("flag",.3)
         host.mood="Happy"
 
 func advance(dt:float) -> void:

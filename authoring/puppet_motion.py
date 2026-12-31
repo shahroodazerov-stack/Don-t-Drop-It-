@@ -226,11 +226,203 @@ def drive(t):
     return stand(seated=1, chest=(2 + .9 * b, 1.2 * wave(t, 3), 0), head=(-2 - .8 * b, 1.5 * wave(t, 3, .1), 0), L=arm, R=arm, curl=.7)
 
 
+# ---------------------------------------------------------------- the crowd
+UP = ((.80, .92, .02), (.48, 1, .04))
+LOW = ((.62, -.80, -.32), (.42, -.75, .55))
+AKIMBO = ((.95, -.85, -.10), (-.62, -.62, .42))
+
+
+def lookout(t):
+    """Up on the toes with a mitten over the eyes, searching the road. Loop 4 s."""
+    s = wave(t, 4)
+    rise = .5 + .5 * wave(t, 2, -.2)
+    shade = ((.80, .42, .62), (-.72, .80, .26))
+    return stand(hips=(.030 * s, -.012 + .030 * rise, .02), hipr=(3, 3 * s, 6 * s), chest=(8 + 3 * rise, -4 * s, 9 * s),
+                 head=(-7 - 3 * rise, 5 * wave(t, 4, .08), 12 * wave(t, 4, -.06)), R=shade, L=AKIMBO, curl=.05,
+                 footL=(.02, 0, 0, 16 * rise), footR=(.02, 0, 0, 16 * rise))
+
+
+def flag(t):
+    """Both arms sweep overhead, the body swings under them. Loop 1.1 s."""
+    s = wave(t, 1.1)
+    lag = wave(t, 1.1, -.12)
+    hop = abs(wave(t, 1.1, .02))
+    air = .055 * hop
+    left = ((.52 - .50 * s, 1, .06), (.22 - .80 * lag, 1, .05))
+    right = ((.52 + .50 * s, 1, .06), (.22 + .80 * lag, 1, .05))
+    return stand(hips=(.050 * s, -.045 + air, 0), hipr=(0, 5 * s, 6 * s), chest=(-5, 11 * lag, 5 * s), head=(-8, 8 * wave(t, 1.1, -.18), 0),
+                 L=left, R=right, curl=.0, handL=(0, 24 * lag, 0), handR=(0, 24 * lag, 0),
+                 footL=(.05, .05 * max(0, s), 0, 14 * max(0, s)), footR=(.05, .05 * max(0, -s), 0, 14 * max(0, -s)))
+
+
+def pump(t):
+    """One fist drives up from the hip while the knees punch down. Loop 0.8 s."""
+    y = keys(t, (0, -.10), (.14, .02), (.30, .16, lambda u: 1 - (1 - u) ** 2), (.46, .0, lambda u: u * u), (.55, -.13), (.8, -.10))
+    air = max(0, y - .02)
+    arm = keys(t, (0, 0), (.08, -.12), (.26, 1, back), (.46, .9), (.66, 0), (.8, 0))
+    fist = tuple(mix(a, b, arm) for a, b in zip(((.55, -.75, -.45), (.05, .45, .9)), ((.42, 1, .12), (.02, 1, .10))))
+    twist = -14 + 30 * arm
+    toe = 30 * smooth(air / .05)
+    return stand(hips=(0, y, 0), hipr=(0, 0, twist * .3), chest=(10 - 18 * arm, -7 * arm, twist), head=(-6 - 8 * arm, 5 * arm, -twist * .7),
+                 R=fist, L=((.62, -.80, -.25), (-.05, -.25, .95)), curl=1., footL=(.045, air, -.03, toe), footR=(.045, air, .04, toe))
+
+
+def gasp(t):
+    """Mittens on the cheeks, knees knocking. Loop 0.6 s."""
+    s = wave(t, .6)
+    hands = ((.62, -.05, .72), (-.78, .92, .10))
+    return stand(hips=(.012 * s, -.075 + .008 * wave(t, .3), -.03), hipr=(-4, 0, 2 * s), chest=(-9 + wave(t, .3), 2.5 * s, 0), head=(-7, 4 * wave(t, .6, -.1), 3 * s),
+                 L=hands, R=hands, curl=.1, footL=(-.02, 0, 0, 0), footR=(-.02, 0, 0, 0))
+
+
+def laugh(t):
+    """Folded over, holding the belly. Loop 1.2 s."""
+    shake = wave(t, .24)
+    fold = .5 + .5 * wave(t, 1.2)
+    belly = ((.70, -.75, .35), (-.80, -.10, .75))
+    return stand(hips=(0, -.050 - .012 * shake, -.03), hipr=(4, 0, 0), chest=(4 + 24 * fold + 3 * shake, 4 * wave(t, 1.2, .2), 0),
+                 head=(-22 + 26 * fold + 4 * wave(t, .24, -.2), 6 * wave(t, 1.2, .1), 0), L=belly, R=belly, curl=.4, footL=(.03, 0, 0, 0), footR=(.03, 0, 0, 0))
+
+
+def shoo(t):
+    """Leap back with the arms thrown wide, wobble, settle. 1.3 s."""
+    y = keys(t, (0, 0), (.08, -.09), (.24, .16, lambda u: 1 - (1 - u) ** 2), (.40, -.10, lambda u: u * u), (.62, .0, back), (1.3, 0))
+    air = max(0, y - .01)
+    out = keys(t, (.05, 0), (.22, 1, back), (.75, .8), (1.3, 0))
+    wob = wave(t, .32) * out * (t > .3)
+    wide = ((1, .35 + .3 * wob, -.1), (.8, .7, .25))
+    pose = tuple(mix(a, b, out) for a, b in zip(DOWN, wide))
+    return stand(hips=(0, y, -.10 * out), hipr=(-6 * out, 0, 0), chest=(-16 * out, 7 * wob, 0), head=(6 * out, -6 * wob, 0), L=pose, R=pose, curl=.0,
+                 footL=(.05 * out, air, -.10 * out, 0), footR=(.05 * out, air, -.02 * out, 0))
+
+
+# ---------------------------------------------------------------- the courier off duty
+def floss(t):
+    """Arms one way, hips the other. Loop 0.9 s."""
+    s = wave(t, .9)
+    lag = wave(t, .9, -.05)
+    front = .34 * wave(t, .9, .25)
+    left = ((-.62 * lag + .25, -1, front), (-.62 * lag + .1, -1, front))
+    right = ((.62 * lag + .25, -1, -front), (.62 * lag + .1, -1, -front))
+    b = abs(s)
+    return stand(hips=(-.085 * s, -.050 + .022 * b, 0), hipr=(0, -9 * s, 4 * s), chest=(-2, 11 * s, -5 * s), head=(-5 + 4 * b, -7 * lag, 0),
+                 L=left, R=right, curl=1., footL=(.05, 0, 0, 12 * max(0, s)), footR=(.05, 0, 0, 12 * max(0, -s)))
+
+
+def disco(t):
+    """Point to the sky, point to the hip, step and turn the knee. Loop 1.6 s."""
+    a = keys(t % 1.6, (0, 0), (.22, 1, back), (.40, 1), (.62, 0, back), (.80, 0), (1.02, 1, back), (1.20, 1), (1.42, 0, back), (1.6, 0))
+    s = keys(t % 1.6, (0, 1), (.72, 1), (.90, -1), (1.52, -1), (1.6, 1))
+    sky = ((.72, .95, .10), (.50, 1, .12))
+    hip = ((-.10, -.85, .60), (-.55, -.80, .35))
+    point = tuple(mix(p, q, a) for p, q in zip(hip, sky))
+    r, l = (point, AKIMBO) if s > 0 else (AKIMBO, point)
+    bob = abs(wave(t, .8))
+    return stand(hips=(.055 * s * a, -.055 + .030 * bob, 0), hipr=(0, 7 * s * a, 10 * s), chest=(-4 - 5 * a, 9 * s * a, 9 * s * (a - .4)),
+                 head=(-6 - 6 * a, 5 * s * a, 20 * s * (a - .3)), R=r, L=l, curl=.75,
+                 footL=(.055, 0, 0, 22 * max(0, s) * bob), footR=(.055, 0, 0, 22 * max(0, -s) * bob))
+
+
+def flip(t):
+    """Wind up, backflip, stick it, arms out. 1.9 s."""
+    y = keys(t, (0, 0), (.34, -.20), (.44, -.02), (.72, .72, lambda u: 1 - (1 - u) ** 2), (1.0, .02, lambda u: u * u), (1.12, -.19), (1.36, .02, back), (1.9, 0))
+    spin = keys(t, (.42, 0), (1.0, -360, lambda u: u))
+    tuck = keys(t, (.44, 0), (.62, 1), (.80, 1), (.97, 0))
+    fly = .44 < t < 1.0
+    swing = keys(t, (0, 0), (.32, -1), (.50, 1, back), (.62, .2), (.95, .2), (1.10, .5), (1.40, 1, back), (1.9, 1))
+    rear, high, hug = ((.45, -.80, -.75), (.20, -.85, -.40)), ((.62, 1, .10), (.45, 1, .06)), ((.35, -.60, .85), (-.35, -.75, .40))
+    arm = tuple(mix(d, r, -min(0, swing)) if swing < 0 else mix(d, h, swing) for d, r, h in zip(DOWN, rear, high))
+    arm = tuple(mix(a, h, tuck) for a, h in zip(arm, hug))
+    pose = stand(hips=(0, y, 0), hipr=(spin + (0 if fly else keys(t, (0, 0), (.32, 14), (.44, -4), (1., -4), (1.12, 12), (1.4, -3), (1.9, 0))), 0, 0),
+                 chest=(keys(t, (0, 0), (.32, 22), (.46, -14), (.64, 24), (.90, 10), (1.12, 18), (1.40, -8), (1.9, -5)), 0, 0),
+                 head=(keys(t, (0, 0), (.32, -16), (.5, -14), (.66, 14), (1.12, -8), (1.4, -8), (1.9, -6)), 0, 0), L=arm, R=arm, curl=.15 + .7 * tuck,
+                 footL=(.035, 0, 0, 0), footR=(.035, 0, 0, 0))
+    if fly:
+        pose["legs"] = (-108 * tuck - 4, 112 * tuck + 8, -10 - 18 * tuck)
+    return pose
+
+
+def salute(t):
+    """Two fingers to the peak of the cap, and a nod with it. 1.5 s."""
+    up = keys(t, (0, 0), (.10, -.10), (.36, 1, back), (.74, 1), (.96, .55), (1.5, 0))
+    brow = ((.92, .30, .50), (-.80, .82, .12))
+    away = keys(t, (.70, 0), (.90, 1, back), (1.25, 0))
+    arm = tuple(mix(mix(d, b, up), o, away) for d, b, o in zip(DOWN, brow, ((.95, .25, .62), (.45, .80, .70))))
+    nod = keys(t, (.2, 0), (.46, 1), (.72, 0), (1.5, 0))
+    return stand(hips=(-.015 * up, -.010 * nod, 0), hipr=(0, -2 * up, 0), chest=(-4 * up + 5 * nod, -5 * up, -4 * up), head=(-5 * up + 12 * nod, 8 * up, 0),
+                 R=arm, L=mix(DOWN, AKIMBO, max(0, up)), curl=.05)
+
+
+def polish(t):
+    """Leaning on the bodywork, rubbing small circles. Loop 1.2 s."""
+    a = math.tau * t / 1.2
+    x, y = math.cos(a), math.sin(a)
+    rub = ((.42 + .10 * x, -.10 + .10 * y, .92), (.02 + .28 * x, .16 + .26 * y, 1.))
+    return stand(hips=(.012 * x, -.050 + .006 * y, .05), hipr=(7, 2 * x, 4 * x), chest=(14 + 2 * y, 3 * x, -7 + 3 * x), head=(-9 + 2 * math.sin(a - .6), 6 + 3 * math.cos(a - .6), 0),
+                 R=rub, L=AKIMBO, curl=.0, footL=(.02, 0, .10, 0), footR=(.03, 0, -.08, 10))
+
+
+def stretch(t):
+    """Reach for the rafters, lean each way, shake it out. 3.4 s."""
+    up = keys(t, (0, 0), (.25, -.08), (.95, 1), (2.3, 1), (2.75, 0), (3.4, 0))
+    lean = keys(t, (.9, 0), (1.35, 1), (1.6, 1), (2.05, -1), (2.3, -1), (2.7, 0))
+    shake = wave(t, .16) * smooth((t - 2.65) / .1) * smooth((3.3 - t) / .3)
+    high = ((.30, 1, .02), (-.18, 1, -.04))
+    pose = tuple(mix(a, b, up) for a, b in zip(DOWN, high))
+    toes = 20 * max(0, up) * (1 - abs(lean))
+    return stand(hips=(.045 * lean, -.02 + .035 * max(0, up) * (1 - abs(lean)), 0), hipr=(0, 5 * lean, 0), chest=(-9 * up, 15 * lean + 4 * shake, 5 * shake),
+                 head=(-14 * up, 9 * lean + 5 * shake, 0), L=pose, R=pose, curl=.7 * max(0, up), footL=(.03, 0, 0, toes), footR=(.03, 0, 0, toes))
+
+
+def tap(t):
+    """Hands on hips, one boot tapping, a look down the road. Loop 2.4 s."""
+    beat = abs(wave(t, .8)) ** .7
+    s = wave(t, 2.4)
+    return stand(hips=(-.045, -.012, 0), hipr=(0, -4, 0), chest=(-2, 5 + 1.5 * s, 4 * s), head=(-3 + 2 * beat, 5 * wave(t, 2.4, .1), 11 * wave(t, 2.4, -.1)),
+                 L=AKIMBO, R=AKIMBO, curl=.5, footR=(.05, 0, .06, -20 * beat))
+
+
+# ---------------------------------------------------------------- the courier in trouble
+def rage(t):
+    """Stamp, stamp, stamp, throw the arms down, then puff. 3.0 s."""
+    live = smooth(t / .2) * smooth((2.0 - t) / .3)
+    s = wave(t, .44)
+    down = keys(t, (1.75, 0), (2.0, 1, back), (3.0, 1))
+    lift = .15
+    fists = ((.75, .10 + .75 * s, .45), (.05, .95 + .3 * s, .45))
+    wild = ((.75, .10 - .75 * s, .45), (.05, .95 - .3 * s, .45))
+    puff = wave(t, .8) * down
+    left, right = (tuple(mix(mix(d, f, live), w, down) for d, f, w in zip(DOWN, fs, ((.55, -1, -.25), (.20, -1, .10)))) for fs in (fists, wild))
+    return stand(hips=(.040 * s * live, -.060 + .02 * abs(s) * live + .008 * puff, 0), hipr=(5, 7 * s * live, 0), chest=(12 * live + 9 * down + 2.5 * puff, -7 * s * live, 0),
+                 head=(-3 * live + 7 * down - 2 * puff, 7 * wave(t, .44, -.1) * live, 14 * wave(t, .44) * live), L=left, R=right, curl=1.,
+                 footL=(.03, lift * max(0, s) * live, .02, -8 * max(0, s) * live), footR=(.03, lift * max(0, -s) * live, .02, -8 * max(0, -s) * live))
+
+
+def kneel(t):
+    """Knees give way, both arms to the heavens, then the head goes down. 3.2 s."""
+    fall = keys(t, (.10, 0), (.50, 1, lambda u: u * u), (.60, .94), (.72, 1), (3.2, 1))
+    plead = keys(t, (.45, 0), (.95, 1, back), (1.75, 1), (2.35, 0))
+    slump = keys(t, (1.75, 0), (2.45, 1), (3.2, 1))
+    shake = wave(t, .30) * plead
+    sky = ((.62, .85, .42), (.35, 1, .30 + .15 * shake))
+    limp = ((.18, -1, .30), (.04, -.92, .52))
+    pose = tuple(mix(mix(d, s, max(0, plead)), l, slump) for d, s, l in zip(DOWN, sky, limp))
+    out = stand(hips=(0, -.27 * fall, .02 * fall), hipr=(4 * fall, 0, 0), chest=(-15 * plead + 27 * slump + 2 * shake, 0, 0), head=(-19 * plead + 20 * slump, 3 * shake, 0),
+                L=pose, R=pose, curl=.1 + .4 * slump)
+    if t > .10:
+        out["legs"] = (mix(0, -10, fall), mix(0, 98, fall), mix(0, 36, fall))
+    return out
+
+
 CLIPS = {  # name: (function, seconds, loops)
     "idle": (idle, 4., True), "walk": (walk, 1., True), "carry": (carry, 1., True), "hold": (hold, 3., True),
     "heave": (heave, .9, False), "set_down": (set_down, 1.4, False), "wave": (hail, 2.1, False), "worry": (worry, .9, True),
     "drop": (drop, 2.9, False), "cheer": (cheer, 1.2, True), "clap": (clap, .8, True), "sway": (sway, 2.4, True),
     "cling": (cling, .7, True), "drive": (drive, 3., True),
+    "lookout": (lookout, 4., True), "flag": (flag, 1.1, True), "pump": (pump, .8, True), "gasp": (gasp, .6, True),
+    "laugh": (laugh, 1.2, True), "shoo": (shoo, 1.3, False), "floss": (floss, .9, True), "disco": (disco, 1.6, True),
+    "flip": (flip, 1.9, False), "salute": (salute, 1.5, False), "polish": (polish, 1.2, True), "stretch": (stretch, 3.4, False),
+    "tap": (tap, 2.4, True), "rage": (rage, 3., False), "kneel": (kneel, 3.2, False),
 }
 
 
@@ -272,6 +464,10 @@ def solve(bones, pose):
             q["Thigh" + tag] = turn((-84, 0, s * 6))
             q["Shin" + tag] = turn((58, 0, 0))
             q["Foot" + tag] = turn((18, 0, 0))
+            continue
+        if "legs" in pose:  # in the air or on the knees: angles, not ground contact
+            for part, angle in zip(("Thigh", "Shin", "Foot"), pose["legs"]):
+                q[part + tag] = turn((angle, 0, 0))
             continue
         hip = bones["Hips"].head_local
         root = hip + hip_offset + q["Hips"] @ (h0 - hip)

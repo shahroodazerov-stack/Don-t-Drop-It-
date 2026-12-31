@@ -33,6 +33,16 @@ var handmade := false
 const WINDOWS := [1,4,6,7]
 var toppers: Array[Node3D] = []
 var scared := 0.
+const OPEN := [2,8,17,20,21] ## nothing overhead, so arms can go up
+var flex := 0. ## stretch above zero, squash below
+var flex_rate := 0.
+var _act := ""
+var _act_time := 0.
+var _act_left := 0.
+var _jolt := 0.
+var _out := 0.
+var _throw := Vector3.ZERO
+var _throw_rate := Vector3.ZERO
 ## Secondary motion from the balance: the trailing top, the hop and the squash.
 var whip := Vector2.ZERO
 var hop := 0.
@@ -332,7 +342,10 @@ static func couple(stand: MeshInstance3D) -> Array[Node3D]:
     return pair
 
 ## Faces and small bodies, once per presented frame. risk 1 is a lost load.
-func animate(dt: float, risk: float) -> void:
+func animate(dt: float, risk: float, d = null) -> void:
+    # The whole truck is a soft toy: it stretches in the air and squashes on landing.
+    flex_rate += (((clampf(d.lift*.12,0.,.05) if d else 0.)-flex)*240.-flex_rate*13.)*dt
+    flex = clampf(flex+flex_rate*dt,-.10,.08)
     scared = lerpf(scared,risk,1.-exp(-7.*dt))
     for i in toppers.size():
         var doll := toppers[i]
@@ -340,23 +353,76 @@ func animate(dt: float, risk: float) -> void:
         doll.play("cling" if scared>.42 else "idle",.22,lerpf(.8,1.5,scared))
         doll.mood = "Gasp" if scared>.72 else ("Worry" if scared>.42 else "Happy")
         doll.advance(dt)
-    if courier and is_instance_valid(courier.actor) and courier.row==Cab.SKIN:
-        var pilot := courier.actor
-        pilot.mood = "Gasp" if scared>.8 else ("Grit" if scared>.5 else "Basis")
-        # Check the mirror, then the load, as it starts to go.
-        var out := smoothstep(.35,.62,scared)
-        pilot.turn = Vector2(-1.15*out,0.)
-        if vehicle_id in WINDOWS:
-            # Head out of the window to see it go.
-            var side := signf(courier.seat.position.x)
-            if not pilot.has_meta("home"): pilot.set_meta("home",pilot.transform)
-            # Hips stay on the seat. A little lean the whole way shows who is driving.
-            var home: Transform3D = pilot.get_meta("home")
-            var tip := Basis(Vector3.BACK,-side*lerpf(.2,.5,out))
-            var hip := home*Vector3(0,.42,0)
-            pilot.transform = Transform3D(tip*home.basis,hip+tip*(home.origin-hip)+Vector3(side*lerpf(.1,.2,out),lerpf(.06,.14,out),0.))
-            pilot.turn.x = side*2.1*out
-        pilot.advance(dt)
+    if courier and is_instance_valid(courier.actor) and courier.row==Cab.SKIN: _drive_along(dt,d)
+
+## Something worth a gesture happened on the road.
+func cue(key: String) -> void:
+    match key:
+        "tip","saved","greeting": _gesture("fist",.95)
+        "ramp","boost": _gesture("whoop",1.5)
+        "horn": _gesture("wave",1.3)
+        "lose","failure": _gesture("aghast",9.)
+        "land": flex_rate -= 2.1
+        "rut": flex_rate -= .28
+        "collision","hay","gate","edge":
+            flex_rate -= 1.2
+            _jolt = 1.
+
+func _gesture(what: String, seconds: float) -> void:
+    if _act=="aghast" and what!="aghast" and _act_left>0.: return
+    if _act!=what: _act_time = 0.
+    _act = what
+    _act_left = seconds
+
+## The driver is a passenger of the truck's own motion: thrown against bends, off the
+## seat over crests and into the wheel under braking. The rest is acting.
+func _drive_along(dt: float, d) -> void:
+    var pilot := courier.actor
+    _act_left -= dt
+    _act_time += dt
+    if _act_left<=0.: _act = ""
+    _jolt = move_toward(_jolt,0.,dt*2.6)
+    var side := signf(courier.seat.position.x) if vehicle_id in WINDOWS else 0.
+    var free := side!=0. or vehicle_id in OPEN
+    if d:
+        var load := Vector3(clampf(d.lateral*.028,-.30,.30),clampf(d.lift*.5,0.,.16)+clampf(-d.bounce*1.1,-.05,.08),clampf(-d.longitudinal*.022,-.14,.16))
+        # A loose spring, so the body arrives late and rocks back.
+        _throw_rate += ((load-_throw)*95.-_throw_rate*9.)*dt
+        _throw += _throw_rate*dt
+    var show_off := 1. if _act else 0.
+    var goal := maxf(smoothstep(.35,.62,scared),show_off*.75)
+    _out = lerpf(_out,goal,1.-exp(-dt*8.))
+    pilot.mood = "Cheer" if _act in ["fist","whoop","wave"] else ("Gasp" if scared>.8 or _act=="aghast" or _jolt>.5 else ("Grit" if scared>.5 else ("Happy" if _act_time<.4 else "Basis")))
+    if not pilot.has_meta("home"): pilot.set_meta("home",pilot.transform)
+    var home: Transform3D = pilot.get_meta("home")
+    # Hips stay on the seat. At a window the head is always out in the wind.
+    var tip := Basis(Vector3.BACK,-side*lerpf(.44,.62,_out)+_throw.x)*Basis(Vector3.RIGHT,_throw.z+.16*_jolt)
+    var hip := home*Vector3(0,.42,0)
+    var shift := Vector3(side*lerpf(.19,.32,_out),absf(side)*lerpf(.05,.06,_out)+_throw.y*(1. if free else .3),0.)
+    # Bigger out of the window than in the seat, or nobody behind the truck would see it.
+    var grow := 1.+absf(side)*lerpf(.12,.42,_out)
+    pilot.transform = Transform3D(tip*home.basis*grow,hip+tip*((home.origin-hip)*grow)+shift)
+    # Eyes on the bend, then on the load as it starts to go.
+    var worry := smoothstep(.35,.62,scared) if _act in ["","aghast"] else 0.
+    var bend := clampf(-d.steering*1.6,-.55,.55) if d else 0.
+    pilot.turn = Vector2(lerpf(bend,side*2.1 if side!=0. else -1.15,worry),clampf(-_throw.y*1.6,-.25,.1))
+    if free and _act: _arms(pilot,side)
+    pilot.advance(dt)
+
+func _arms(pilot: Actor, side: float) -> void:
+    var up := smoothstep(0.,.16,_act_time)*smoothstep(0.,.22,_act_left)
+    var beat := sin(_act_time*15.)
+    for hand: float in [-1.,1.]:
+        if side!=0. and hand!=side: continue # the other mitten steers
+        if side==0. and hand<0. and _act in ["fist","wave"]: continue
+        var tag := "_R" if hand>0. else "_L"
+        var at := Vector3(hand*.40,1.78+.13*beat,.12)
+        match _act:
+            "wave": at = Vector3(hand*(.58+.20*beat),1.70-.05*absf(beat),.10)
+            "whoop": at = Vector3(hand*(.50+.06*beat),1.86+.05*sin(_act_time*22.),-.02)
+            "aghast": at = Vector3(hand*.24,1.56,.16)
+        var wheel: Vector3 = pilot.reaches[tag][0]
+        pilot.reach(tag,wheel.lerp(at,up))
 
 func unbind() -> Node3D:
     var old := cargo
@@ -529,7 +595,7 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
     elapsed = clock
     var r: Dictionary = db.assets[vehicle_id]
     var angle := -steering * .39
-    vehicle.basis = Basis(Vector3.BACK,lean)*Basis(Vector3.RIGHT,pitch)
+    vehicle.basis = Basis(Vector3.BACK,lean)*Basis(Vector3.RIGHT,pitch)*Basis.from_scale(Vector3(1.-flex*.5,1.+flex,1.-flex*.5))
     vehicle.position = vehicle_home+Vector3(0,bounce,0)
     if vehicle_id == 24:
         vehicle.position.y += .06+.048*sin(3.*clock)
