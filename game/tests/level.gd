@@ -26,7 +26,7 @@ func _init() -> void:
         var job:Dictionary=board.all[keys[i]]
         if not RANGE.has(job.twist):continue
         var d:=make(job)
-        var want:float=2.4-.12*job.rank
+        var want:float=2.2-.12*job.rank
         var lo:float=RANGE[job.twist][0]
         var hi:float=RANGE[job.twist][1]
         var best:=[9.,1.,[]]

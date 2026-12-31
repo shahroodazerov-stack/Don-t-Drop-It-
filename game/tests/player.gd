@@ -9,6 +9,7 @@ var gas:=0.
 var brake:=0.
 var steer:=0.
 var horn:=false
+var fire:=false
 var calm:=false
 
 func _init(how:="casual",seed0:=1) -> void:
@@ -73,5 +74,11 @@ func read(d,dt:float) -> void:
     steer=signf(angle) if absf(angle)>(.045 if sharp else .06) else 0.
     # A leaning load beats everything else.
     if l.feel and absf(l.sway.x)>(.45 if sharp else .55):steer=-signf(l.sway.x)
+    # Beginners light the boost as soon as it is full. Practised hands also keep it for a rescue.
+    fire=t.charged and not fire and (not sharp or t.chain>=5 or t.chain<2 or t.danger()>.4)
     gas=1. if d.v<top else 0.
     brake=1. if d.v>top+2. and t.kind!="bear" else 0.
+    # Leaning back over the tail: ease off, as the screen says.
+    if l.feel and l.sway.y< -(.65 if sharp else .75) and absf(l.sway.x)<.4:gas=0.
+    # A brake tap in a bend throws the tail out. Practised hands only do that on purpose.
+    if sharp and steer and d.v<top+4.:brake=0.

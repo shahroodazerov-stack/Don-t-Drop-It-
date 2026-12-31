@@ -41,6 +41,10 @@ var grabbed:Array[Vector2]=[] ## coin and the moment it was taken
 var first_coin:=0
 var pads:Array[Node3D]=[]
 var sprung:Array[float]=[]
+var loose_coins:MultiMesh ## winnings rolling down the road
+var spill_from:=Vector3.ZERO
+var spill_time:=9.
+var regained:={} ## coin and the moment it was taken
 var burn:=0. ## how bright the boost is, for the eye
 var streaks:MultiMesh
 var hero:Node3D
@@ -149,7 +153,10 @@ func _treasure() -> void:
     shine.emission=Color("ffab1f")
     shine.emission_energy_multiplier=.32
     st.set_material(shine)
-    coins=_many(st.commit(),t.coins.size())
+    var disc0:=st.commit()
+    coins=_many(disc0,t.coins.size())
+    loose_coins=_many(disc0,Twist.SPILL)
+    loose_coins.visible_instance_count=0
     for i in t.coins.size():
         coin_home.append(d.route.frame(t.coins[i].s,t.coins[i].x))
         _coin(i)
@@ -218,9 +225,44 @@ func _shine(dt:float) -> void:
         streaks.set_instance_transform(k,Transform3D(d.frame.basis*Basis.from_scale(Vector3(1.,1.,2.6)),d.frame*local))
     # Hot air and sparks from the back.
     if t.boost>0.:
-        for side in [-1.,1.]:
-            effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6)),
-                rng.randf_range(.3,.55),Color("ff7a1a").lerp(Color("ffe14d"),rng.randf()),1 if rng.randf()<.55 else 0,rng.randf_range(.2,.42),-1.,-99.)
+        for n in 2:_flame()
+
+func _flame(size:=1.) -> void:
+    var side:=1. if rng.randf()<.5 else -1.
+    effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6))*size,
+        rng.randf_range(.3,.55)*size,Color("ff7a1a").lerp(Color("ffe14d"),rng.randf()),1 if rng.randf()<.55 else 0,rng.randf_range(.2,.42),-1.,-99.)
+
+## A held slide throws sparks off the back wheels: blue, then orange when the big kick is ready.
+func _sparks() -> void:
+    if t.slide<.35 or d.airborne:return
+    var hue:=Color("ff8a24") if t.slide>Twist.LONG else (Color("ffe36b") if t.slide>.65 else Color("7fdcff"))
+    for side in [-1.,1.]:
+        effects._bit(d.frame*Vector3(side*rig.width*.42,.12,d.axles.y),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
+            rng.randf_range(.12,.26)*(1.4 if t.slide>Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
+
+func _scatter() -> void:
+    spill_from=_tank()
+    spill_time=0.
+    regained.clear()
+
+## Out of the back in an arc, a bounce, and then they wait to be picked up again.
+func _spilt(dt:float) -> void:
+    if t.spilled.is_empty():
+        loose_coins.visible_instance_count=0
+        return
+    spill_time+=dt
+    loose_coins.visible_instance_count=Twist.SPILL
+    for i in t.spilled.size():
+        var coin:=t.spilled[i]
+        var home:=d.route.frame(coin.s,coin.x)
+        var u:=clampf(spill_time/(.42+.03*i),0.,1.)
+        var pose:=Transform3D(home.basis*Basis(Vector3.UP,clock*5.+i),spill_from.lerp(home.origin+Vector3.UP*.62,u)+Vector3.UP*(sin(u*PI)*2.6))
+        var after:=spill_time-.42-.03*i
+        if after>0.:pose.origin.y+=absf(sin(after*9.))*.55*exp(-3.*after)
+        var size:=.82
+        if coin.hit:size*=maxf(.001,1.-(clock-float(regained[i]))/.16) if regained.has(i) else .001
+        pose.basis=pose.basis*Basis.from_scale(Vector3.ONE*size)
+        loose_coins.set_instance_transform(i,pose)
 
 static func _flat(hue:Color) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
@@ -372,8 +414,32 @@ func event(key:String,data) -> void:
             _sound(&"airhorn",-7.,1.25)
             effects.celebrate(d.frame*Vector3(0.,1.6,rig.front),.8,30)
         "boost_end":_sound(&"gust",-8.,.8)
+        "bank":
+            _sound(&"coin",-5.,1.+.04*data[1])
+            if data[2]>1:_sound(&"winner",-6.,1.15)
+            effects.spark(d.frame*Vector3(0.,rig.height+.3,0.),6+data[1]*2)
+        "bust":
+            _sound(&"scrap",-8.,1.5)
+            _scatter()
+        "regain":
+            regained[data[0]]=clock
+            _sound(&"coin",-9.,1.25)
+            effects.spark(d.frame*Vector3(0.,.8,rig.front),4)
+        "charged":_sound(&"ping4",-5.,1.5)
+        "whoosh":
+            _sound(&"swipe",-3.,1.35)
+            _sound(&"gust",-10.,1.9)
+        "kick":
+            _sound(&"lift_off",-13.+3.*data,2.1)
+            _sound(&"gust",-9.,1.5)
+            for i in 10*data:_flame(1.3)
+        "saved":
+            if data>1.02:
+                _sound(&"award",-4.,1.1)
+                effects.celebrate(_tank(),.7,24)
         "lose","failure":
             var gone:int=Twist.FULL if key=="failure" else data[0]
+            if key=="lose":_scatter()
             _lose(gone)
         "leap":
             _sound(&"slosh2",-3.,1.2)
@@ -646,6 +712,8 @@ func draw(dt:float,driving:bool) -> void:
     clock+=dt
     coins.visible_instance_count=0 if hero else -1 # not over the wreck
     _shine(dt)
+    _spilt(dt)
+    if driving:_sparks()
     for b in loose:
         if b.stuff=="fish" and b.age<9.:
             # It is not happy about this.

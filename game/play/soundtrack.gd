@@ -20,6 +20,7 @@ var elapsed:=.0
 var next_sound:=.0
 var caution:=false
 var stop:=false
+var beat:=.0
 var hold:=false
 var splash:=.0
 var heavy:=false
@@ -89,6 +90,13 @@ func road(dt:float) -> void:
         say("Load slipping",3)
         caution=true
     if l.risk<.54: caution=false
+    if d.twist:
+        # A heartbeat that quickens as the load goes.
+        var fear:=d.twist.danger()
+        beat-=dt*(1.6+2.2*fear)
+        if fear>.25 and beat<=.0:
+            beat=1.
+            bus.play(&"thump",-15.+11.*fear,.62)
     if l.kind=="bear": bus.sustain(&"snore",.41*(1.-l.heat*.64),.92+l.heat*.32)
     if l.kind=="fish": bus.sustain(&"bubbles",.216+l.risk*.127,1.+l.risk*.22)
     if l.kind=="magnet": bus.sustain(&"magnet",.21+l.heat*.25,.76+l.heat*.64)
@@ -135,9 +143,12 @@ func event(key:String,data) -> void:
         "rut":bus.varied(&"knock",-25.+data*28.,.14,.18)
         "coin":bus.play(&"ping1",-13.,.62*pow(2.,SCALE[mini(data[1]-1,SCALE.size()-1)]/12.),0.)
         "boost":say("Boost",2)
+        "charged":say("Boost ready",2)
+        "bust":say("Coins spilling",3)
+        "whoosh":say("Near miss",1)
         "ramp":say("Trampoline",1)
         "tip":
-            if data[1]!="Stamp":bus.play(CHIME[mini(3,data[2]-1)],-8.,.94+.09*data[2])
+            if data[1]!="Stamp":bus.play(CHIME[mini(3,data[2]-1)],-8.,.94+.07*data[2])
         "sway":
             bus.varied(&"wobble" if kind=="cake" else &"creak",-10.,.091,1.14)
         "saved":

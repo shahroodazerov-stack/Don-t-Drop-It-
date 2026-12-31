@@ -3,7 +3,7 @@
 extends "res://ui/workshop.gd"
 const Drive:=preload("res://play/drive.gd")
 const Controls:={"gas":"Accelerate","brake":"Brake / reverse","left":"Steer left","right":"Steer right",
-    "brace":"Brace the load","horn":"Horn","park":"Handbrake","backview":"Look back",
+    "brace":"Boost","horn":"Horn","park":"Handbrake","backview":"Look back",
     "camera":"Change view","photo":"Photo mode","recover":"Start again","pause":"Pause"}
 const FORMS:={"bear":"Sleep","live":"Calm","quiet":"Quiet","hot":"Heat","cold":"Ice",
     "fish":"Water","liquid":"Fill","magnet":"Pull","haunt":"Nerves","glass":"Glass"}

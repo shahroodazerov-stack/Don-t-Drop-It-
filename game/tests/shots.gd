@@ -11,7 +11,9 @@ var folder:=""
 class Hand extends "res://tests/player.gd":
     var counter:=0
     var grip:=false
-    func read(d,dt:=5./60.) -> void:super(d,dt)
+    func read(d,dt:=5./60.) -> void:
+        super(d,dt)
+        grip=fire
 
 func _initialize() -> void:
     call_deferred("run")

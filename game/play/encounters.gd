@@ -117,10 +117,11 @@ func _roadside() -> void:
         var w := float(run.db.assets[id].size[0])*.41
         add(id,"break",d,side*(3.58*run.span+w*.48),w, .42)
         count += 1
-    # A job with a rule to learn has no surprise traffic on top of it.
-    if run.job.twist!="strap" or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
+    # Somebody coming the other way is the thing to miss by a hair. Jobs where the player
+    # has to look elsewhere have less of it, or none.
+    if run.job.twist not in ["strap","cake","eggs","fuse","bear"] or run.job.key==0 or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
     var gap := 0.
-    var frequency := 2 if int(run.job.rank)==3 else 1
+    var frequency := 1 if run.job.twist!="strap" else (4 if int(run.job.rank)==3 else 3)
     for k in frequency:
         var sample := lerpf(run.start,run.finish,(k+1.)/(frequency+1.))
         for entry in run.stretches:
