@@ -28,7 +28,7 @@ func trial(n:int) -> void:
     if not expect(game.view=="loading","initialisation"):return
     game.command("skip")
     var j:=game.journey
-    game.pilot=Pilot.new()
+    game.pilot=Hand.new("sharp",n)
     var points:=[.16,.34,.54,.75]
     while points and j.phase==Journey.DRIVING and j.d.time<150.:
         game._process(.05)

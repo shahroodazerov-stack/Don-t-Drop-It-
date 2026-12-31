@@ -168,7 +168,8 @@ func _init(library, garage) -> void:
         var dispatch := _new(1000+id, zone, id, vehicle, receiver, person, rank, label(id), "", "freight")
         if dispatch.origin == receiver:
             dispatch.origin = 547 if receiver != 547 else 550
-        dispatch.note = Twist.words(dispatch,"how")+"."
+        var asks: Array = Twist.ASKS[dispatch.twist]
+        dispatch.note = asks[int(dispatch.key)%asks.size()]
         extra.append(dispatch)
 
 func label(id: int) -> String:
@@ -224,7 +225,7 @@ func _settle(job: Dictionary) -> void:
         job.pest_name = label(job.pest).get_slice(" ",label(job.pest).get_slice_count(" ")-1).to_lower()
     job.kind = behaviour(job.cargo)
     if job.twist in ["bear","fish"]: return
-    if job.twist in ["ice","piano"]: job.kind = "heavy"
+    if job.twist in ["ice","piano","fuse","glass"]: job.kind = "heavy"
     elif job.kind in ["quiet","live","bear","fish","liquid","cold"]: job.kind = "cargo"
 
 static func behaviour(id: int) -> String:

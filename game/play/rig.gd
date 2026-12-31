@@ -339,13 +339,17 @@ func animate(dt: float, risk: float) -> void:
         var pilot := courier.actor
         pilot.mood = "Gasp" if scared>.8 else ("Grit" if scared>.5 else "Basis")
         # Check the mirror, then the load, as it starts to go.
-        var out := smoothstep(.45,.75,scared)
+        var out := smoothstep(.35,.62,scared)
         pilot.turn = Vector2(-1.15*out,0.)
         if vehicle_id in WINDOWS:
             # Head out of the window to see it go.
             var side := signf(courier.seat.position.x)
-            if not pilot.has_meta("home"): pilot.set_meta("home",pilot.position)
-            pilot.position = (pilot.get_meta("home") as Vector3)+Vector3(side*.42,.1,-.04)*out
+            if not pilot.has_meta("home"): pilot.set_meta("home",pilot.transform)
+            # Hips stay on the seat. A little lean the whole way shows who is driving.
+            var home: Transform3D = pilot.get_meta("home")
+            var tip := Basis(Vector3.BACK,-side*lerpf(.2,.5,out))
+            var hip := home*Vector3(0,.42,0)
+            pilot.transform = Transform3D(tip*home.basis,hip+tip*(home.origin-hip)+Vector3(side*lerpf(.1,.2,out),lerpf(.06,.14,out),0.))
             pilot.turn.x = side*2.1*out
         pilot.advance(dt)
 

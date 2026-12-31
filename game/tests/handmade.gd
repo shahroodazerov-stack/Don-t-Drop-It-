@@ -13,7 +13,7 @@ var db:=Library.new()
 var depot:=Depot.new(db)
 var board:=Board.new(db,depot)
 
-const LEAD_FOOT:=[4,15,27,36,43,48]
+const LEAD_FOOT:=[4,15,27,36,43,48,55]
 
 func trip(d:Drive,style:String,seed0:=0) -> int:
     var hand:=Player.new(style,seed0+7)

@@ -71,6 +71,22 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
         "fish":
             ring=_ring(.78,.12,Color("ffe04d"))
             ring.hide()
+        "fuse":
+            ring=_ring(1.15,.09,Color("7fe3ff"))
+            for pool in t.hay:
+                var water:=_splat(.95,Color("3d9cc6"))
+                (water.material_override as StandardMaterial3D).roughness=.06
+                water.transform=d.route.frame(pool.s,pool.x).scaled_local(Vector3(1.,.14,1.2))
+                bales.append(water)
+        "glass":
+            for hole in t.hay:
+                var pit:=_disc(.6,Color("2b211d"),.02)
+                var rim:=_ring(.74,.2,Color("8a6a4e"))
+                (rim.mesh as TorusMesh).material=_flat(Color("8a6a4e"))
+                rim.reparent(pit)
+                rim.scale=Vector3(1.,.45,1.)
+                pit.transform=d.route.frame(hole.s,hole.x).translated_local(Vector3.UP*.02).scaled_local(Vector3(1.,1.,1.25))
+                bales.append(pit)
         "piano":
             ring=_ring(1.05,.1,Color("ffe04d"))
             for bale in t.hay:
@@ -184,6 +200,18 @@ func _cloud() -> Node3D:
         puff.add_child(ball)
     return puff
 
+## Smoke first, then sparks, then a rattle.
+func _smoulder(dt:float) -> void:
+    if not is_instance_valid(rig.cargo):return
+    var top:=rig.cargo.global_transform*Vector3(rig.cargo_center.x,float(rig.item.minimum[1])+float(rig.item.size[1])*.9,rig.cargo_center.z)
+    if rng.randf()<dt*(5.+30.*t.melt):
+        effects._bit(top+Vector3(rng.randf_range(-.4,.4),0.,rng.randf_range(-.4,.4)),d.frame.basis.z*d.v*.55+Vector3.UP*rng.randf_range(.8,2.),
+            rng.randf_range(.16,.3)*(1.+t.melt),Color("f4ede4").lerp(Color("5a4a4c"),t.melt),0,1.1,-.6,-99.)
+    if t.melt>.45 and rng.randf()<dt*60.*(t.melt-.4):
+        effects._bit(top,d.frame.basis.z*d.v*.9+Vector3(rng.randf_range(-2.,2.),rng.randf_range(1.5,4.),rng.randf_range(-2.,2.)),
+            rng.randf_range(.08,.16),Color("ffb52e"),1,.6,9.,d.frame.origin.y)
+    if t.melt>.6:rig.cargo.position+=Vector3(rng.randf_range(-1.,1.),0.,rng.randf_range(-1.,1.))*.02*t.melt
+
 func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
     if mixer:mixer.play(key,db,pitch)
 
@@ -211,6 +239,18 @@ func event(key:String,data) -> void:
         "peck":
             _sound(&"growl",-3.,1.9)
             _sound(&"snap",-4.)
+        "puddle":
+            _sound(&"splash",-3.,rng.randf_range(.9,1.15))
+            _sound(&"gust",-9.,1.8)
+            var pool:Transform3D=d.route.frame(data.s,data.x)
+            for i in 40:
+                var out:=1. if i%2 else -1.
+                effects._bit(pool*Vector3(rng.randf_range(-.8,.8),.1,rng.randf_range(-.6,.6)),
+                    d.frame.basis*Vector3(out*rng.randf_range(1.2,4.5),rng.randf_range(2.,5.5),rng.randf_range(-.5,2.5)+d.v*.45),
+                    rng.randf_range(.06,.17),Color("8fdcf2").lightened(rng.randf()*.4),2,rng.randf_range(.5,1.),12.,d.frame.origin.y+.02)
+        "pothole":
+            _sound(&"thump",-2.,.8)
+            _crumbs(d.route.frame(data.s,data.x).origin+Vector3.UP*.2,Vector3.UP,12,Color("7a6250"))
         "hay":
             _sound(&"flop",-5.,.8)
             _sound(&"thump",-6.)
@@ -267,6 +307,21 @@ func _lose(gone:int) -> void:
             if d.job.cargo==1021:_sound(&"growl",-1.+gone,1.15-.12*gone)
             elif d.job.kind=="live":_sound({1022:&"cow",1020:&"sheep",1025:&"lamb"}.get(d.job.cargo,&"sniff"),-1.)
             else:_sound(&"clack",-2.,.6+.2*gone)
+        "fuse":
+            _sound(&"smash",-3.,.7)
+            _sound(&"flop",-2.,.6)
+            _crumbs(_tank(),Vector3.UP*3.,30,Color("ff9a2e"))
+            for i in 12:
+                effects._bit(_tank()+Vector3(rng.randf_range(-.7,.7),.3,rng.randf_range(-.7,.7)),d.frame.basis.z*d.v*.8+Vector3(rng.randf_range(-2.,2.),rng.randf_range(1.,3.),rng.randf_range(-2.,2.)),
+                    rng.randf_range(.4,.8),Color("6b5b5a").lightened(rng.randf()*.3),0,1.4,-.5,-99.)
+            if gone>=Twist.FULL:_tip(out+Vector3.UP*.6)
+        "glass":
+            _sound(&"snap",-2.,1.5)
+            _sound(&"ping%d"%(gone+1),-4.,1.5)
+            _crumbs(_tank(),Vector3.UP,18,Color("cfeef5"))
+            if gone>=Twist.FULL:
+                _sound(&"smash",-1.,1.2)
+                _tip(out)
         "ice":
             _sound(&"slosh%d"%(gone+1),-3.)
             effects.fling(rig.cargo.global_position+Vector3.UP,true,20)
@@ -460,7 +515,9 @@ func draw(dt:float,driving:bool) -> void:
             if driving and not t.shaded and rng.randf()<dt*26.:
                 effects._bit(rig.cargo.global_transform*Vector3(rng.randf_range(-.8,.8),rng.randf_range(.3,1.7),rng.randf_range(-.9,.9)),
                     d.frame.basis.z*d.v*.8,rng.randf_range(.06,.13),Color("bdeeff"),2,.7,12.,d.frame.origin.y+.02)
-    for i in bales.size():bales[i].visible=not t.hay[i].hit
+    if t.kind=="piano":
+        for i in bales.size():bales[i].visible=not t.hay[i].hit
+    if t.kind=="fuse" and driving:_smoulder(dt)
     if ring and t.kind=="fish":_fish()
     elif ring:
         # Straw on a dirt road is hard to see, so the next bale is ringed.

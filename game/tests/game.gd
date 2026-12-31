@@ -389,7 +389,7 @@ func run() -> void:
             if errors>15:break
     if "career" in args:
         expect(game.profile.finished and game.profile.count()==56,"every district")
-        expect(game.profile.prizes.size()>=64,"keepsakes" # the last one wants more stars than one pass earns)
+        expect(game.profile.prizes.size()>=64,"keepsakes") # the last one wants more stars than one pass earns
     print("Game integration ",checks," checks, ",images," frames, ",errors," failures.")
     game.mix.stop_all()
     game.free()
