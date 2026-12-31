@@ -13,8 +13,8 @@ func _post_import(scene: Node) -> Object:
     if not library: library = Library.new()
     var file := get_source_file().get_file()
     var id := file.to_int() if file[0].is_valid_int() else 0
-    # Player vehicles are repainted surface by surface, see rig.gd.
-    var join := id > 24 and id != 140
+    # Player vehicles and the workshop cab are repainted surface by surface, see rig.gd.
+    var join := id > 24 and id != 141
     for item: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):
         var subject := int(item.name.trim_prefix("Distant")) if file.begins_with("group") else id
         if not library.assets.has(subject) or not item.mesh is ArrayMesh: continue
@@ -31,7 +31,6 @@ static func bake(mesh: ArrayMesh, grain: float, join: bool) -> ArrayMesh:
     for i in mesh.get_surface_count():
         var arrays := mesh.surface_get_arrays(i)
         var mat := mesh.surface_get_material(i) as BaseMaterial3D
-        if arrays[Mesh.ARRAY_BONES] != null: return mesh
         share(mat)
         if mat and mat.vertex_color_use_as_albedo and arrays[Mesh.ARRAY_COLOR] != null:
             var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
