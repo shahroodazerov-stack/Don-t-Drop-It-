@@ -21,7 +21,7 @@ const PEAKS := [
     [[826,5.4,7.8],[831,2.4,3.4],[827,5.4,7.6]],
 ]
 # Rock halfway up the hills.
-const CRAGS := [[821,822,802],[822,821,823,810],[828,823,828],[854,830,852],[827,812,825,847],[821,802],[812,847,824,811]]
+const CRAGS := [[821,822,802],[822,821,823,810],[828,823,828],[854,830,852],[827,812,825,847],[802,803],[812,847,824,811]]
 const TREES := [[730,730,733,746,737],[733,731,730,735],[750,751,750],[733,734,733],[840,843],[746,730,741],[733,735]]
 const THICK := [520,820,300,620,150,260,190]
 const HOMES := [
@@ -31,9 +31,13 @@ const HOMES := [
 const SIGHTS := [[1270,1273,1276,1274],[1281,1280,1284],[1286,1287,1292],[1294,1295,1301],[1303,1304,1307],[1316,1309,1314,1274],[1317,1324,1319,1323]]
 
 ## Moored in the bay off Port Limone. The first is the light on the outer rock.
+const PIERS := [716,717,718,721]
+## Too long for a roadside: the helter-skelter car park, the switchback, the great ramps.
+const WORKS := [705,649,635,703,706,700,701,707,823,824,825,829,820,821,822,847,723,726,727]
 const FLEET := [1199,1195,1198,1196,1199,718,1199]
 
 var zone := 0
+var turn_of := 0
 var rng := RandomNumberGenerator.new()
 var land := FastNoiseLite.new()
 var scenery: Scenery
@@ -48,9 +52,10 @@ var pots := {}
 var shapes := {}
 
 ## area is the floor plan of the near ground's middle line.
-func setup(district: int, seed_value: int, shed: Scenery, soil: Material, area: Rect2, where: Callable, sea := -INF) -> void:
+func setup(district: int, seed_value: int, shed: Scenery, soil: Material, area: Rect2, where: Callable, sea := -INF, turn := 0) -> void:
     name="FarCountry"
     zone=district
+    turn_of=turn*2
     rng.seed=seed_value
     scenery=shed
     brink=where
@@ -189,6 +194,14 @@ func _stand(sea: float) -> void:
             if _near(taken,q,13.) or _at(q).y<72. or _at(q).x<sea+1.: continue
             _home(HOMES[zone][rng.randi_range(0,HOMES[zone].size()-1)],q,rng.randf_range(.95,1.25))
             taken.append(q)
+    # The big works stand back on the hills, where there is room for them.
+    for n in 2:
+        for k in 9:
+            var p := _out(rng.randf()*TAU,rng.randf_range(78.,150.))
+            if _near(taken,p,24.) or _at(p).y<84. or _at(p).x<sea+1.: continue
+            _home(WORKS[(turn_of+n)%WORKS.size()],p,1.3)
+            taken.append(p)
+            break
     if zone==2: _bay(sea)
     if zone==5:
         # Riverton climbs away from the river, street behind street.
@@ -211,6 +224,16 @@ func _stand(sea: float) -> void:
 ## Islands and boats on the open side of the coast road.
 func _bay(sea: float) -> void:
     var spots: Array[Vector2] = []
+    # Two piers reach out from the shore below the road.
+    for n in 2:
+        for k in 60:
+            var p := _out(rng.randf()*TAU,rng.randf_range(5.,60.))
+            var here: Array = brink.call(Vector3(p.x,0.,p.y))
+            if float(here[2])<0. or float(here[0])<34. or float(here[0])>62. or _near(spots,p,38.): continue
+            spots.append(p)
+            var away: Vector2=p-box.get_center()
+            _add(PIERS[(turn_of+n)%4],p,atan2(away.x,away.y),Vector3.ONE*1.15,_at(p).x-sea-1.2)
+            break
     for n in 400:
         if spots.size()>=24: break
         var p := _out(rng.randf()*TAU,rng.randf_range(70.,300.))

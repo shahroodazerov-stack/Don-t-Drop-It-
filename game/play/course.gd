@@ -6,9 +6,13 @@ const Roadbook := preload("res://play/roadbook.gd")
 const Machinery := preload("res://inspection/hazards.gd")
 const BRIDGES := [650,651,652,653,654,655,656,657,658,659,660,661,1216,1217,1218,1219,1254]
 const TUNNELS := [654,672,673,674,675,676,677,678,679]
+## Which way through a junction.
+const THROUGH := {694:"Road",646:"Right",662:"Out_In",663:"Out_In",664:"Arm_0_Arm_2",665:"Arm_0_Arm_1",666:"Arm_0_Arm_2",669:"Out_In"}
+const JUNCTIONS := [662,663,664,665,666,667,668,669,670,671]
+const NARROW := [631,664,724]
 const WAIT := [694,1216,1217,1219]
 const ZONE_MUSIC := ["meadow","forest","sea","snow","canyon","city","lab"]
-const RUBBER := {"dirt":&"gravel","gravel":&"gravel","asphalt":&"blacktop","cobbles":&"cobbles","timber":&"planks","wood":&"planks","packed_snow":&"ice","ice":&"ice","sand":&"gravel","mud":&"gravel"}
+const RUBBER := {"dirt":&"gravel","gravel":&"gravel","asphalt":&"blacktop","cobbles":&"cobbles","timber":&"planks","wood":&"planks","packed_snow":&"ice","ice":&"ice","sand":&"gravel","mud":&"gravel","steel":&"planks","rubber":&"planks"}
 const LANES := {"den":1282,"tree":1281,"maze":1275,"yeti":1298,"bones":1307,"glasshouse":1315}
 const GATES := {"chain":1224,"posts":1222,"gate":1250}
 var db: Library
@@ -108,9 +112,11 @@ func append(command: int) -> void:
     if (big or truck == 20) and id in [653,655,657,1218]:
         id = 651
     if big and id==633: id = 632
+    if big and id in NARROW: id = base
+    if span>1.01 and id in JUNCTIONS+[646,725,728]: id = base
     if id==694 and span>1.01: id = 625
     var row: Dictionary = db.assets[id]
-    var path: Dictionary = row.courses.Road if id==694 else row.courses.Main
+    var path: Dictionary = row.courses[THROUGH.get(id,"Main")]
     var entry: String = path.end if backwards else path.start
     var exit_port: String = path.start if backwards else path.end
     var link := Library.vector(row.links[entry].normal)

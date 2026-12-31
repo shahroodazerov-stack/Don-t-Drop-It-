@@ -31,6 +31,7 @@ var platforms: Array[Dictionary] = []
 var horizon := Node3D.new()
 var waters: Array[Dictionary] = []
 var turnout:=preload("res://play/turnout.gd").new()
+var corners:=preload("res://play/corners.gd").new()
 var q := 2
 var chunks: Array = []
 var knots := PackedVector3Array()
@@ -83,7 +84,15 @@ func prepare(road:Course, sky_light:Weather) -> void:
                 stream["across"]=dir.cross(Vector3.UP)
             river[g.index]=stream
             waters.append(stream)
+    for part in r.stretches:
+        if part.id in Course.JUNCTIONS:
+            var size:Array=r.db.assets[part.id].size
+            var center:Vector3=part.pose*Course.Library.vector(r.db.assets[part.id].minimum).lerp(Course.Library.vector(r.db.assets[part.id].maximum),.5)
+            var road_side:=r.at(part.x)
+            # Side roads lie level with ours for as far as they go.
+            platforms.append({"point":Vector3(center.x,road_side.y,center.z),"length":maxf(size[0],size[2])*.5,"rise":road_side.y})
     turnout.plan(r,waters)
+    corners.plan(r,waters,turnout)
     _survey()
     add_child(horizon)
     horizon.name="HighCountry"
@@ -181,8 +190,8 @@ func _vertex(point:Vector2i,index:int) -> void:
     var tint := .0
     if d<11. or absf(x)<6.:
         ground = r.at(s).y-.105
-        if id in [641,642,639,638,644,645,1238,1242,1269]:
-            ground-= (.29 if id!=1269 else .64)*(1.-smoothstep(2.61,4.4,absf(x)))
+        if id in [640,641,642,639,638,644,645,1238,1242,1269]:
+            ground-= (.29 if id not in [640,1269] else .64)*(1.-smoothstep(2.61,4.4,absf(x)))
     if id==694 and absf(s-float(lane.x))<2.85: ground=base_y-.187
     var grass := land.get_noise_2d(p.x,p.z)
     var crown := hills.get_noise_2d(p.x,p.z)
@@ -246,6 +255,7 @@ func _vertex(point:Vector2i,index:int) -> void:
     tint=maxf(tint,smoothstep(14.,21.,absf(h)-crown*7.))
     if turnout.id and d>2.96*span and absf(s-turnout.station)<18.:
         h=turnout.level(p,d,h,span)
+    if corners.patches: h=corners.level(p,d,h,span)
     floor_value[index]=h
     hem[index]=Vector2(s,minf(verge,99.))
     colors[index]=Color(tint,1.-smoothstep(-.02,1.27,verge),dark)
