@@ -2,6 +2,7 @@
 ## arrives is a star. Losing one never stops the run, losing the last one does.
 ## Belongs to the simulation: no scene nodes and no input polling.
 extends RefCounted
+const Customers := preload("res://play/customers.gd")
 ## goal and how are read before the first metre. lost is said as each one goes.
 const TEXT := {
     "cake":{"goal":"Get the wedding cake to the party","how":"Cake leaning? Steer the same way",
@@ -68,14 +69,11 @@ const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],6:["glass"],8:["bear"],9
 ## Jobs that borrow a rule but not its words.
 const OWN := {
     1:{"goal":"Don't spill the milk","how":"Every pothole spills some. Weave between them",
-        "lost":["There goes a pint!","The cats are following us!","No use crying over it"],
-        "said":["","Black coffee it is, then.","Enough for porridge.","Full to the brim."]},
+        "lost":["There goes a pint!","The cats are following us!","No use crying over it"]},
     6:{"goal":"Bring the cello with all four strings","how":"Every pothole costs a string. Weave between them",
-        "lost":["There goes the A!","That was the G!","Four strings, none of them attached"],
-        "said":["","A very short concert.","We'll skip the high part.","In tune. How?"]},
+        "lost":["There goes the A!","That was the G!","Four strings, none of them attached"]},
     55:{"goal":"Keep the rocket cool to the pad","how":"Run the front wheels through the blue pools",
-        "lost":["First fuse gone!","One fuse left!","Launch scrubbed!"],
-        "said":["","Hold the launch. We need a hose.","One scorch mark. We can fly.","All green. Start the countdown!"]}}
+        "lost":["First fuse gone!","One fuse left!","Launch scrubbed!"]}}
 const PESTS := [1023,1033,1061,1025,1049,1058,1035]
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
@@ -367,6 +365,8 @@ static func rule(job:Dictionary) -> Array:
 
 ## Every line a job can say. Maple, the goose and the cake have their own.
 static func words(job:Dictionary,key:String):
+    if key=="said" and Customers.REPLIES.has(job.key):
+        return Customers.REPLIES[job.key]
     var own:bool=job.cargo in {"cake":[210],"bear":[1021],"fish":[303],"eggs":[264],"piano":[230],"ice":[337]}.get(job.twist,[])
     if OWN.has(int(job.key)):return OWN[int(job.key)][key]
     if own:return TEXT[job.twist][key]

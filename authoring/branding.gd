@@ -1,19 +1,32 @@
-## Re-render the iPhone artwork with the actual vehicle, cast and title lettering.
+## Re-render the boot and iPhone artwork with the actual truck, cast and lettering.
 ## godot --path game --resolution 1024x1024 --script ../authoring/branding.gd
+## For just the early boot logo, run headless and append -- splash
 extends SceneTree
 const Rig:=preload("res://play/rig.gd")
 const Actor:=preload("res://play/actor.gd")
 const Assets:=preload("res://play/assets.gd")
 const Depot:=preload("res://play/depot.gd")
 const Board:=preload("res://play/dispatch.gd")
-var rig:=Rig.new()
-var cam:=Camera3D.new()
-var room:=Node3D.new()
-var bg:=WorldEnvironment.new()
+var room:Node3D
 var lighting:=Environment.new()
 const OUTPUT:="res://branding/"
 
 func _init() -> void:call_deferred("run")
+
+## Godot scales the first PNG to the window height in landscape. Keep
+## the letters at the position and size of the live loading card so
+## the progress track can appear without a jump or a second logo.
+func boot_image() -> int:
+    var mark:=Image.new()
+    var data:=FileAccess.get_file_as_string("res://ui/wordmark.svg")
+    var error:=mark.load_svg_from_string(data)
+    if error!=OK:return error
+    var scale:=float(mark.get_width())/646.
+    var panel:=Image.create_empty(mark.get_width(),roundi(820.*scale),false,Image.FORMAT_RGBA8)
+    panel.fill(Color.TRANSPARENT)
+    var y:=roundi((410.-62.)*scale-mark.get_height()*.5)
+    panel.blit_rect(mark,Rect2i(Vector2i.ZERO,mark.get_size()),Vector2i(0,y))
+    return panel.save_png(OUTPUT+"Opening.png")
 
 func sun(dir:Vector3,energy:float,hue:Color,shadows:=false) -> void:
     var lamp:=DirectionalLight3D.new()
@@ -48,6 +61,9 @@ func launch(scale:int) -> int:
     return result
 
 func run() -> void:
+    if "splash" in OS.get_cmdline_user_args():
+        quit(boot_image())
+        return
     if DisplayServer.get_name()=="headless" or root.size!=Vector2i(1024,1024):
         push_error("Render the icon in a 1024 x 1024 window")
         quit(1)
@@ -55,6 +71,10 @@ func run() -> void:
     var db:=Assets.new()
     var depot:=Depot.new(db)
     var job:Dictionary=Board.new(db,depot).all[0]
+    room=Node3D.new()
+    var rig:=Rig.new()
+    var cam:=Camera3D.new()
+    var bg:=WorldEnvironment.new()
     root.add_child(room)
     root.msaa_3d=Viewport.MSAA_4X
     room.add_child(cam)
@@ -105,6 +125,7 @@ func run() -> void:
     icon.convert(Image.FORMAT_RGB8)
     room.free()
     var code:=icon.save_png(OUTPUT+"Bluebell.png")
+    code|=boot_image()
     for scale in [2,3]:code|=await launch(scale)
     if code:push_error("Cannot write the iPhone artwork")
     quit(code)

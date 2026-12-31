@@ -153,3 +153,15 @@ func tick(seconds:float) -> void:
     clouds.wool.set_shader_parameter("hours",seconds)
     soil.set_shader_parameter("hours",seconds)
     stream.set_shader_parameter("seconds",seconds)
+
+# Sample the triangles the stream shader actually draws. Interpolating the
+# displaced rows matters on the lake where one quad can span forty metres.
+static func stream_level(surface:MeshInstance3D,p:Vector3,seconds:float)->Vector2:
+    var mesh:=surface.mesh as PlaneMesh
+    var half:=mesh.size.y*.5
+    var step:=mesh.size.y/(mesh.subdivide_depth+1)
+    var z:=surface.basis.z.dot(p-surface.position)
+    var start:=floorf((z+half)/step)*step-half
+    var a:=sin(start*1.3+seconds*1.4)*.03
+    var b:=sin((start+step)*1.3+seconds*1.4)*.03
+    return Vector2(lerpf(a,b,(z-start)/step),(b-a)/step)

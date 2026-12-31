@@ -5,6 +5,7 @@ const ORBIT_SCREENS:=["shop","fleet","ticket","studio","photo"]
 const BOOK_SCREENS:=["jobs","help","collection","freight","shelf","wildlife","licenses","album","print"]
 const MOUSE:=-2 # -1 means no contact owns the menu
 var pointer_position:=Vector2.ZERO
+var pinch_position:=Vector2.ZERO
 var swipe_armed:=false
 
 func _input(event:InputEvent) -> void:
@@ -33,16 +34,26 @@ func _input(event:InputEvent) -> void:
     elif event is InputEventMouseMotion:
         var p:Vector2=ui.to_page(event.position)
         if MOUSE in bindings.touches:_control(MOUSE,p)
-        else:_move(p)
+        elif touch_owner<0:_move(p)
     elif event is InputEventScreenTouch:
         touch_active=true
         _touch(event.index,ui.to_page(event.position),event.pressed,event.canceled)
     elif event is InputEventScreenDrag:
         var p:Vector2=ui.to_page(event.position)
-        if event.index==touch_owner:_move(p)
+        if pinch_owner>=0 and event.index in [touch_owner,pinch_owner]:_pinch(event.index,p)
+        elif event.index==touch_owner:_move(p)
         elif event.index in bindings.touches:_control(event.index,p)
-    elif event is InputEventMagnifyGesture and view in ORBIT_SCREENS:
+    elif event is InputEventMagnifyGesture and view in ORBIT_SCREENS and pinch_owner<0:
         orbit(Vector2.ZERO,-log(maxf(.01,event.factor)))
+
+## Raw touchscreens report each finger separately. Change the lens by
+## the ratio of their spans, without orbiting when both move together.
+func _pinch(index:int,p:Vector2) -> void:
+    var before:=maxf(56.,pointer_position.distance_to(pinch_position))
+    if index==touch_owner:pointer_position=p
+    else:pinch_position=p
+    var after:=maxf(56.,pointer_position.distance_to(pinch_position))
+    if before!=after:orbit(Vector2.ZERO,log(before/after))
 
 ## Treat the arrows as one continuous pad. The middle is neutral, the inner
 ## edge feathers the wheel and the body of either arrow gives full lock.
@@ -81,6 +92,17 @@ func _touch(index:int,p:Vector2,pressed:bool,canceled:bool,secondary:=false) -> 
         if index in bindings.touches:
             bindings.release(index,canceled)
             return
+        if pinch_owner>=0 and index in [touch_owner,pinch_owner]:
+            if canceled:
+                press_reset()
+                return
+            # Either thumb can keep orbiting from where it was, without
+            # jumping the camera or tapping whatever was underneath.
+            if index==touch_owner:
+                touch_owner=pinch_owner
+                pointer_position=pinch_position
+            pinch_owner=-1
+            return
         if index==touch_owner:
             if canceled:press_reset()
             else:_pointer(p,false)
@@ -89,6 +111,10 @@ func _touch(index:int,p:Vector2,pressed:bool,canceled:bool,secondary:=false) -> 
     if touch_owner==-1:
         touch_owner=index
         _pointer(p,true,secondary)
+    elif rotating and pinch_owner<0 and index>=0 and touch_owner>=0 and index!=touch_owner:
+        if not ui.target_at(p):
+            pinch_owner=index
+            pinch_position=p
     elif index>=0 and touch_owner>=0 and view in BOOK_SCREENS:
         # A second finger cancels the page turn and the card underneath.
         press_reset()

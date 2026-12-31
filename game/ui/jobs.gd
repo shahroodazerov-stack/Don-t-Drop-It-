@@ -4,7 +4,21 @@ const Road:=preload("res://play/course.gd")
 const Twists:=preload("res://play/twist.gd")
 const BRIDE:=preload("res://stamps/bride.png")
 const WEATHER_NAMES:=["Daylight","Rain","After dark","Night rain","Snow"]
+## Tickets and route cards name the shop or yard. The toy box keeps
+## the catalogue name of each loading mechanism.
+const ADDRESSES:={
+    517:"Valley Bakery",549:"Farmers’ Co-op",565:"Fisherman’s Shack",
+    1280:"Canopy Ranger Hut",1290:"Dry Dock",1293:"Gelato Parlour",
+    1305:"Springhead Pump House",1322:"Capsule Visitor Centre",
+    1480:"Wedding Bakery",1481:"Ranger Station",1482:"Aquarium Shop",
+    1483:"Orchard Packing Shed",1484:"Dairy Farm",1485:"Timber Yard",
+    1486:"Sorting Office",1487:"Piano Loft",1488:"Brick Yard",1489:"Harbour Quay",
+    1490:"Crane Yard",1491:"Ice Studio",1492:"Salvage Yard",1495:"Recovery Yard"}
 var preview_focus:=Vector2.ZERO
+
+func _address(id:int) -> String:
+    if ADDRESSES.has(id):return ADDRESSES[id]
+    return host.board.label(id)
 
 func _pinned_board() -> void:
     var zone:int=host.zone
@@ -157,7 +171,7 @@ func _ticket() -> void:
     dash(head+Vector2(0.,17.),head+Vector2(0.,29.),NUT,2.,3.)
     for k in 2:
         var at:=head+Vector2(0.,k*48.)
-        var name0:String=host.board.label(int(job.origin if k==0 else job.end))
+        var name0:=_address(int(job.origin if k==0 else job.end))
         symbol("pin" if k==0 else "flag",at,18.,hue,FOAM)
         text_at("From" if k==0 else "To",at+Vector2(31.,0.),21,UMBER,.0,66.,true)
         text_at(name0,at+Vector2(108.,0.),27,TARMAC,.0,361.)
@@ -224,8 +238,8 @@ func _packing() -> void:
         line(Vector2(-verge,y),Vector2(w+verge,y-280.),trim(IVORY,.036),3.8)
     var anchor:=home-Vector2(0.,11.)
     board(Rect2(anchor-Vector2(395.,220.),Vector2(790.,440.)),28.,FOAM)
-    var sender:=host.board.label(job.origin) as String
-    var receiver:=host.board.label(job.end) as String
+    var sender:=_address(job.origin)
+    var receiver:=_address(job.end)
     ribbon(anchor-Vector2(0.,218.),476.,Board.REGIONS[job.zone],hue,34)
     stamp(job.origin,anchor-Vector2(241.,68.),Vector2(202.,154.))
     stamp(job.end,anchor+Vector2(241.,-68.),Vector2(202.,154.))

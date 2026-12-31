@@ -23,21 +23,44 @@ def count_color(image, box, target, tolerance=6):
                if all(abs(i - j) <= tolerance for i, j in zip(rgb, target)))
 
 
+INK = (23, 38, 54)
+YELLOW = (255, 197, 58)
+PAPER = (246, 236, 213)
+
+
 def title(frame):
-    return count_color(frame, (100, 314, 370, 413), (255, 200, 60)) > 3500
+    return (count_color(frame, (100, 344, 390, 413), YELLOW) > 3500
+            and count_color(frame, (888, 12, 945, 71), PAPER, 12) > 550)
 
 
-def garage(frame):
-    return count_color(frame, (875, 461, 956, 540), (255, 200, 60)) > 310
+def pickup(frame):
+    # Skip is a short button. The garage ticket in this corner is taller.
+    box = (837, 480, 943, 525)
+    return (count_color(frame, box, PAPER, 12) > 1700
+            and count_color(frame, box, INK, 22) > 160
+            and count_color(frame, (850, 460, 931, 477), PAPER, 12) < 400)
 
 
 def driver(frame):
-    return count_color(frame, (0, 0, 150, 70), (39, 131, 109)) > 230
+    # The three-piece load and the route gauge should be visible together.
+    return (count_color(frame, (14, 16, 240, 62), INK) > 4000
+            and count_color(frame, (278, 12, 672, 59), INK) > 7000)
 
 
 def paused(frame):
-    return (count_color(frame, (438, 161, 530, 257), (255, 200, 60)) > 1800
-            and count_color(frame, (421, 167, 544, 365), (255, 247, 222)) > 9700)
+    return (count_color(frame, (326, 197, 636, 242), YELLOW, 36) > 4800
+            and count_color(frame, (293, 125, 627, 202), PAPER, 12) > 11000)
+
+
+def leaving(frame):
+    return (count_color(frame, (495, 299, 651, 341), YELLOW, 36) > 2200
+            and count_color(frame, (276, 185, 683, 291), PAPER, 12) > 19000)
+
+
+def garage(frame):
+    # The coin/star counter and hanging Drive now sign are both in view.
+    return (count_color(frame, (15, 11, 232, 65), INK) > 2900
+            and count_color(frame, (332, 58, 657, 181), YELLOW) > 4600)
 
 
 def run(executable, output):
@@ -71,12 +94,19 @@ def run(executable, output):
         time.sleep(.12)
         key(name, False)
 
+    def click(x, y):
+        point = root.translate_coords(window, x, y)
+        xtest.fake_input(d, X.MotionNotify, root=root, x=point.x, y=point.y)
+        xtest.fake_input(d, X.ButtonPress, 1)
+        xtest.fake_input(d, X.ButtonRelease, 1)
+        d.sync()
+
     def capture():
         active()
         raw = window.get_image(0, 0, 960, 540, X.ZPixmap, 0xffffffff)
         return Image.frombytes("RGB", (960, 540), raw.data, "raw", "BGRX")
 
-    def until(name, condition, limit=110):
+    def until(name, condition, limit=600):
         ends = time.monotonic() + limit
         while True:
             frame = capture()
@@ -107,24 +137,34 @@ def run(executable, output):
         window.set_input_focus(X.RevertToParent, X.CurrentTime)
         d.sync()
         until("title", title)
+        # New drivers get the cake. Wait for a skippable pickup or the road
+        # before the second press, including on a slow software renderer.
         tap("Return")
-        until("garage", garage)
-        tap("Return")
-        idle = until("pickup", driver)
-        key("w", True)
-        # The numbered dial changes and the hints are replaced by steering instructions.
-        dial = (830, 409, 960, 540)
+        scene = until("pickup", lambda f: pickup(f) or driver(f))
+        if not driver(scene):
+            tap("Return")
+        idle = until("driver", driver)
+        dial = (716, 17, 825, 58)
         initial = idle.crop(dial).tobytes()
 
         def accelerating(frame):
-            return (driver(frame) and
-                    sum(abs(i - j) > 48 for i, j in
-                        zip(frame.crop(dial).tobytes(), initial)) > 4200)
+            # Watch both the distance stripe and the change from zero speed.
+            travelled = count_color(frame, (332, 22, 485, 48), YELLOW)
+            changed = sum(abs(i - j) > 48
+                          for i, j in zip(frame.crop(dial).tobytes(), initial))
+            return driver(frame) and travelled > 45 and changed > 200
 
-        until("road", accelerating, 65)
-        key("w", False)
+        key("w", True)
+        try:
+            until("road", accelerating)
+        finally:
+            key("w", False)
         tap("Escape")
         until("pause", paused)
+        click(480, 445)  # Leave for the garage
+        until("leave", leaving)
+        click(575, 319)  # Confirm
+        until("garage", garage)
         if atoms["WM_DELETE_WINDOW"] not in window.get_wm_protocols():
             raise RuntimeError("No close handler registered")
         event = protocol.event.ClientMessage(

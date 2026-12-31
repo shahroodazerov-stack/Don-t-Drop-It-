@@ -111,7 +111,7 @@ func _payment() -> void:
         if j.seconds>=FlightPad.RETURN:phase="Flight confirmed!"
         badge(focus,phase,"star",310.,SEA,IVORY,28)
     else:
-        var dest:=host.board.label(j.job.end) as String
+        var dest:=_address(j.job.end)
         text_at(dest,focus,34,IVORY,.5,w*.372,false,6,COCOA)
     round_button("photo",Vector2(w-57.,59.),"photo","Photo mode")
     chip("jobs",Vector2(w-148.,h-69.),Vector2(223.,55.),"Job board","mail",FOAM,COCOA,25)

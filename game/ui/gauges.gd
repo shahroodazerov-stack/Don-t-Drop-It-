@@ -375,7 +375,7 @@ func _loading() -> void:
     var j:Journey=host.journey
     if j.phase==Journey.SPILL or j.phase==Journey.PARK:return
     var pickup:=j.phase==Journey.LOADING
-    var item:=str(host.board.label(j.job.cargo if pickup else j.job.end))
+    var item:String=host.board.label(j.job.cargo) if pickup else _address(j.job.end)
     var action:="Picking up" if pickup else "Delivering to"
     var prefix:=measure(action,23)
     var width:=minf(w*.39,prefix+measure(item,26)+67.)
@@ -410,7 +410,7 @@ func _photo() -> void:
         text_at("Photo mode",Vector2(mid,45.),37,IVORY,.5,623.,false,6,TARMAC)
         var tip:="Drag to orbit   •   Scroll to zoom"
         if pad:tip="Right stick to orbit   •   Triggers to zoom"
-        elif touch:tip="Drag to orbit   •   Tap + or − to zoom"
+        elif touch:tip="Drag to orbit   •   Pinch or tap + / − to zoom"
         text_at(tip,Vector2(mid,91.),23,IVORY,.5,w-555.,true,5,TARMAC)
     round_button("center",Vector2(w-65.,62.),"again","Reset camera",31.)
     round_button("plus",Vector2(w-65.,cy-62.),"plus","Zoom in",33.)

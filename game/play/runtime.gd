@@ -80,6 +80,7 @@ var hold_step:=.0
 var ready_to_drive:=false
 var pressed_tag:=""
 var touch_owner:=-1
+var pinch_owner:=-1
 var stars_given:=0
 var post_delay:=.0
 var settings_tab:=0
@@ -196,6 +197,8 @@ func _boot() -> void:
     boot_progress=lerpf(boot_start,1.,minf(1.,boot_stage/4.))
 
 func _resized() -> void:
+    # Distances measured before a rotation no longer map to this page.
+    if rotating and touch_owner>=0:press_reset()
     if OS.has_feature("web"):
         # A phone can rotate while a route loads, or mid-corner. Check the
         # actual hint in our web page so a plain Godot export still works.
@@ -291,6 +294,7 @@ func screen(key:String,primary:="") -> void:
 
 func press_reset() -> void:
     touch_owner=-1
+    pinch_owner=-1
     drag=false
     rotating=false
     ui.down=""

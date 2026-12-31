@@ -14,7 +14,13 @@ func _run() -> void:
     board=Board.new(db,depot)
     var job:Dictionary=board.all[0]
     var spec:=depot.resolve(job,Depot.Factory,true)
-    for rate in [15,30,60,120]:
+    var window:=SubViewport.new()
+    root.add_child(window)
+    camera=Lens.new()
+    window.add_child(camera)
+    var sizes:={15:Vector2i(1024,768),30:Vector2i(844,390),60:Vector2i(960,540),120:Vector2i(2532,1170)}
+    for rate in sizes:
+        window.size=sizes[rate]
         hz=rate
         checked=0
         peak_gap=.0
@@ -23,6 +29,7 @@ func _run() -> void:
         print("%d Hz: %d frames held, largest gap %.1f mm, minimum headroom %.1f mm"%[hz,checked,peak_gap*1000.,headroom*1000.])
         check(checked>hz*6,"Both trips across the yard")
         await process_frame
+    window.free()
     print("Cake: %d checks, %d issues."%[checks,errors])
     quit(int(errors>0))
 
@@ -52,18 +59,27 @@ func _points(body:Skeleton3D) -> void:
                 vertices[bones[ids[at]]].append(points[i])
     check(vertices.size()==6,"All six bone groups")
 
-func _cycle(dock:Dock,_d:Drive,rig:Rig,item:Node3D) -> void:
+func _cycle(dock:Dock,d:Drive,rig:Rig,item:Node3D) -> void:
     var body:Skeleton3D=dock.porter.hero.body
     if vertices.is_empty():_points(body)
     var dt:=1./hz
     var count:=ceili(dock.length()*hz)
     var startled:=false
     for i in range(count+1):
-        dock.sample(minf(1.,i*dt/dock.length()))
+        var progress:=minf(1.,i*dt/dock.length())
+        dock.sample(progress)
         dock.animate(dt)
         rig.animate(dt,dock.porter.stumble)
         if dock.porter.stumble>.8 and rig._clinging:startled=true
         if dock.porter.grip<.999:continue
+        # At the cut to the bandstand the porter stands in front of the
+        # table. Both the shoes and the hair of the sugar couple must fit.
+        view.aim(camera,dock,d,rig,progress,i*dt,.65)
+        if dock.inbound and i*dt>=dock.porter.CUT:
+            var eye:=dock.model.to_local(camera.global_position)
+            check(eye.z<4.9 and absf(eye.x)<1.,"The lens must stay inside the front festoon")
+        _visible(dock.porter.hero.global_position,.03,.96)
+        for doll in rig.toppers:_visible(doll.to_global(Vector3.UP*2.05),.03,.96)
         checked+=1
         var relative:=item.global_transform.affine_inverse()*body.global_transform
         var nearest:=[INF,INF,INF]
