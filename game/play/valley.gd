@@ -222,7 +222,7 @@ func _vertex(point:Vector2i,index:int) -> void:
         increase+=.678
     var rough := .23*grass+.115*slope
     var h := ground+build*clip_height*(increase*minf(29.,depth)+rough*sqrt(depth))
-    if zone==5 or (r.job.cargo==314 and s<r.start+117.): h=lerpf(ground,h,smoothstep(12.,22.,d))
+    if zone==5 or (r.job.cargo==314 and s<r.start+117.): h=lerpf(ground,h,smoothstep(12.,22.,d) if zone!=5 else smoothstep(17.,30.,d))
     if d>17.:
         h+=smoothstep(17.,54.,d)*(crown*5.6+1.3*(1.+slope))*clip_height
     if id in [644,645,675,676,677,678,679]: tint=build
