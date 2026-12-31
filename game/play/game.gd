@@ -2,11 +2,13 @@
 ## the drawn buttons. Touch steering and pedals can be pressed at once.
 extends "res://play/actions.gd"
 const ORBIT_SCREENS:=["shop","fleet","ticket","studio","photo"]
-var touch_owner:=-1
+const MOUSE:=-2 # -1 means no contact owns the menu
 var pointer_position:=Vector2.ZERO
 
 func _input(event:InputEvent) -> void:
     if not bindings or closed or shutter or view in ["splash","packing"]:return
+    # The same contact must never arrive again as a virtual click.
+    if event.device==InputEvent.DEVICE_ID_EMULATION and (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag):return
     bindings.note(event)
     if hide_ui:
         if event.is_pressed():
@@ -18,7 +20,6 @@ func _input(event:InputEvent) -> void:
     elif event is InputEventJoypadButton and event.pressed:
         _pad_button(event.button_index)
     elif event is InputEventMouseButton:
-        if event.device==InputEvent.DEVICE_ID_EMULATION:return
         var p:Vector2=ui.to_page(event.position)
         if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
             var step:=-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1
@@ -26,53 +27,72 @@ func _input(event:InputEvent) -> void:
                 orbit(Vector2.ZERO,step*.108)
             else:navigate_book(step)
         elif event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-            _pointer(p,event.pressed,event.button_index==MOUSE_BUTTON_RIGHT)
+            _touch(MOUSE,p,event.pressed,event.canceled,event.button_index==MOUSE_BUTTON_RIGHT)
     elif event is InputEventMouseMotion:
-        if event.device==InputEvent.DEVICE_ID_EMULATION:return
-        _move(ui.to_page(event.position))
+        var p:Vector2=ui.to_page(event.position)
+        if MOUSE in bindings.touches:_control(MOUSE,p)
+        else:_move(p)
     elif event is InputEventScreenTouch:
-        if event.device==InputEvent.DEVICE_ID_EMULATION:return
         touch_active=true
         _touch(event.index,ui.to_page(event.position),event.pressed,event.canceled)
     elif event is InputEventScreenDrag:
-        if event.device==InputEvent.DEVICE_ID_EMULATION:return
         var p:Vector2=ui.to_page(event.position)
         if event.index==touch_owner:_move(p)
-        elif event.index in bindings.touches:bindings.touches[event.index]=_drive_button(p)
+        elif event.index in bindings.touches:_control(event.index,p)
     elif event is InputEventMagnifyGesture and view in ORBIT_SCREENS:
         orbit(Vector2.ZERO,-log(maxf(.01,event.factor)))
 
-func _drive_button(p:Vector2) -> String:
-    for tag:String in ui.drive_buttons:
-        var r:Rect2=ui.drive_buttons[tag]
-        if r.has_point(p):return tag
-    return ""
+## Treat the arrows as one continuous pad. The middle is neutral, the inner
+## edge feathers the wheel and the body of either arrow gives full lock.
+## Pedals keep their hold through a small slip, but roll straight to a neighbour.
+func _control(index:int,p:Vector2) -> bool:
+    var pads:=ui.drive_buttons
+    var old:String=bindings.touches.get(index,"")
+    var action:=""
+    var nearest:=14.*14.
+    for tag:String in pads:
+        var r:Rect2=pads[tag]
+        if r.has_point(p):
+            action=tag
+            break
+        var gap:=p.distance_squared_to(p.clamp(r.position,r.end))
+        if tag==old and gap<32.*32.:
+            action=tag
+            nearest=.0
+        elif gap<nearest:
+            action=tag
+            nearest=gap
+    if action in ["left","right"] and pads.has("left") and pads.has("right"):
+        var x0:float=pads.left.get_center().x
+        var x1:float=pads.right.get_center().x
+        var amount:=inverse_lerp(x0,x1,p.x)*2.-1.
+        var strength:=smoothstep(.08,.73,absf(amount))
+        action="left" if amount<0. else "right"
+        bindings.contact(index,action if strength>0. else "",strength)
+        return true
+    if not action and not bindings.touches.has(index):return false
+    bindings.contact(index,action)
+    return true
 
-func _touch(index:int,p:Vector2,pressed:bool,canceled:bool) -> void:
-    if not pressed:
-        bindings.touches.erase(index)
+func _touch(index:int,p:Vector2,pressed:bool,canceled:bool,secondary:=false) -> void:
+    if not pressed or canceled:
+        if index in bindings.touches:
+            bindings.release(index,canceled)
+            return
         if index==touch_owner:
             if canceled:press_reset()
             else:_pointer(p,false)
-            touch_owner=-1
         return
-    if view=="drive":
-        var control:=_drive_button(p)
-        if control:
-            bindings.touches[index]=control
-            return
+    if view=="drive" and not secondary and _control(index,p):return
     if touch_owner==-1:
         touch_owner=index
-        _pointer(p,true)
+        _pointer(p,true,secondary)
 
 func _pointer(p:Vector2,pressed:bool,secondary:=false) -> void:
     ui.pointer(p)
     var target:=ui.target_at(p)
     if pressed:
         if typing and target!="search":edit_search(false)
-        if view=="drive":
-            bindings.mouse_drive=_drive_button(p)
-            if bindings.mouse_drive:return
         if secondary:target=""
         ui.down=target
         pressed_tag=target
@@ -87,7 +107,6 @@ func _pointer(p:Vector2,pressed:bool,secondary:=false) -> void:
     var tag:=pressed_tag
     var moved:=drag
     var was_orbiting:=rotating
-    bindings.mouse_drive=""
     press_reset()
     if was_orbiting:return
     if tag.begins_with("slider."):
@@ -101,7 +120,6 @@ func _pointer(p:Vector2,pressed:bool,secondary:=false) -> void:
 
 func _move(p:Vector2) -> void:
     ui.pointer(p)
-    if bindings.mouse_drive:bindings.mouse_drive=_drive_button(p)
     if pressed_tag.begins_with("slider."):slider(pressed_tag,p.x)
     if view=="shop" and pressed_tag.begins_with("preview") and (p-ui.press_at).length()>22.:drag=true
     if rotating:
@@ -113,6 +131,8 @@ func _move(p:Vector2) -> void:
 func _driving_action(action:String) -> void:
     match action:
         "pause":pause_game()
+        "gas","brake","left","right","brace","horn":
+            if view=="drive":bindings.press(action)
         "camera":
             if view=="drive":command("view")
         "photo":toggle_photo()

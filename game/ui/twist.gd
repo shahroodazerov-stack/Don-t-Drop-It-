@@ -359,10 +359,11 @@ func _nudge(d:Drive,t:Rules) -> void:
 func _pads(t:Rules) -> void:
     _touch_control("left",Vector2(86.,h-96.),Vector2(132.,140.),"","prev",INK)
     _touch_control("right",Vector2(232.,h-96.),Vector2(132.,140.),"","next",INK)
-    if t.kind=="eggs":_touch_control("horn",Vector2(w-210.,h-262.),Vector2(130.,96.),"Honk","sound",STEEL)
+    if t.kind=="eggs":_touch_control("horn",Vector2(w-210.,h-262.),Vector2(130.,108.),"Honk","sound",STEEL)
     if t.kind!="piano":
         _touch_control("brake",Vector2(w-210.,h-102.),Vector2(124.,136.),"Brake","down",RUST)
-        _touch_control("gas",Vector2(w-74.,h-130.),Vector2(116.,192.),"Go","up",PINE)
+    # Runaway jobs lose their brakes, but still need a pedal to set off.
+    _touch_control("gas",Vector2(w-74.,h-130.),Vector2(116.,192.),"Go","up",PINE)
 
 func _crash() -> void:
     var t:=_rules()

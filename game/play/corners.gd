@@ -82,6 +82,7 @@ const SETS:=[
 ]
 ## Scenes that move, and how fast.
 const TURNS:=.11
+const SLOPE:=4.4
 
 class Patch:
     var title:=""
@@ -194,11 +195,18 @@ func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
     patch.flat=patch.center.y-.10
     return true
 
-func level(p:Vector3,d:float,y:float,span:float) -> float:
+func overlapping(center:Vector2,radius:float) -> Array[Patch]:
+    var near:Array[Patch]=[]
     for patch in patches:
+        var reach:=radius+(patch.half+Vector2.ONE*SLOPE).length()
+        if center.distance_to(Vector2(patch.center.x,patch.center.z))<=reach:near.append(patch)
+    return near
+
+func level(p:Vector3,d:float,y:float,span:float,sites:Array[Patch]) -> float:
+    for patch in sites:
         var off:=p-patch.center
         var edge:=maxf(absf(off.dot(patch.frame.x))-patch.half.x,absf(off.dot(patch.frame.z))-patch.half.y)
-        if edge<4.4:y=lerpf(y,patch.flat,(1.-smoothstep(.5,4.4,edge))*smoothstep(2.96*span,3.72*span,d))
+        if edge<SLOPE:y=lerpf(y,patch.flat,(1.-smoothstep(.5,SLOPE,edge))*smoothstep(2.96*span,3.72*span,d))
     return y
 
 func inside(p:Vector3,radius:float) -> bool:

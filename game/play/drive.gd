@@ -697,7 +697,7 @@ func slide(dt: float) -> void:
     _pose(dt,false)
     if not twist: load_state.topple(dt)
 
-func rescue() -> void:
+func rescue(fresh_trip:=false) -> void:
     if state==ARRIVED: return
     skidding=false
     s=checkpoint
@@ -707,8 +707,20 @@ func rescue() -> void:
     yaw_speed=0.
     side_speed=0.
     drift=0.
+    sliding=0.
     steering=0.
     wheel=0.
+    input_axis=0.
+    throttle=0.
+    braking=false
+    low_gear=false
+    idling=0.
+    pacer=1.
+    overspeed=false
+    hint_limit=15.
+    delta_s=0.
+    terrain=route.road(s).surface
+    surface=route.road(s).voice
     longitudinal=0.
     lateral=0.
     tractor_angle=0.
@@ -716,7 +728,11 @@ func rescue() -> void:
     edge_time=0.
     hint={}
     brake_wait=0.
-    if used < int(tune.recoveries):
+    if fresh_trip:
+        used=0
+        recovered=0
+        time=0.
+    elif used < int(tune.recoveries):
         used+=1
     else:
         recovered+=1
@@ -731,7 +747,7 @@ func rescue() -> void:
     last_stamp=-1
     for i in route.stamps.size():
         if route.stamps[i].s < s: last_stamp=i
-    load_state.restart()
+    load_state.restart(fresh_trip)
     load_state.health=saved_hp
     if job.kind=="cold": load_state.heat=saved_thermal
     world.reset(s)
@@ -764,14 +780,12 @@ func again() -> void:
     state=RUNNING
     for stamp in route.stamps: stamp.picked=false
     for item in world.obstacles: item.hit=false
-    load_state.timer=0.
-    rescue()
-    time=0.
+    world.metal=0
+    world.fresh=0
+    rescue(true)
     trip=0.
     distance_moved=0.
     total_damage=0.
-    used=0
-    recovered=0
     picked=0
     chain_peak=0
     last_touch=-4.

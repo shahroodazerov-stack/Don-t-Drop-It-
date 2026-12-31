@@ -40,59 +40,68 @@ func twinkle(pos:Vector2,quantity:=14,coin_shower:=false) -> void:
         var v:=Vector2.from_angle(angle)*randf_range(114.,338.)+Vector2(0,-245.)
         fx.append({"p":pos,"v":v,"t":.0,"life":randf_range(.42,.95),"gold":coin_shower})
 
-func _title_logo(p:Vector2,amount:=1.) -> void:
-    turn(p,-.084,amount)
-    for n in 2:
-        var t:String=["DON’T","DROP IT!"][n]
-        var s:int=[105,142][n]
-        var first:=n==0
-        var at:=Vector2(-13.,-62. if first else 42.)
-        var row_limit:=446. if first else 612.
-        var fill:=IVORY if first else YOLK
-        var side:=Color("e6b575") if first else FLAME
-        text_at(t,at+Vector2(-3.,16.),s,COCOA,.5,row_limit,false,29,trim(BLACK,.34))
-        text_at(t,at+Vector2(0.,10.),s,COCOA,.5,row_limit,false,27,Color("431f20"))
-        text_at(t,at,s,COCOA,.5,row_limit,false,25,Color("431f20"))
-        text_at(t,at+Vector2(1.,7.),s,side,.5,row_limit,false,10,COCOA)
-        text_at(t,at,s,fill,.5,row_limit)
-    for row in [-1.,1.]:
-        var a:=float(row)
-        for i in 3:
-            var v:=Vector2(a,-.33-i*.28).normalized()
-            var loc:=Vector2(a*179.-13.,-36.)+v*(30.+i*13.)
-            line(loc,loc+v*(51.-i*7.),COCOA,12.,true)
-            line(loc,loc+v*(51.-i*7.),SUN,6.,true)
+# The same hand-cut lettering hangs over the loading road and the truck.
+const WORDMARK:=preload("res://ui/wordmark.svg")
+
+func _title_logo(p:Vector2,width:float,angle:=.0) -> void:
+    var size:=Vector2(width,width*WORDMARK.get_height()/WORDMARK.get_width())
+    turn(p,angle)
+    draw_texture_rect(WORDMARK,Rect2(-size*.5,size),false)
     begin_print()
 
 func _splash() -> void:
-    draw_rect(whole(),Color("326877"))
-    for i in 48:
-        var angle:=i*TAU/48.-.2+age*.017
-        var tip:=maxf(w,h)
-        var a:=Vector2.from_angle(angle)*tip
-        var b:=Vector2.from_angle(angle+.055)*tip
-        poly(PackedVector2Array([home,home+a,home+b]),trim(IVORY,.023))
-    _title_logo(home-Vector2(.0,61.),.88)
-    var f:=clampf(host.boot_progress,.03,1.)
-    bar(Rect2(mid-219.,cy+152.,438.,17.),f,YOLK,COCOA,FOAM)
-    text_at("Opening the garage",home+Vector2(.0,204.),23,IVORY,.5,448.,true)
+    draw_rect(whole(),Color("275c63"))
+    _title_logo(home-Vector2(0.,62.),646.)
+    var start:=home+Vector2(-232.,161.)
+    var finish:=home+Vector2(232.,161.)
+    var f:=clampf(host.boot_progress,.0,1.)
+    var truck:=start.lerp(finish,f)
+    line(start,finish,TARMAC,10.,true)
+    dash(start,finish,trim(IVORY,.54),2.7,8.)
+    line(start,truck+Vector2(.1,0.),BUTTER,6.,true)
+    symbol("truck",truck-Vector2(0.,21.),22.,IVORY,TARMAC)
+    text_at("Opening the garage",home+Vector2(0.,206.),24,IVORY,.5,450.,true)
+
+func _start_button(p:Vector2) -> void:
+    var touch:bool=host.touch() and not host.is_pad()
+    var size:=Vector2(350. if touch else 450.,90.)
+    var zone:=Rect2(p-size*.5,size)
+    var lit:=register("start",zone.grow(6.))
+    var held:=down=="start"
+    var rise:=6. if held else (-3. if lit else 0.)
+    var face:=Color("ffda58") if lit else BUTTER
+    var r:=29.
+    zone.position.y+=rise
+    p.y+=rise
+    enamel(zone,r,face,Color("df6025"),8.-rise,5.,lit and not held)
+    var label:="Open garage" if host.profile.scores else "Deliver the cake"
+    var center:=p-Vector2(0. if touch else 49.,0.)
+    var title_width:=minf(265.,measure(label,37))
+    symbol("play",center-Vector2(.5*title_width+11.,0.),22.,TARMAC,face)
+    text_at(label,center+Vector2(18.,0.),37,TARMAC,.5,265.)
+    if not touch:
+        var key:=p+Vector2(158.,1.)
+        if host.is_pad():
+            dot(key,25.,TARMAC)
+            text_at("A",key,31,IVORY)
+        else:
+            pill(key,Vector2(96.,47.),13.,TARMAC)
+            text_at("Enter",key,22,IVORY,.5,78.,true)
 
 func _opening() -> void:
-    fade(false,.36,.53)
-    fade(true,.233,.27)
-    var at:=Vector2(w*.272,cy-65.)
-    var scale_ratio:=clampf(w/1557.,.7,1.03)
-    var bob:=float(host.profile.prefs.shake)*3.*sin(tm*2.43)
-    _title_logo(at+Vector2(0,bob),scale_ratio)
-    var p:=at+Vector2(-7.,176.)
-    chip("start",p,Vector2(310.,73.),"Open garage" if host.profile.scores else "Start driving","play",YOLK,COCOA,34)
-    var input:String="Press Enter or click to start"
-    if host.is_pad():input="Press A to start"
-    elif host.touch():input="Tap to start"
-    text_at(input,p+Vector2(0,71.),20,IVORY,.5,488.,true,4,COCOA)
-    round_button("settings",Vector2(w-58.,59.),"config","Options",30.)
-    if own_window:round_button("quit",Vector2(55.,h-59.),"close","Quit game",26.)
-    if host.profile.save_problem:hint_line(host.profile.save_problem,Vector2(mid,h-59.))
+    fade(true,.19,.21)
+    fade(false,.23,.31)
+    var mood:=float(host.profile.prefs.shake)
+    var width:=minf(w*.442,764.)
+    var at:=Vector2(w*.255,cy-74.)
+    var u:=clampf(age/.48,.0,1.)
+    var bounce:=sin(u*TAU*1.4)*pow(1.-u,2.)
+    var bob:=mood*(2.5*sin(tm*2.25)-51.*(1.-smoothstep(.0,.28,u))+22.*bounce)
+    _title_logo(at+Vector2(0.,bob),width,mood*(-.057*bounce+.006*sin(tm*2.25-.8)))
+    _start_button(at+Vector2(0.,width*.256+71.))
+    round_button("settings",Vector2(w-68.,66.),"config","Options",35.)
+    if own_window:round_button("quit",Vector2(64.,h-65.),"close","Quit game",31.)
+    if host.profile.save_problem:hint_line(host.profile.save_problem,Vector2(mid,h-60.))
 
 func _draw() -> void:
     if not host:return

@@ -1,0 +1,58 @@
+## Run with --path game -s res://tests/interface.gd -- --qa
+## Set --resolution on a display. Headless Godot has a fixed 64×64 window.
+extends "res://tests/game.gd"
+
+func run() -> void:
+    args=OS.get_cmdline_user_args()
+    if not "--qa" in args:
+        quit(2)
+        return
+    renderer=DisplayServer.get_name()!="headless"
+    if not renderer:
+        root.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_IGNORE
+        root.content_scale_size=Vector2i(1730,800)
+    game=Entry.instantiate()
+    root.add_child(game)
+    game.set_process(false)
+    game.touch_mode=true
+    for tick in 20:
+        await draw()
+        if game.view!="splash":break
+    if expect(game.view=="opening","boot"):
+        print("Interface at ",root.size," / page ",Vector2(game.ui.w,game.ui.h))
+        for key in [0,3,5]:
+            await drive(key)
+    print("Interface ",checks," checks, ",errors," failures.")
+    game.mix.stop_all()
+    game.free()
+    for n in 4:await process_frame
+    quit(1 if errors else 0)
+
+func drive(id:int) -> void:
+    game.activate_order(id,"garage",true)
+    advance(1.)
+    if not expect(game.view=="loading","pickup for job "+str(id)):return
+    game.command("skip")
+    advance(.5)
+    await draw()
+    if not expect(game.view=="drive","start job "+str(id)):return
+    var d:=game.journey.d
+    var pads:=game.ui.drive_buttons
+    var active:=Rect2(0.,0.,game.ui.w,game.ui.h)
+    var kind:=d.twist.kind
+    for key in ["left","right","gas"]:expect(key in pads,kind+" needs "+key)
+    expect(pads.has("brake")==(kind!="piano"),kind+" brake")
+    expect(pads.has("horn")==(kind=="eggs"),kind+" horn")
+    for key:String in pads:
+        var area:Rect2=pads[key]
+        expect(active.encloses(area),kind+" off screen "+key)
+        expect(area.size.x>=100. and area.size.y>=100.,kind+" small "+key)
+        for other:String in pads:
+            if key<other:
+                expect(not area.intersects(pads[other]),kind+" overlap "+key+" / "+other)
+    if pads.has("gas"):
+        touch(0,"gas",true)
+        advance(.3)
+        touch(0,"gas",false)
+        expect(game.journey.started and d.v>.0,kind+" touch launch")
+    game.home()

@@ -73,6 +73,7 @@ var tip_extra:=""
 var hold_step:=.0
 var ready_to_drive:=false
 var pressed_tag:=""
+var touch_owner:=-1
 var stars_given:=0
 var post_delay:=.0
 var settings_tab:=0
@@ -247,6 +248,7 @@ func screen(key:String,primary:="") -> void:
     if key=="drive" and prev!="photo":ui.incident=.0
 
 func press_reset() -> void:
+    touch_owner=-1
     drag=false
     rotating=false
     ui.down=""
@@ -286,6 +288,7 @@ func _notification(event:int) -> void:
     if event in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
         if qa:return
         if profile:profile.save()
+        press_reset()
         if bindings:bindings.stop()
         if view in ["drive","loading"] and journey:pause_game()
 
@@ -524,7 +527,9 @@ func _flight(dt:float) -> void:
             if pilot.counter%5==1:pilot.read(j.d)
             j.advance(STEP,pilot.gas,pilot.brake,pilot.steer,pilot.grip,pilot.horn)
         else:
-            j.advance(STEP,gas,foot,steer,grip,honk,park,back)
+            j.advance(STEP,1. if bindings.tapped("gas") else gas,1. if bindings.tapped("brake") else foot,
+                steer if steer else bindings.tapped_axis(),grip or bindings.tapped("brace"),honk or bindings.tapped("horn"),park,back)
+        if capped==1:bindings.sampled()
     # Draw between the last two ticks, so motion stays even at any refresh rate.
     j.present(clampf(dt*j.tempo,.0004,.15),clampf(hold_step/STEP,.0,1.))
     if view=="paid":

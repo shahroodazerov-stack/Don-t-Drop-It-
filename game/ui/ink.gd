@@ -4,6 +4,8 @@ extends Control
 const BOLD := preload("res://lettering/LondrinaSolid.ttf")
 const HAND := preload("res://lettering/Grandstander.ttf")
 const FELT := preload("res://lettering/felt.png")
+const TARMAC := Color("172636")
+const BUTTER := Color("ffc53a")
 const COCOA := Color("502e23")
 const UMBER := Color("824e32")
 const NUT := Color("a6653d")
@@ -63,6 +65,7 @@ func setup(root_node:Node) -> void:
     host=root_node
     mouse_filter=MOUSE_FILTER_IGNORE
     texture_repeat=TEXTURE_REPEAT_ENABLED
+    texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     regular=FontVariation.new()
     regular.base_font=HAND
     regular.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):660}
@@ -176,6 +179,16 @@ func soft(box:Rect2,r:float,hue:Color) -> void:
     s.anti_aliasing=true
     s.anti_aliasing_size=.84
     draw_style_box(s,box)
+
+## The face moves, but a finger always hits the same part of the page.
+func enamel(box:Rect2,r:float,face:Color,side:Color,depth:float,rim:float,lit:=false) -> void:
+    var body:=Rect2(box.position,box.size+Vector2(0.,depth))
+    if lit:soft(body.grow(rim+4.),r+rim+4.,IVORY)
+    soft(body.grow(rim),r+rim,TARMAC)
+    soft(body,r,side)
+    soft(box,r,face.lightened(.38))
+    var glint:=clampf(box.size.y*.046,1.8,4.)
+    soft(Rect2(box.position+Vector2(0.,glint),box.size-Vector2(0.,glint)),r,face)
 
 func pill(a:Vector2,b:Vector2,r:float,pigment:Color) -> void:
     soft(Rect2(a-b*.5,b),r,pigment)

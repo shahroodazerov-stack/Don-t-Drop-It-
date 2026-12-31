@@ -11,7 +11,7 @@ var facing := Vector3.ZERO
 var ideal := Vector3.ZERO
 var pivot := Vector3.ZERO
 var shift := Vector2.ZERO
-var lens := .0
+var lens := .0 ## Chase lens before a short zoom. Never feed the zoom back into it.
 var trauma := .0
 var mode := 0
 var roll := .0
@@ -41,7 +41,6 @@ func _init() -> void:
 
 func set_shot(eye:Vector3, aim:Vector3, aperture:float, tilt:=0.) -> void:
     position=eye
-    lens=aperture
     fov=aperture
     target=aim
     var vec := target-eye
@@ -54,7 +53,23 @@ func shake(amount:float) -> void:
 
 ## The operator's knees. A landing drops the view and it springs back.
 func jolt(amount:float) -> void:
-    kick_rate-=amount
+    kick_rate=clampf(kick_rate-amount,-5.,5.)
+
+## Damped spring x'' + 13x' + 170x = 0. Take the exact step so a slow frame
+## cannot turn a landing into a growing bounce or skip the initial dip.
+func _settle(dt:float) -> void:
+    if absf(kick)+absf(kick_rate)<.0001:
+        kick=0.
+        kick_rate=0.
+        return
+    const DECAY:=6.5
+    const RATE:=sqrt(170.-DECAY*DECAY)
+    var fade:=exp(-DECAY*dt)
+    var c:=cos(RATE*dt)*fade
+    var s:=sin(RATE*dt)*fade/RATE
+    var old:=kick
+    kick=old*c+(kick_rate+DECAY*old)*s
+    kick_rate=kick_rate*c-(170.*old+DECAY*kick_rate)*s
 
 func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     var route := d.route
@@ -154,6 +169,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         kick=.0
         kick_rate=.0
         punch=.0
+        trauma=.0
     if force or snap or reverse!=(glance>0.):
         pivot=follow
         facing=focus
@@ -170,8 +186,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     phase+=dt*72.
     var shake_amount := comfort*trauma*trauma
     var bump := Vector3(sin(phase*1.14),cos(phase*.83),sin(phase*.533))*.168*shake_amount
-    kick_rate-=(kick*170.+kick_rate*13.)*dt
-    kick=clampf(kick+kick_rate*dt,-.3,.3)
+    _settle(dt)
     punch*=exp(-7.*dt)
     set_shot(pivot+bump+Vector3.UP*kick*comfort,facing,lens-punch*comfort,roll+sin(phase)*.034*shake_amount)
 

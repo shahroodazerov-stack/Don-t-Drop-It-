@@ -362,6 +362,22 @@ func animate(dt: float, risk: float, d = null) -> void:
         doll.advance(dt)
     if courier and is_instance_valid(courier.actor) and courier.row==Cab.SKIN: _drive_along(dt,d)
 
+## The same truck is reused on retry. A crash reaction can last several
+## seconds, long enough to hide the next save or horn wave.
+func reset_motion() -> void:
+    scared = 0.
+    flex = 0.
+    flex_rate = 0.
+    buck = 0.
+    buck_rate = 0.
+    _act = ""
+    _act_left = 0.
+    _act_time = 0.
+    _jolt = 0.
+    _out = 0.
+    _throw = Vector3.ZERO
+    _throw_rate = Vector3.ZERO
+
 ## Something worth a gesture happened on the road.
 func cue(key: String) -> void:
     match key:
@@ -668,7 +684,9 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
 
 ## 'sway' is normalized. Positive X tips the payload toward local +X.
 func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := false) -> void:
-    if not is_instance_valid(cargo): return
+    # A loose load still belongs to this rig for instant retry, but its new
+    # parent simulates the fall. A late truck pose must not yank it back.
+    if not is_instance_valid(cargo) or not is_ancestor_of(cargo): return
     var a := clampf(sway.x,-2.1,2.1)
     var b := clampf(sway.y,-2.1,2.1)
     var top := clampf(whip.x,-2.4,2.4) if whip!=Vector2.ZERO else a

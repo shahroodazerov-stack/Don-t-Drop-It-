@@ -64,13 +64,17 @@ func show(job:Dictionary) -> void:
     stage.add_child(roadway)
     roadway.install(d,rig,floor_mesh)
     var s3 := Time.get_ticks_msec()
-    var houses := Houses.new()
-    stage.add_child(houses)
+    var houses:Houses
     if args.has("detail") or DisplayServer.get_name()!="headless":
+        houses=Houses.new()
+        stage.add_child(houses)
         houses.install(floor_mesh)
         houses.tick(1.,d.frame.origin)
         print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.crowd.cast.size()," visitors")
     print(job.key," ",job.title, "  H ",rig.height," W ",rig.width," L ",rig.front-rig.rear,"  build ",s1-before," + ",s2-s1," + ",s3-s2," ms  ",floor_mesh.tiles.size()," tiles")
+    if not _valid_tile_meshes(floor_mesh):
+        print("Terrain mesh failed on ",job.key)
+        errors+=1
     for m in floori(r.total*2.):
         var s := m*.5
         var id := int(r.road(s).id)
@@ -116,3 +120,30 @@ func show(job:Dictionary) -> void:
             if picture.save_png(path)!=OK: errors+=1
     stage.free()
     checked+=1
+
+# Batches on the outside of the survey contain fewer tiles. Their indices
+# must fit the smaller mesh. Heights and normals must agree at shared edges.
+func _valid_tile_meshes(terrain:Valley) -> bool:
+    var borders:={}
+    var side:=Valley.TILES+1
+    var tiles:=0
+    for piece in terrain.get_children():
+        if not piece is MeshInstance3D or piece.material_override!=terrain.sky.soil:continue
+        var arrays:Array=piece.mesh.surface_get_arrays(0)
+        var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+        var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+        var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+        var size:=floori(float(points.size())/(side*side))
+        if size<1 or indices.size()!=size*Valley.TILES*Valley.TILES*6:return false
+        for index in indices:
+            if index<0 or index>=points.size():return false
+        for i in points.size():
+            var x:=i%side
+            var slot:=i%(side*side)
+            if x>0 and x<side-1 and slot>=side and slot<side*(side-1):continue
+            var p:=points[i]
+            var key:=Vector2(p.x,p.z)
+            var value:=Vector4(normals[i].x,normals[i].y,normals[i].z,p.y)
+            if p.y< -199. or borders.get_or_add(key,value)!=value:return false
+        tiles+=size
+    return tiles==terrain.tiles.size()

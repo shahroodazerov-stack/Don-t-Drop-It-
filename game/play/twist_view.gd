@@ -235,7 +235,7 @@ func _flame(size:=1.) -> void:
 ## A held slide throws sparks off the back wheels: blue, then orange when the big kick is ready.
 func _sparks() -> void:
     if t.slide<.35 or d.airborne:return
-    var hue:=Color("ff8a24") if t.slide>Twist.LONG else (Color("ffe36b") if t.slide>.65 else Color("7fdcff"))
+    var hue:=Color("ff8a24") if t.slide>Twist.LONG else (Color("ffe36b") if t.slide>Twist.SHORT else Color("7fdcff"))
     for side in [-1.,1.]:
         effects._bit(d.frame*Vector3(side*rig.width*.42,.12,d.axles.y),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
             rng.randf_range(.12,.26)*(1.4 if t.slide>Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)

@@ -90,7 +90,11 @@ const PAD := .95
 ## can go wrong while it burns.
 const BOOST_TIME := 3.6
 const EASE := .8 ## the last part of it slows down again
-var d
+## Drive owns these rules. A strong link back would retain the whole route,
+## its encounters and its coins after every trip to the garage.
+var _driver:WeakRef
+var d:
+    get:return _driver.get_ref()
 var kind := ""
 var left := FULL
 var tip := 0.
@@ -102,6 +106,7 @@ var hay: Array[Dictionary] = []
 var goose := -INF
 var full := 0. ## the goose is busy with what she took
 var fright := 0.
+const HORN_COOLDOWN := 7.
 var honk_wait := 0.
 var melt := 0.
 var cloud := Vector2.ZERO ## distance along, offset across
@@ -141,12 +146,13 @@ var laps := 0
 var gentle := 1. ## the level of the first drop
 var top := 0. ## and its top speed
 var slide := 0.
+const SHORT := .65 ## seconds until straightening up earns a kick
 const LONG := 1.2 ## seconds of sliding for the big kick
 var shave := 0.
 var rng := RandomNumberGenerator.new()
 
 func _init(drive) -> void:
-    d=drive
+    _driver=weakref(drive)
     kind=d.job.twist
     level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
     gentle=level
@@ -265,6 +271,8 @@ func reset() -> void:
     fuel=0
     charged=false
     wanted=false
+    pressed=false
+    at_stake=0.
     kick=0.
     finale=0
     spilled.clear()
@@ -429,7 +437,7 @@ func push() -> float:
 
 func horn() -> void:
     if kind!="eggs" or honk_wait>0.:return
-    honk_wait=7.
+    honk_wait=HORN_COOLDOWN
     if d.s-goose<16.:
         fright=.9
         d.emit("shoo")
@@ -558,7 +566,7 @@ func _tricks(dt:float) -> void:
     if absf(d.drift)>.17 and not d.airborne:slide+=dt
     else:
         # Straightening up lets the wound-up wheels go.
-        if slide>.65 and d.v>5.:
+        if slide>SHORT and d.v>5.:
             var long:=slide>LONG
             kick=.6 if long else .3
             pay(6. if long else 2.5,"Long slide" if long else "Nice slide")

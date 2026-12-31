@@ -81,13 +81,18 @@ var drop_from:=Transform3D()
 var path:=PackedFloat32Array()
 var comparison:=PackedFloat32Array()
 var split:=INF
+var rival_progress:=-1. ## -1 when there is no visible best to race
 var best_progress:=.0
 var passed_stamp:=-1
 var training:=false
 var camera_home:=Transform3D()
 var look_at_home:=Vector3.ZERO
 var aperture:=.0
-var snapshot_mode:=0
+# The spill camera is still moving when the shutter can open. Preserve its
+# starting point independently of the frame the player wants to photograph.
+var photo_return:=Transform3D()
+var photo_target:=Vector3.ZERO
+var photo_fov:=0.
 var _impact:=.0
 var _key:=""
 var _curtain:=.0
@@ -141,7 +146,7 @@ func ticket(who:Profile,order:Dictionary,parts:Dictionary,sound:Mixer=null) -> v
     old_time=float(profile.scores.get(int(job.key),{}).get("time",INF))
     _key=str(job.key)+"-"+str(parts.truck)+"-"+str(parts.trailer)
     var record=profile.pace.get(_key,[])
-    if record is PackedFloat32Array: comparison=record
+    if not rush and record is PackedFloat32Array:comparison=record
     path.append(.0)
 
 func prepare() -> bool:
@@ -149,6 +154,10 @@ func prepare() -> bool:
     match ready_stage:
         0:
             route=Course.new(depot.db,job,spec)
+            # The last sample is at the door, often less than 3 m past the
+            # previous one. Ignore records left by a longer or shorter course.
+            if comparison.size()!=ceili(route.distance/SAMPLE_STEP)+1:
+                comparison=PackedFloat32Array()
             sky=_attach(Weather.new())
             sky.install(job.zone,job.night,job.rain,detail)
             rig=_attach(Rig.new())
@@ -279,12 +288,14 @@ func again() -> void:
     if not twist or phase not in [RECOVER,SPILL,DRIVING]:return
     twist.reset()
     d.again()
-    rig.scared=.0
+    rig.reset_motion()
     effects.reset()
     road.reset()
     houses.crowd.reset()
     passed_stamp=-1
     best_progress=.0
+    split=INF
+    rival_progress=-1.
     path=PackedFloat32Array([.0])
     progress=.0
     _impact=.0
@@ -367,20 +378,19 @@ func _arrive() -> void:
 func toggle_photo() -> void:
     if photo:
         photo=false
-        camera.set_shot(camera_home.origin,look_at_home,aperture)
-        camera.transform=camera_home
-        camera.snap=true
+        camera.set_shot(photo_return.origin,photo_target,photo_fov)
+        camera.transform=photo_return
         return
     if phase not in [DRIVING,RECOVER,PAID,LOADING,HANDOFF]: return
     photo=true
-    camera_home=camera.transform
-    look_at_home=camera.target
-    aperture=camera.fov
+    photo_return=camera.transform
+    photo_target=camera.target
+    photo_fov=camera.fov
     var focus:=rig.position+Vector3.UP*rig.height*.48
     if phase==PAID or phase==HANDOFF: focus=end.focus()
     if phase==PAID and launch:focus=end.final_pad.focus
     if phase==LOADING: focus=start.focus()
-    if phase==RECOVER: focus=crash.focus()
+    if phase==RECOVER: focus=twist.focus if twist else crash.focus()
     camera.swivel(focus,camera.position)
     camera.orbit(Vector2.ZERO,0.)
 
@@ -468,13 +478,27 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 effects.celebrate(pilot.global_position+Vector3(sin(angle)*1.55,1.64,cos(angle)*1.55),.46,14)
                 if mixer and _spark_stage%2:mixer.varied(&"confetti",-12.,.11)
 
+## Invert the recorded split times to show where the previous best would
+## be now. A stationary or reversing truck still has a moving rival.
+static func pace_at(times:PackedFloat32Array,seconds_elapsed:float,distance:float) -> float:
+    if times.size()<2 or distance<=0.:return -1.
+    if seconds_elapsed<=times[0]:return 0.
+    if seconds_elapsed>=times[-1]:return 1.
+    var next:=mini(times.size()-1,times.bsearch(seconds_elapsed,false))
+    var a:=(next-1)*SAMPLE_STEP
+    var b:=minf(distance,next*SAMPLE_STEP)
+    var fraction:=inverse_lerp(times[next-1],times[next],seconds_elapsed)
+    return clampf(lerpf(a,b,fraction)/distance,0.,1.)
+
 func _trace() -> void:
+    if rush:return
     var along:=clampf(d.s-route.start,0.,route.distance)
     if along>best_progress:
         while along>=SAMPLE_STEP*path.size() and SAMPLE_STEP*path.size()<route.distance:
             path.append(d.time)
         best_progress=along
     if not comparison.is_empty():
+        rival_progress=pace_at(comparison,d.time,route.distance) if profile.prefs.ghost else -1.
         var index:=mini(comparison.size()-2,int(along/SAMPLE_STEP))
         if index<0: return
         var span:=route.distance-index*SAMPLE_STEP if index==comparison.size()-2 else SAMPLE_STEP

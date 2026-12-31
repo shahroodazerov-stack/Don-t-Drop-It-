@@ -232,6 +232,18 @@ func check_inputs() -> void:
     advance(2.7)
     await capture("rescue")
     expect(game.view=="crash","breakdown")
+    # A dropped load has its own focus. There is no legacy Accident on this path.
+    var after:=game.journey.camera.transform
+    var when:=game.journey.seconds
+    key(KEY_P)
+    expect(game.view=="photo" and game.journey.photo,"photograph the spill")
+    expect(game.journey.camera.tripod.is_equal_approx(game.journey.twist.focus),"focus on the dropped load")
+    game.orbit(Vector2(.49,-.04),.1)
+    advance(.3)
+    await capture("spill-photo")
+    key(KEY_P)
+    expect(game.view=="crash" and game.journey.seconds==when,"spill frozen during photo")
+    expect(game.journey.camera.transform.is_equal_approx(after),"restore spill camera")
     await draw()
     # A handmade job starts over at once, with everything back on the truck.
     click("again")
