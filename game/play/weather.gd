@@ -87,7 +87,7 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
     env.fog_enabled=true
     env.fog_light_color=Color(shades[4])
-    env.fog_density=(.009 if dark else .013) if storm else (.0082 if dark else .0055)
+    env.fog_density=(.009 if dark else .013) if storm else (.0062 if dark else .0036)
     if inside: env.fog_density=.003
     env.fog_sky_affect=.015
     env.fog_aerial_perspective=.041

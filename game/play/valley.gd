@@ -12,6 +12,7 @@ const UNIT := 1.132
 const TILES := 16
 const HALO := 3
 const NEAR := 7.
+const Far := preload("res://play/distance_view.gd")
 var r: Course
 var sky: Weather
 var zone := 0
@@ -272,6 +273,35 @@ func from_path(p:Vector3) -> float:
     var a := _index(Vector2i(roundi(p.x/UNIT),roundi(p.z/UNIT)))
     if a<0 or a>=clear.size(): return INF
     return clear[a]
+
+## Floor plan of the road.
+func plan() -> Rect2:
+    var area := Rect2(knots[0].x,knots[0].z,0.,0.)
+    for p in knots: area=area.expand(Vector2(p.x,p.z))
+    return area
+
+## For the far country: [metres from the road, height of the ground there or
+## where the near ground ends, side of the road].
+func brink(p:Vector3) -> Array:
+    var best := INF
+    var at := 0
+    for i in range(0,knots.size(),4):
+        var d := Vector2(knots[i].x-p.x,knots[i].z-p.z).length_squared()
+        if d<best:
+            best=d
+            at=i
+    best=sqrt(best)
+    var q := p if best<Far.EDGE else knots[at]+(p-knots[at])*Vector3(1.,0.,1.)*(Far.EDGE/best)
+    var cell := Vector2i(roundi(q.x/UNIT),roundi(q.z/UNIT))
+    var k := _index(cell)
+    var h := knots[at].y
+    if k>=0 and k<nearest.size() and nearest[k]>=0:
+        # Only laid tiles count as ground for the scenery, so leave no trace.
+        var laid := floor_value[k]
+        if laid<-199.: _vertex(cell,k)
+        h=floor_value[k]
+        floor_value[k]=laid
+    return [best,h,(p-knots[at]).dot(lateral[at])]
 
 func paint() -> void:
     for k:Vector2i in tiles.keys():
