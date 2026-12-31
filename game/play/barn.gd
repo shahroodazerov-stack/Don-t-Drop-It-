@@ -14,13 +14,14 @@ const Service := preload("res://play/service.gd")
 const Contact := preload("res://play/contact.gd")
 const Actor := preload("res://play/actor.gd")
 ## The courier's round of the garage: clip, seconds, face.
-const CHORES:=[["wave",2.1,"Cheer"],["polish",4.8,"Happy"],["stretch",3.4,"Blink"],["tap",4.8,"Basis"],["polish",3.6,"Basis"],["floss",3.6,"Cheer"],["idle",4.,"Happy"]]
+const CHORES:=[["wave",2.1,"Grin"],["polish",4.8,"Happy"],["stretch",3.4,"Blink"],["tap",4.8,"Basis"],["polish",3.6,"Basis"],["floss",3.6,"Cheer"],["idle",4.,"Smile"]]
 const HOME:=0
 const WORK:=1
 const BOARD:=2
 const FLEET:=3
 const BOOK:=4
 const TICKET:=5
+const TITLE:=6
 const ICONS:={
     "road":Vector3(0,3.09,-4.53),"work":Vector3(-4.612,2.21,-.57),
     "board":Vector3(4.014,2.973,-3.934),"fleet":Vector3(.07,1.65,.02),
@@ -30,7 +31,9 @@ var depot:Depot
 var db:Assets
 var camera:=Camera.new()
 var sky:=Weather.new()
-var yard:=Yard.new()
+var yard:Yard
+var door:=.0
+var footfall:MeshInstance3D
 var room:Node3D
 var clock:Node3D
 var shells:Rooms
@@ -68,7 +71,7 @@ var old_podium:=-1
 var snap:=true
 var lights:=[]
 
-func install(save:Profile) -> bool:
+func install(save:Profile,opening:=false) -> bool:
     name="ButtercupMotors"
     profile=save
     depot=save.depot
@@ -86,8 +89,6 @@ func install(save:Profile) -> bool:
     room.add_child(lift)
     lift.rotation.y=PI
     lift.hide()
-    add_child(yard)
-    yard.install(db,sky)
     _dress()
     _lighting()
     add_child(service)
@@ -96,8 +97,32 @@ func install(save:Profile) -> bool:
     display_prize()
     hero=Actor.make("courier",3)
     add_child(hero)
-    if not rebuild(profile.build): return false
-    goto(HOME,true)
+    footfall=MeshInstance3D.new()
+    var patch:=PlaneMesh.new()
+    patch.size=Vector2(1.1,.62)
+    footfall.mesh=patch
+    var ink:=ShaderMaterial.new()
+    ink.shader=Contact.Shade
+    ink.set_shader_parameter("strength",.4)
+    footfall.material_override=ink
+    footfall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(footfall)
+    if opening:
+        # The box art is the first job, even if a returning player has a
+        # different truck in the shop. Keep their paint on the Bluebell.
+        var truck:=Depot.Factory.duplicate()
+        if save.build.truck==1:truck.paint=save.build.paint
+        if not rebuild(truck,210):return false
+        vehicle.handmade=true
+        var turn:=Basis(Vector3.UP,.71)
+        for i in vehicle.toppers.size():
+            var doll:=vehicle.toppers[i]
+            doll.position=turn*Vector3(-.165 if i==0 else .165,0.,0.)
+            doll.basis=turn.scaled(Vector3.ONE*.34)
+        goto(TITLE,true)
+    else:
+        if not rebuild(profile.build):return false
+        goto(HOME,true)
     tick(.0)
     return true
 
@@ -173,7 +198,7 @@ func rebuild(pack:Dictionary,load_id:=0) -> bool:
             parts.charm=0
         if truck==1 and parts.trailer: parts.rim=0
         if truck==140 or not depot.shop.can_swap(truck,int(parts.rim)):parts.rim=0
-    if preview==parts and cargo==load_id and is_instance_valid(vehicle): return true
+    if mode!=TITLE and preview==parts and cargo==load_id and is_instance_valid(vehicle): return true
     var test:=Rig.new()
     add_child(test)
     if not test.build(depot,parts,load_id,false):
@@ -202,7 +227,18 @@ func rebuild(pack:Dictionary,load_id:=0) -> bool:
 
 func goto(place:int,immediate:=false) -> void:
     service.reset()
+    if mode==TITLE and place!=TITLE:
+        hero.turn=Vector2.ZERO
+        chore_left=.0
     mode=place
+    if mode==TITLE:
+        _doors(1.)
+    elif not yard:
+        # The meadow costs a village of models. The closed barn shields it
+        # on the title screen, so build it only on a trip to the garage.
+        yard=Yard.new()
+        add_child(yard)
+        yard.install(db,sky)
     if immediate:snap=true
     yaw=.0
     pitch=.0
@@ -225,7 +261,24 @@ func orbit(pan:Vector2,zoom:float) -> void:
     pitch=clampf(pitch+pan.y,-.196,.369)
     distance=clampf(distance*exp(zoom),.67,1.41)
 
+## Keep the cake clear of the lettering and the driver clear of the lower
+## edge in both tablet and phone landscape. Pan the shot on very wide screens.
+func _cover() -> void:
+    var aspect:=get_viewport().get_visible_rect().size.aspect()
+    var ratio:=clampf(aspect,1.3,2.4)
+    var breath:=sin(day*.47)*.133*float(profile.prefs.shake)
+    vehicle.rotation.y=2.29+breath*.16
+    vehicle.position=Vector3(1.52,.008,.61)
+    contact.place()
+    var extra:=maxf(0.,ratio-1.78)
+    target=Vector3(-.78-extra*1.14,1.22,-.09)
+    eye=Vector3(.75+breath,2.45+breath*.37,8.02)
+    aperture=rad_to_deg(2.*atan(tan(deg_to_rad(21.))*maxf(1.,1.78/ratio)))
+
 func _pose() -> void:
+    if mode==TITLE:
+        _cover()
+        return
     var q:=smoothstep(.0,1.,power)
     var h:=.6775*q
     var is_trailer:bool=preview.trailer!=0
@@ -295,15 +348,19 @@ func tick(dt:float) -> void:
     arrival+=dt
     appear+=dt
     tune=maxf(.0,tune-dt)
-    yard.tick(day)
+    if yard:
+        yard.tick(day)
+        if door>0. and mode!=TITLE:
+            var duration:=.74*float(profile.prefs.shake)
+            _doors(move_toward(door,.0,dt/duration) if duration>.0 else .0)
     sky.tick(day)
-    power=move_toward(power,_desired(),dt*1.93)
+    power=move_toward(power,_desired(),dt*1.93) if profile.prefs.shake>0. else _desired()
     _pose()
     var dt_scale:=1.-exp(-dt*9.8)
     var aim:=target
     var from:=eye
     var angle:=aperture
-    if not snap:
+    if not snap and profile.prefs.shake>0.:
         from=camera.position.lerp(eye,dt_scale)
         aim=camera.target.lerp(target,dt_scale)
         angle=lerpf(camera.fov,aperture,dt_scale)
@@ -311,6 +368,8 @@ func tick(dt:float) -> void:
     service.tick(dt,camera,dragging,profile.prefs.shake)
     snap=false
     _work(dt)
+    footfall.visible=hero.visible
+    if hero.visible:footfall.position=hero.position+Vector3.UP*.013
     if day-last_tick>.035:
         last_tick=day
         if trinket: trinket.rotation.y=-.71+sin(day*.711)*.23
@@ -319,11 +378,22 @@ func tick(dt:float) -> void:
         for label in ["LampWest","LampEast"]:
             var item:=Rooms.item(room,label)
             if item:Motion.pose(item,db.assets[445],"Bell",swing*sin(day*.865+item.position.x)*2.)
-        vehicle.roll(.0,.0,day,sin(appear*17.)*exp(-appear*7.)*.044)
-        vehicle.pose(Vector2.ZERO,Vector2.ZERO,day,.0)
+        if mode!=TITLE:
+            vehicle.roll(.0,.0,day,sin(appear*17.)*exp(-appear*7.)*.044)
+            vehicle.pose(Vector2.ZERO,Vector2.ZERO,day,.0)
+
+func _doors(closed:float) -> void:
+    door=closed
+    var travel:=smoothstep(.0,1.,door)*2.455
+    Motion.pose(model,db.assets[390],"Slide_A",travel)
+    Motion.pose(model,db.assets[390],"Slide_B",-travel)
 
 ## The courier's small jobs around the truck, one after another.
 func _work(dt:float) -> void:
+    if mode==TITLE:
+        _welcome(dt)
+        return
+    if mode==TICKET and vehicle.toppers:vehicle.animate(dt,.0)
     hero.visible=mode==HOME
     if not hero.visible:return
     chore_left-=dt
@@ -336,8 +406,28 @@ func _work(dt:float) -> void:
     beside(dt)
     hero.advance(dt)
 
+## A wave, a near miss and a sigh of relief. The three tiers follow at
+## different times, just as they do on the road. The board stays on the bed.
+func _welcome(dt:float) -> void:
+    var t:=fmod(day,8.)
+    var amount:=minf(1.,float(profile.prefs.shake)*1.5)
+    var wobble:=maxf(0.,t-1.52)
+    var lean:=amount*(.18*sin(day*2.1)+.93*sin(wobble*5.8)*exp(-wobble*1.7))
+    var late:=maxf(0.,wobble-.09)
+    vehicle.whip=Vector2(amount*(.22*sin(day*2.1-.25)+1.3*sin(late*5.8)*exp(-late*1.7)),0.)
+    vehicle.roll(.0,.0,day,.016*lean,.0,-.063*lean)
+    vehicle.pose(Vector2(lean,.0),Vector2.ZERO,day,absf(lean))
+    vehicle.animate(dt,absf(lean))
+    var look:=smoothstep(1.52,1.77,t)*(1.-smoothstep(2.94,3.47,t))*amount
+    hero.visible=true
+    hero.position=vehicle.transform*Vector3(-1.61,0.,-.58)
+    hero.rotation.y=-.16-look*1.05
+    hero.turn=Vector2(-.59,-.49)*look
+    hero.mood="Gasp" if look>.42 else ("Grin" if t<1.5 else ("Happy" if t<4. else "Smile"))
+    hero.play("wave" if t<1.52 else ("gasp" if look>.32 else "idle"),.18)
+    hero.advance(dt)
+
 ## By the tailgate, turned to the bodywork for the polishing and to you for the rest.
-## The title moves the truck after tick(), so it calls this again.
 func beside(dt:float) -> void:
     var axes:=vehicle.basis
     var spot:=vehicle.position+axes*Vector3(-side*.5-.46,0.,rear*.32)

@@ -1,6 +1,7 @@
 ## Run with --path game -s res://tests/interface.gd -- --qa
 ## Set --resolution on a display. Headless Godot has a fixed 64×64 window.
 extends "res://tests/game.gd"
+const Page:=preload("res://ui/ink.gd")
 
 func run() -> void:
     args=OS.get_cmdline_user_args()
@@ -20,6 +21,8 @@ func run() -> void:
         if game.view!="splash":break
     if expect(game.view=="opening","boot"):
         print("Interface at ",root.size," / page ",Vector2(game.ui.w,game.ui.h))
+        frames()
+        targets()
         for key in [0,3,5]:
             await drive(key)
     print("Interface ",checks," checks, ",errors," failures.")
@@ -56,3 +59,26 @@ func drive(id:int) -> void:
         touch(0,"gas",false)
         expect(game.journey.started and d.v>.0,kind+" touch launch")
     game.home()
+
+func frames() -> void:
+    var canvas:=Vector2(1730.,800.)
+    var glass:=Vector2(2556.,1179.)
+    var right:=Page.safe_frame(canvas,glass,Rect2(0.,0.,2415.,1116.))
+    var left:=Page.safe_frame(canvas,glass,Rect2(141.,0.,2415.,1116.))
+    expect(left.is_equal_approx(right),"landscape rotation retains the same safe frame")
+    expect(is_equal_approx(left.get_center().x,canvas.x*.5),"centre the page between notches")
+    expect(left.end.y<canvas.y and left.position.y==.0,"leave the home indicator clear")
+    expect(Page.safe_frame(canvas,glass,Rect2())==Rect2(Vector2.ZERO,canvas),"missing insets")
+    expect(Page.safe_frame(canvas,Vector2.ZERO,Rect2())==Rect2(Vector2.ZERO,canvas),"missing screen dimensions")
+    var point:=Vector2(125.,528.)
+    expect(game.ui.to_page(game.ui.to_screen(point)).is_equal_approx(point),"screen conversion")
+
+func targets() -> void:
+    var ui:=game.ui
+    var sheet:=ui.buttons
+    ui.buttons={"a":Rect2(30.,30.,58.,58.),"b":Rect2(100.,30.,58.,58.)}
+    expect(ui.target_at(Vector2(59.,8.))=="a","touch above a small button")
+    expect(ui.target_at(Vector2(96.,50.))=="b","empty space chooses the closer button")
+    expect(ui.target_at(Vector2(84.,50.))=="a","direct touch beats neighbour padding")
+    expect(ui.target_at(Vector2(59.,3.))=="","don't reach across empty space")
+    ui.buttons=sheet

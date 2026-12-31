@@ -46,7 +46,7 @@ func _bench() -> void:
         preview_focus=target
         var service=host.barn.service
         if service.pointer and service.pointer.visible and not host.drag and service.stage==1.:
-            var display:=Vector2(w*.822,h*.353)
+            var display:=to_page(get_viewport_rect().size*Vector2(.822,.353))
             var rim:=h*(.174 if key=="spring" else .151)
             var source:=Rect2(display-Vector2.ONE*rim,Vector2.ONE*rim*2.)
             if register("preview_part."+str(id),source,""):arc(display,rim+.7,.0,TAU,trim(FOAM,.79),2.5)

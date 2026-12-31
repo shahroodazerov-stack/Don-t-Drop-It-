@@ -13,6 +13,7 @@ const Books:=["Vehicles","Garage parts","Cargo","Workshop","Buildings","Roads & 
     "Landmarks","Keepsakes","Damage & debris","Loading bays"]
 const Chapters:=["The hilltop wedding","The sleeping forest","The harbour run","The high passes",
     "The salvage route","Friday in the city","A piece of the sky","One idea each. Three things to keep."]
+const MIN_TARGET:=104.
 const THEMES:=["Saffron","Warm white","Blueberry"]
 var focus:=""
 var hover:=""
@@ -72,9 +73,24 @@ func focus_item(id:String) -> void:
 
 func target_at(pos:Vector2) -> String:
     var result:=""
+    var outside:=""
+    var best:=INF
+    var touch:bool=host and host.touch()
     for tag:String in buttons:
         var rect:Rect2=buttons[tag]
-        if rect.has_point(pos):result=tag
+        if rect.has_point(pos):
+            result=tag
+        elif touch and minf(rect.size.x,rect.size.y)<MIN_TARGET:
+            # Fill only unused space around a small button. A direct tap
+            # always wins, even if its neighbour's extra hit area reaches it.
+            var off:=(pos-rect.get_center()).abs()
+            var reach:=rect.size.max(Vector2.ONE*MIN_TARGET)*.5
+            if off.x>=reach.x or off.y>=reach.y:continue
+            var gap:=pos.distance_squared_to(pos.clamp(rect.position,rect.end))
+            if gap<best:
+                best=gap
+                outside=tag
+    if not result or (view=="crash" and result=="again" and outside):return outside
     return result
 
 func pointer(p:Vector2) -> void:
@@ -141,24 +157,24 @@ func register(tag:String,area:Rect2,tip:="") -> bool:
 
 func selected(r:Rect2,radius:=20.,active:=true) -> void:
     if not active:return
-    var roundness:=radius+6.
-    soft(r.grow(7.),roundness,Color("743c26"))
-    soft(r.grow(5.5),roundness-1.,IVORY)
-    soft(r.grow(3.9),roundness-2.,SUN)
+    soft(r.grow(8.),radius+8.,TARMAC)
+    soft(r.grow(6.),radius+6.,BUTTER)
 
 func chip(tag:String,p:Vector2,dim:Vector2,t:String,icon:="",fill:=FOAM,ink:=COCOA,sz:=26,tip:="",r:=20.,fav:=false) -> void:
     var box:=Rect2(p-.5*dim,dim)
     var lit:=register(tag,box.grow(2.),tip)
     var pushed:=down==tag and tag!=""
-    var rise:=4. if pushed else (-2.43 if lit else 0.)
+    var rise:=4. if pushed else (-2. if lit else 0.)
     p.y+=rise
     box.position.y+=rise
-    if fav or lit:selected(box,r)
-    var face:=fill.lightened(.12 if lit else .0)
-    var edge:=NUT if fill==PAGE or fill==FOAM else fill.darkened(.294)
-    if ink==IVORY and host.profile.prefs.contrast:face=face.darkened(.198)
-    board(box,r,face,edge,1.8 if pushed else 4.3,not pushed)
-    var extra:=.0 if icon=="" else minf(dim.y*.69,41.)
+    if fill==SUN:fill=BUTTER
+    if ink==COCOA:ink=TARMAC
+    var face:=fill.lightened(.17 if lit else .0)
+    var edge:=Color("d46229") if fill==BUTTER else (CRUST if fill in [PAGE,FOAM] else fill.darkened(.36))
+    if ink==IVORY and host.profile.prefs.contrast:face=face.darkened(.22)
+    if fav:edge=GOLD
+    enamel(box,r,face,edge,5.-rise,3.3,lit or fav)
+    var extra:=.0 if icon=="" else minf(dim.y*.68,42.)
     var max_len:=maxf(.0,dim.x-extra-21.)
     if t:
         var length:=minf(max_len,measure(t,sz))
@@ -170,22 +186,24 @@ func chip(tag:String,p:Vector2,dim:Vector2,t:String,icon:="",fill:=FOAM,ink:=COC
 func round_button(tag:String,p:Vector2,icon:String,tip:="",radius:=30.,fill:=FOAM,ink:=COCOA,marked:=false) -> void:
     var rect:=Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2.)
     var lit:=register(tag,rect.grow(4.),tip)
-    p.y+=3. if down==tag else (-1.9 if lit else .0)
-    if lit or marked:
-        dot(p,radius+6.,COCOA)
-        dot(p,radius+4.,SUN)
-    board(Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2.),radius,fill.lightened(.12 if lit else .0),NUT if fill==FOAM else fill.darkened(.32),3.)
+    var rise:=3. if down==tag else (-2. if lit else .0)
+    if ink==COCOA:ink=TARMAC
+    if fill==SUN:fill=BUTTER
+    var side:=CRUST if fill==FOAM else fill.darkened(.37)
+    rect.position.y+=rise
+    p.y+=rise
+    enamel(rect,radius,fill.lightened(.17 if lit else .0),side,4.-rise,3.,lit or marked)
     if icon:symbol(icon,p,radius*.58,ink,fill)
 
 func cash(p:Vector2,pay:int,width:=145.) -> void:
-    var area:=Rect2(p,Vector2(width,49.))
-    board(area,23.,FOAM,CRUST,4.)
-    coin(p+Vector2(24.,24.),21.)
-    text_at(number(pay),p+Vector2(width*.5+18.,23.),31,COCOA,.5,width-63.)
+    var area:=Rect2(p,Vector2(width,51.))
+    soft(area,26.,TARMAC)
+    coin(p+Vector2(23.,25.),23.)
+    text_at(number(pay),p+Vector2(width*.5+18.,24.),32,IVORY,.5,width-60.)
 
 func badge(p:Vector2,caption:String,glyph:="",width:=139.,hue:=STEEL,face:=FOAM,size:=22) -> void:
     var area:=Rect2(p-Vector2(width*.5,20.),Vector2(width,40.))
-    felt(area,13.,hue)
+    soft(area,13.,hue)
     var pad:=.0
     if glyph:
         pad=25.
@@ -200,14 +218,9 @@ func bar(rect:Rect2,f:float,hue:Color,base:=Color("713b2b"),rim:=PAGE) -> void:
     rect.size.x*=clampf(f,.0,1.)
     if rect.size.x<1.:return
     soft(rect,height*.5,hue)
-    # A length of twisted cord.
-    var twist:=PackedVector2Array()
-    var x:=rect.position.x+height*.6
-    while x<rect.end.x-height*.5:
-        twist.append(Vector2(x-height*.2,rect.end.y-1.5))
-        twist.append(Vector2(x+height*.2,rect.position.y+1.5))
-        x+=maxf(5.,height*.55)
-    if twist:draw_multiline(twist,trim(hue.darkened(.4),.6),1.6,true)
+    if rect.size.x>height and height>13.:
+        var shine:=Rect2(rect.position+Vector2(height*.4,1.5),Vector2(rect.size.x-height*.8,2.4))
+        soft(shine,1.2,trim(FOAM,.55))
 
 func back(t:="Back",p:=Vector2(108,54)) -> void:
     chip("back",p,Vector2(166,56),t,"back",FOAM,COCOA,26)
@@ -226,7 +239,7 @@ func page_controls(p:Vector2,span:float,index:int,count:int,tag:="page") -> void
 
 func hint_line(t:String,p:Vector2,length:=.0) -> void:
     var desired:=minf(w-38.,measure(t,20,true)+32.) if length==.0 else length
-    felt(Rect2(p-Vector2(desired,39.)*.5,Vector2(desired,39.)),12.,BLACK,false)
+    soft(Rect2(p-Vector2(desired,39.)*.5,Vector2(desired,39.)),12.,TARMAC)
     text_at(t,p,20,IVORY,.5,desired-21.,true)
 
 func tooltip() -> void:

@@ -1,6 +1,7 @@
 ## A skinned resident: clips on one shared skeleton, face shapes, blinking and
 ## two-bone reaches. The owner calls advance() once per presented frame.
 extends Node3D
+const Spring:=preload("res://play/spring.gd")
 const CLIPS:=preload("res://art/10_people/cast/clips.glb")
 const WHO:={"courier":preload("res://art/10_people/cast/courier.glb"),"bride":preload("res://art/10_people/cast/bride.glb"),"groom":preload("res://art/10_people/cast/groom.glb"),
     "gran":preload("res://art/10_people/cast/gran.glb"),"guest":preload("res://art/10_people/cast/guest.glb")}
@@ -25,7 +26,14 @@ var _tip:=Vector2.ZERO
 var _tip_rate:=Vector2.ZERO
 var _was:=Vector3.INF
 var _going:=Vector3.ZERO
-var _weights:={}
+var _features:=PackedStringArray()
+var _weights:=PackedFloat32Array()
+var _targets:=PackedFloat32Array()
+var _shown:=PackedFloat32Array()
+var _last_mood:=""
+# Open-eyed expressions for eye contact. The sculpted laugh and big smile
+# close the eyelids and are still used for the high points of a celebration.
+const EXPRESSIONS:={"Grin":{"Cheer":.62,"Gasp":.38},"Smile":{"Happy":.68,"Wide":.32}}
 var _bones:={}
 var _next_blink:=1.7
 var _clock:=0.
@@ -61,7 +69,11 @@ func _build(seed0:int) -> void:
     player.add_animation_library(&"",library)
     player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
     if face:
-        for k in face.mesh.get_blend_shape_count():_weights[str(face.mesh.get_blend_shape_name(k))]=0.
+        var n:=face.get_blend_shape_count()
+        for k in n:_features.append(face.mesh.get_blend_shape_name(k))
+        _weights.resize(n)
+        _targets.resize(n)
+        _shown.resize(n)
     for k in body.get_bone_count():_bones[body.get_bone_name(k)]=k
     play("idle",0.)
     player.seek(_rng.randf()*2.)
@@ -85,10 +97,22 @@ func restart(clip:String,blend:=.12) -> void:
 func reach(tag:String,point:Vector3,weight:=1.) -> void:
     reaches[tag]=[point,weight]
 
+## Instant retry moves the actor a long way without a walk between shots.
+func settle() -> void:
+    _was=Vector3.INF
+    _going=Vector3.ZERO
+    _give=0.
+    _give_rate=0.
+    _tip=Vector2.ZERO
+    _tip_rate=Vector2.ZERO
+    turn=Vector2.ZERO
+    _look=Vector2.ZERO
+    _soft.basis=Basis.IDENTITY
+
 func advance(dt:float) -> void:
     _clock+=dt
     player.advance(dt)
-    if dt>0.:_yield(minf(dt,.05))
+    if dt>0.:_yield(dt)
     _look=_look.lerp(turn,1.-exp(-9.*dt)) if dt>0. else turn
     if _look.length_squared()>.00001:
         var id:int=_bones.Head
@@ -108,12 +132,20 @@ func _yield(dt:float) -> void:
     var speed:=(at-_was)/dt
     _was=at
     if speed.length()>9.:speed=_going # put somewhere else, not moved there
-    var push:=basis.orthonormalized().inverse()*((speed-_going)/dt)
-    _going=_going.lerp(speed,1.-exp(-dt*24.))
-    _give_rate+=((clampf(speed.y*.035,-.05,.09)-_give)*330.-_give_rate*13.)*dt
-    _give=clampf(_give+_give_rate*dt,-.13,.12)
-    _tip_rate+=((Vector2(clampf(push.x,-14.,14.),clampf(push.z,-14.,14.))*.009-_tip)*150.-_tip_rate*10.)*dt
-    _tip=(_tip+_tip_rate*dt).limit_length(.22)
+    var delta:=(speed-_going)*(1.-exp(-dt*24.))
+    _going+=delta
+    # Acceleration of the filtered motion. Dividing the unfiltered speed
+    # error by dt made the same step look more violent on a faster screen.
+    var push:=basis.orthonormalized().inverse()*(delta/dt)
+    var stretch:=clampf(speed.y*.035,-.05,.09)
+    var vertical:=Spring.response(dt,330.,13.)*Vector2(_give-stretch,_give_rate)
+    _give=clampf(stretch+vertical.x,-.13,.12)
+    _give_rate=vertical.y
+    var lean:=Vector2(push.x,push.z).clampf(-5.,5.)*.025
+    var spring:=Spring.response(dt,150.,10.)
+    var offset:=_tip-lean
+    _tip=(lean+spring.x.x*offset+spring.y.x*_tip_rate).limit_length(.22)
+    _tip_rate=spring.x.y*offset+spring.y.y*_tip_rate
     _soft.basis=Basis(Vector3.BACK,_tip.x)*Basis(Vector3.RIGHT,-_tip.y)*Basis.from_scale(Vector3(1.-_give*.5,1.+_give,1.-_give*.5))
 
 func _expression(dt:float) -> void:
@@ -121,13 +153,21 @@ func _expression(dt:float) -> void:
     if _clock>_next_blink+.15:_next_blink=_clock+_rng.randf_range(1.4,4.2)
     var lid:=maxf(0.,1.-absf(_clock-_next_blink-.075)/.075)
     if mood in ["Happy","Cheer","Blink","Grit"]:lid=0.
-    for key:String in _weights:
-        var goal:=1. if key==mood else 0.
-        _weights[key]=lerpf(_weights[key],goal,1.-exp(-22.*dt)) if dt>0. else goal
-        var amount:float=_weights[key]
+    if _last_mood!=mood:
+        _last_mood=mood
+        var expression:Dictionary=EXPRESSIONS.get(mood,{})
+        for i in _features.size():
+            var key:=_features[i]
+            _targets[i]=expression.get(key,1. if key==mood else 0.)
+    var blend:=1.-exp(-22.*dt) if dt>0. else 1.
+    for i in _features.size():
+        _weights[i]=lerpf(_weights[i],_targets[i],blend)
+        var amount:=_weights[i]
         # Two eye shapes added together would overshoot, so the lid replaces them.
-        amount=lerpf(amount,1.,lid) if key=="Blink" else amount*(1.-lid)
-        face.set("blend_shapes/"+key,amount)
+        amount=lerpf(amount,1.,lid) if _features[i]=="Blink" else amount*(1.-lid)
+        if absf(_shown[i]-amount)>.0001:
+            _shown[i]=amount
+            face.set_blend_shape_value(i,amount)
 
 func _aim(id:int,from:Vector3,to:Vector3) -> void:
     var pose:=body.get_bone_global_pose(id)

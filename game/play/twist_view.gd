@@ -721,11 +721,6 @@ func draw(dt:float,driving:bool) -> void:
                 b.still=0.
                 b.v=Vector3(rng.randf_range(-.6,.6),2.1,rng.randf_range(-.6,.6))
                 b.w=Vector3(rng.randf_range(-4.,4.),rng.randf_range(-3.,3.),rng.randf_range(-6.,6.))
-        elif b.stuff=="couple":
-            for doll in rig.toppers:
-                if not is_instance_valid(doll):continue
-                doll.mood="Gasp"
-                doll.play("worry",.1,1.6)
     if goose:_goose(dt)
     if eyes and is_instance_valid(rig.cargo):_waking(dt)
     if cloud:

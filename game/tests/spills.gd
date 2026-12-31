@@ -78,6 +78,12 @@ func spill(j:Journey) -> void:
                     var at:Vector3=b.node.global_transform*b.center
                     expect(at.distance_to(b.p)<.01,"detached %s jumped %.2f m from physics at frame %d"%[b.stuff,at.distance_to(b.p),frame])
     expect(j.phase==Journey.RECOVER,"reached recovery")
+    for doll in j.rig.toppers:
+        expect(doll.player.current_animation=="worry" and doll.mood=="Gasp","Dropped topper stays in character")
+    for tick in 120:
+        j.advance(STEP)
+        if tick%2==0:j.present(STEP*2.)
+    await capture("settled")
     var view:=j.camera.transform
     var start:=j.camera_home
     j.toggle_photo()
@@ -93,4 +99,6 @@ func spill(j:Journey) -> void:
     expect(j.d.twist.left==3 and j.d.time==0.,"fresh attempt")
     expect(j.rig._act.is_empty() and j.rig.scared<.01,"driver releases the panic pose")
     expect(j.camera.trauma==0. and j.camera.kick==0.,"camera settles")
+    for doll in j.rig.toppers:
+        expect(cargo.is_ancestor_of(doll) and doll.player.current_animation=="idle","Topper back in place")
     await capture("reset")

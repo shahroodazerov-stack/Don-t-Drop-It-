@@ -151,7 +151,6 @@ func _boot() -> void:
         3:
             if not _new_home():return
         4:
-            _opening_camera()
             build_licenses()
         5:
             if not qa and timestamp<.86:return
@@ -185,7 +184,8 @@ func _new_home() -> bool:
     barn=Room.new()
     scene=barn
     add_child(barn)
-    if not barn.install(profile):
+    if not barn.install(profile,view=="splash"):
+        _free_scene()
         problem("The garage could not be assembled. Check the model import log.")
         return false
     _settings()
@@ -204,19 +204,6 @@ func _free_scene() -> void:
 func _ambience() -> void:
     mix.music(menu_music)
     mix.environment(&"garage",&"uplands")
-
-func _opening_camera() -> void:
-    if not barn:return
-    var sun:=sin(real_time*.231)*.176*float(profile.prefs.shake)
-    barn.vehicle.rotation.y=2.29+sun*.19
-    barn.vehicle.position=Vector3(1.52,.008,.61)
-    barn.contact.place()
-    var camera:=barn.camera
-    var wide:=clampf((barn.front-barn.rear-5.)*.63,.0,4.)
-    var at:=Vector3(-.81,1.397,-.09)
-    var from:=Vector3(.75+sun,2.3+sun*.37,7.81+wide)
-    camera.set_shot(from,at,42.+wide*.47)
-    barn.beside(1./60.)
 
 func problem(message:String) -> void:
     push_error(message)
@@ -593,7 +580,6 @@ func _process(dt:float) -> void:
         if barn:
             barn.dragging=drag
             barn.tick(cap)
-            if view=="opening" or (stack and stack[0][0]=="opening"):_opening_camera()
         if gallery and view=="studio":gallery.tick(cap)
         if view=="album":album.fill_page()
         if journey and view in PLAYING:_flight(dt)

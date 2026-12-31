@@ -185,10 +185,15 @@ func test_one(id:int) -> void:
         expect(buildings>0,"empty town")
         print("Town ",id," buildings ",buildings)
     if full:
-        for tick in 172:
+        # The cake porter takes longer than a normal pickup. Run the actual
+        # sequence to completion instead of assuming the generic duration.
+        sim.reveal()
+        var frames:=ceili(sim.pickup_time/dt)
+        for tick in frames+1:
+            if sim.phase!=Journey.LOADING:break
             sim.advance(dt)
             if tick%3==0:sim.present(3.*dt)
-            if tick==85:await capture("pickup")
+            if tick==frames/2:await capture("pickup")
     else:sim.skip()
     sim.present(dt)
     expect(sim.phase==Journey.DRIVING and sim.rig.cargo==item,"Single cargo aboard")
@@ -296,7 +301,8 @@ func test_one(id:int) -> void:
         expect(false,"Interrupted %.0f/%.0f %s"%[d.s,d.target,d.load_state.broken])
         sim.free()
         return
-    for tick in (480 if sim.end.porter else 285):
+    var handoff:=maxf(Journey.DROP_TIME,sim.end.length())
+    for tick in ceili((Journey.ROLLOUT+handoff+1.5)/dt):
         sim.advance(dt)
         if tick%4==0:sim.present(dt*4.)
         if full and tick==124: await capture("transfer")

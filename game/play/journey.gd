@@ -275,6 +275,7 @@ func rescue() -> void:
         crash.restore()
         crash.free()
     d.rescue()
+    rig.reset_motion()
     _impact=.0
     effects.reset()
     road.reset()

@@ -1,5 +1,6 @@
 ## Inertial chase, wider trailer view, look-back and orbit.
 extends Camera3D
+const Spring := preload("res://play/spring.gd")
 const Drive := preload("res://play/drive.gd")
 const Rig := preload("res://play/rig.gd")
 const Course := preload("res://play/course.gd")
@@ -62,14 +63,9 @@ func _settle(dt:float) -> void:
         kick=0.
         kick_rate=0.
         return
-    const DECAY:=6.5
-    const RATE:=sqrt(170.-DECAY*DECAY)
-    var fade:=exp(-DECAY*dt)
-    var c:=cos(RATE*dt)*fade
-    var s:=sin(RATE*dt)*fade/RATE
-    var old:=kick
-    kick=old*c+(kick_rate+DECAY*old)*s
-    kick_rate=kick_rate*c-(170.*old+DECAY*kick_rate)*s
+    var state:=Spring.response(dt,170.,13.)*Vector2(kick,kick_rate)
+    kick=state.x
+    kick_rate=state.y
 
 func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     var route := d.route
