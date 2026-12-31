@@ -18,6 +18,17 @@ const FINISH := {
     "Wool":["yarn",.55,1.2,1.,0.], "Felt":["felt",.6,1.3,1.,0.], "Knit":["knit",.42,1.2,1.,0.], "Card":["card",.6,1.,.9,0.], "Sacking":["weave",.8,1.,1.,0.],
 }
 static var made := {}
+## What bake.gd gives the plain painted surfaces, all in one.
+const MIXED := preload("res://inspection/handmade.tres")
+
+## Wood, canvas and so on, once. The GLBs each carry a copy, which bake.gd swaps for these.
+const PRINTS := "res://materials/prints/"
+
+## Row of FINISH for a surface that is nothing but paint, or -1.
+static func index(mat: BaseMaterial3D) -> int:
+    if not mat or mat.transparency or mat.emission_enabled or mat.albedo_texture: return -1
+    if not mat.vertex_color_use_as_albedo or mat.albedo_color != Color.WHITE or mat.cull_mode: return -1
+    return FINISH.keys().find(mat.resource_name.trim_prefix("DDI "))
 
 static func finish(source: BaseMaterial3D) -> Array:
     return FINISH.get(source.resource_name.trim_prefix("DDI "),[]) if source else []
@@ -32,7 +43,11 @@ static func dress(source: Material, grain := 1.) -> Material:
     var row := finish(source as BaseMaterial3D)
     if row.is_empty():
         return source
-    var id := source.get_instance_id()
+    # Models with the same finish and a shared print wear the same material.
+    var id := str(source.get_instance_id())
+    var print_map := (source as BaseMaterial3D).albedo_texture
+    if print_map and print_map.resource_path.begins_with(PRINTS):
+        id = "%s %s %s %s %d %d" % [source.resource_name,print_map.resource_path,grain,source.albedo_color,source.transparency,source.cull_mode]
     if made.has(id):
         var known: Material = made[id].get_ref()
         if known: return known

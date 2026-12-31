@@ -12,6 +12,7 @@ const Pack = {
 	url: (i) => `pack/${Pack.index.parts[i]}.bin`,
 
 	async open(preloader) {
+		Shaders.open();
 		Pack.index = await (await fetch('pack.json', { cache: 'no-cache' })).json();
 		const { first, bytes, size } = Pack.index;
 		await Promise.all(Array.from({ length: first }, async (_, i) => {

@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://inspection/handmade.gdshader" id="1"]
+[ext_resource type="Texture2DArray" path="res://materials/stuffs_shade.png" id="2"]
+[ext_resource type="Texture2DArray" path="res://materials/stuffs_normal.png" id="3"]
+
+[resource]
+resource_name = "Handmade"
+shader = ExtResource("1")
+shader_parameter/stuffs_shade = ExtResource("2")
+shader_parameter/stuffs_normal = ExtResource("3")

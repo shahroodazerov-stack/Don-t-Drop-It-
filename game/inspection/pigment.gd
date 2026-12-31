@@ -22,6 +22,12 @@ static func needed() -> bool:
 func display_copy(mesh: ArrayMesh, grain := 1.) -> ArrayMesh:
     if mesh.has_meta("ddi_srgb"):
         return mesh
+    if mesh.has_meta("ddi_baked"):
+        # Its colours are ready, and the mesh belongs to one model, so it needs no copy.
+        for i in mesh.get_surface_count():
+            mesh.surface_set_material(i, Handmade.dress(mesh.surface_get_material(i), grain))
+        mesh.set_meta("ddi_srgb", true)
+        return mesh
     var id := mesh.get_instance_id()
     if cache.has(id):
         var previous := (cache[id] as WeakRef).get_ref() as ArrayMesh
