@@ -26,6 +26,8 @@ var photos := {}
 var safari:=preload("res://play/fieldbook.gd").new()
 var pace := {}
 var missions := Missions.new()
+## Only used to itemise the current receipt. Coins are credited as each goal lands.
+var goal_fees := 0
 ## The last day an order of the day was finished, and how many days in a row.
 var daily := {"day":0,"streak":0}
 ## Best number of drops and best tip in one rush, today and ever.
@@ -216,14 +218,39 @@ static func rush_order(day := today()) -> int:
 func rush_today() -> int:
     return rush.today if rush.day==today() else 0
 
+func count_goal(key:String,amount:=1) -> String:
+    var words:=missions.count(key,amount)
+    if words:
+        goal_fees+=Missions.FEE
+        coins+=Missions.FEE
+    return words
+
+## Seal the result, goals, rank and pay in the same save. The handoff and
+## receipt can be skipped, or interrupted by suspending the app at the door.
+## Price the tip before promotion. A new multiplier starts with the next job.
+func _settle(pay:Dictionary, delivered:=false, perfect:=false, tip:=0) -> Dictionary:
+    var earlier:=goal_fees
+    if delivered:count_goal("home")
+    if perfect:count_goal("perfect")
+    if tip>0:count_goal("tip",tip)
+    pay.goal_bonus=goal_fees
+    pay.goal_at_finish=goal_fees>earlier
+    pay.rank_bonus=missions.promote() if missions.cleared() else 0
+    coins+=int(pay.rank_bonus)
+    goal_fees=0
+    save()
+    return pay
+
+func record_spill() -> Dictionary:
+    return _settle({"cash":0})
+
 ## A rush always ends with a spill, so the pay is for how far it got.
 func record_rush(drops: int, tip: int) -> Dictionary:
     var beaten: bool = drops>rush.best
     var pay := roundi(tip*missions.multiplier()*.5)
     coins += pay
     rush = {"day":today(),"today":maxi(rush_today(),drops),"best":maxi(rush.best,drops),"tip":maxi(rush.tip,tip)}
-    save()
-    return {"cash":pay,"beaten":beaten}
+    return _settle({"cash":pay,"beaten":beaten},false,false,tip)
 
 func medals(key: int) -> int:
     return int(scores.get(key,{}).get("stars",0))
@@ -322,5 +349,5 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key==55: finished=true
     if key < 1000 or key >= 3000:
         selected = next_order(key)
-    save()
-    return {"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
+    var pay:={"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
+    return _settle(pay,true,gold==3,int(result.get("tip",0)))

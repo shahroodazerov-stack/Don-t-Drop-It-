@@ -111,10 +111,11 @@ func _ready() -> void:
     ui.setup(self)
     ui.new_sheet("splash")
     if DisplayServer.get_name()!="headless":
-        get_window().min_size=Vector2i(768,432)
+        if not OS.has_feature("web") and not OS.has_feature("mobile"):
+            get_window().min_size=Vector2i(768,432)
         get_window().grab_focus()
     get_tree().auto_accept_quit=false
-    get_window().size_changed.connect(func():if profile:sharpness.apply(get_viewport(),int(profile.prefs.graphics)))
+    get_window().size_changed.connect(_resized)
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     _boot_options()
 
@@ -159,6 +160,9 @@ func _boot() -> void:
     boot_stage+=1
     boot_progress=minf(1.,boot_stage/5.)
 
+func _resized() -> void:
+    if profile:sharpness.start(get_viewport(),int(profile.prefs.graphics),view=="photo")
+
 func _settings() -> void:
     if not profile:return
     var prefs:=profile.prefs
@@ -166,7 +170,8 @@ func _settings() -> void:
     var root:=get_viewport()
     var quality:=int(prefs.graphics)
     root.mesh_lod_threshold=[3.9,1.95,1.23][quality]
-    sharpness.apply(root,quality)
+    if journey:sharpness.apply(root,quality,view=="photo")
+    else:sharpness.start(root,quality)
     root.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
     if barn:
         barn.sky.configure(quality)
@@ -193,6 +198,9 @@ func _new_home() -> bool:
     return true
 
 func _free_scene() -> void:
+    # Keep in-flight progress on a manual restart or a return to the garage.
+    if journey and journey.phase==Journey.DRIVING and journey.started:
+        profile.save()
     if is_instance_valid(scene):scene.free()
     scene=null
     journey=null
@@ -214,6 +222,8 @@ func screen(key:String,primary:="") -> void:
     var prev:=view
     if prev in ["album","print"] and key not in ["album","print"]:album.release()
     view=key
+    if journey and (key=="photo" or prev=="photo"):
+        sharpness.apply(get_viewport(),int(profile.prefs.graphics),key=="photo")
     ui.new_sheet(key,primary)
     ui.signal_time=.0 if key!="drive" else ui.signal_time
     ui.hint=""
@@ -381,6 +391,7 @@ func start_route() -> void:
     journey.rush=rush
     scene=journey
     add_child(journey)
+    profile.goal_fees=0
     journey.ticket(profile,current_order,spec,mix)
     journey.event_sent.connect(_event)
     journey.changed.connect(_state)
@@ -406,21 +417,16 @@ func _loading() -> void:
 
 ## Goals count the moment they happen, so a trip that ends badly still helps.
 func _tally(key:String,amount:=1) -> void:
-    var words:=profile.missions.count(key,amount)
+    var words:=profile.count_goal(key,amount)
     if not words:return
-    profile.coins+=Profile.Missions.FEE
     ui.goal(words)
     mix.play(&"award",-6.)
 
-func _rank() -> void:
-    var bonus:=0
-    if profile.missions.cleared():
-        bonus=profile.missions.promote()
-        profile.coins+=bonus
-        mix.play(&"unlock",-5.)
-    ui.rank_bonus=bonus
+func _rank(pay:Dictionary) -> void:
+    ui.rank_bonus=pay.rank_bonus
     ui.rank_time=.0
-    profile.save()
+    if ui.rank_bonus:mix.play(&"unlock",-5.)
+    elif pay.goal_at_finish:mix.play(&"award",-6.)
 
 func _event(key:String,data) -> void:
     ui.delivery_notice(key,data)
@@ -448,20 +454,21 @@ func _event(key:String,data) -> void:
 func _state(state:int) -> void:
     match state:
         Journey.DRIVING:screen("drive","pause")
-        Journey.PARK,Journey.HANDOFF,Journey.SPILL:screen("loading","skip")
+        Journey.PARK,Journey.HANDOFF:screen("loading","skip")
+        Journey.SPILL:
+            if journey.rush:
+                rush_pay=profile.record_rush(journey.d.twist.laps,roundi(journey.d.twist.tip))
+                journey.earnings=rush_pay
+            else:journey.earnings=profile.record_spill()
+            screen("loading","skip")
         Journey.RECOVER:
             armed=false
-            if journey.rush:
-                _tally("tip",roundi(journey.d.twist.tip))
-                rush_pay=profile.record_rush(journey.d.twist.laps,roundi(journey.d.twist.tip))
-            _rank()
+            _rank(journey.earnings)
             screen("crash","again" if journey.d.twist else "rescue")
+            if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
         Journey.PAID:
             if current_order.key<56 or current_order.key>=3000:order_id=profile.selected
-            _tally("home")
-            if int(journey.stats.stars)==3:_tally("perfect")
-            _tally("tip",int(journey.stats.get("tip",0)))
-            _rank()
+            _rank(journey.earnings)
             screen("paid","next")
             if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
 

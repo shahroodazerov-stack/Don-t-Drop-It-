@@ -45,6 +45,7 @@ func run() -> void:
     wake.install(j.d,j.rig,j.camera,1)
     j.add_child(show)
     show.install(j.d,j.rig,null,wake,null)
+    tokens()
     var base:=trial(60)
     for hz in [15,30,90,120,240]:
         var other:=trial(hz)
@@ -135,3 +136,43 @@ func ballistic() -> void:
         wake._bit(Vector3.ZERO,Vector3(2.,7.,0.),.13,Color.WHITE,2,2.,10.)
         for frame in hz:wake.tick(1./hz)
         expect(wake.active.size()==1 and (wake.active[0].p as Vector3).distance_to(Vector3(2.,2.,0.))<.001,"Spark trajectory at %d Hz"%hz)
+
+
+func tokens() -> void:
+    var total:=show.t.coins.size()
+    var near:=show.coins.visible_instance_count
+    var mesh:=show.coins.mesh
+    expect(mesh==show.loose_coins.mesh and mesh.get_surface_count()==1,"One shared brass token")
+    expect(near>0 and near<total/2,"Only draw nearby coins")
+    var shade:=show.coin_shade.visible_instance_count
+    expect(shade>0 and shade<near,"Contact shadows limited to the nearest rows")
+    var seen:=show._token(0)
+    expect(seen.is_finite() and is_equal_approx(seen.basis.determinant(),1.),"Uncollected coin at full size")
+    print("First line ",near," of ",total," coins, ",near*mesh.get_faces().size()/3," triangles")
+    var old_x:=j.d.x
+    j.d.x=show.t.coins[0].x
+    j.d.s=show.t.coins[0].s-1.
+    show.t.boost=1.
+    expect(not seen.is_equal_approx(show._token(0)),"Boost draws an upcoming coin to the cab")
+    show.t.next_coin=1
+    j.d.s+=2.
+    expect(seen.is_equal_approx(show._token(0)),"A missed coin stays behind the truck")
+    j.d.x=old_x
+    show.t.boost=.0
+    show.t.next_coin=0
+    j.d.s=j.route.finish
+    show._tokens()
+    expect(show.first_coin>0,"Leave passed rows behind")
+    j.d.s=j.route.start
+    show._tokens()
+    expect(show.coins.visible_instance_count==near and show.first_coin==0,"Reverse to a previous row")
+    show.t.coins[0].hit=true
+    show.event("coin",[0,1])
+    show.draw(.02,true)
+    expect(show.coins.visible_instance_count==near and show.grabbed.size()==1,"Animate one copy of a pickup")
+    expect(show.coin_shade.visible_instance_count==shade-1,"A collected coin leaves no mark")
+    show.draw(.25,true)
+    expect(show.coins.visible_instance_count==near-1 and not show.grabbed,"Remove completed pickups")
+    show.t.coins[0].hit=false
+    show.event("lap",null)
+    expect(show.coins.visible_instance_count==near,"Restore the line on another lap")

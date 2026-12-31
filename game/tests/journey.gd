@@ -314,7 +314,7 @@ func test_one(id:int) -> void:
     if "crew" in args and crew.id:
         expect(crew.score==(crew.TIP if honked else 0),"horn payout")
         expect(not crew.credit(crew.station,sim.day),"cannot farm tips")
-        expect(sim.stats.greeting==crew.score and prefs.coins==before_cash+int(sim.earnings.cash),"payment includes tip")
+        expect(sim.stats.greeting==crew.score and prefs.coins==before_cash+int(sim.earnings.cash)+int(sim.earnings.goal_bonus)+int(sim.earnings.rank_bonus),"payment includes tip")
     expect(sim.end.item==item and not sim.rig.cargo and sim.end.is_ancestor_of(item),"Delivered original item")
     expect(sim.camera.transform.is_finite(),"Camera transform")
     expect(prefs.scores.has(id) and prefs.scores[id].runs==1,"Payment once")

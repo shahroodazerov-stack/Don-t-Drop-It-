@@ -95,7 +95,13 @@ func spill(j:Journey) -> void:
     j.toggle_photo()
     expect(not j.photo and view.is_equal_approx(j.camera.transform),"restore camera")
     expect(start.is_equal_approx(j.camera_home),"preserve cutscene start")
-    j.again()
+    if id==0:
+        var preference:int=j.profile.prefs.assist
+        j.guided_recovery()
+        j.options()
+        expect(j.training and j.d.steering_assist==j.d.TRAINING,"Guidance works on a cake retry")
+        expect(j.profile.prefs.assist==preference,"Guidance leaves the saved control preference alone")
+    else:j.again()
     j.present(STEP)
     expect(cargo.get_parent()==home and j.twist.loose.is_empty(),"return to the deck")
     expect(j.d.twist.left==3 and j.d.time==0.,"fresh attempt")

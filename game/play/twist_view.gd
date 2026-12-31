@@ -9,6 +9,7 @@ const Effects := preload("res://play/effects.gd")
 const Mixer := preload("res://audio/mixer.gd")
 const Actor := preload("res://play/actor.gd")
 const Animals := preload("res://inspection/animals.gd")
+const Coin := preload("res://play/coin.gd")
 const Contact := preload("res://play/contact.gd")
 const Spring := preload("res://play/spring.gd")
 const GRAVITY := 13.
@@ -38,6 +39,8 @@ var bales:Array[Node3D]=[]
 var cones:Array[Node3D]=[] ## one beside each pothole, seen long before the hole is
 var flag:Node3D
 var coins:MultiMesh
+var coin_shade:MultiMesh
+var coin_ground:Array[Transform3D]=[]
 var coin_home:Array[Transform3D]=[]
 var grabbed:Array[Vector2]=[] ## coin and the moment it was taken
 var first_coin:=0
@@ -130,40 +133,24 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
 
 ## All the coins are one mesh drawn many times. A few near ones move each frame.
 func _treasure() -> void:
-    var st:=SurfaceTool.new()
-    for spec:Array in [[.37,.09,"d9811f"],[.31,.12,"ffd23f"],[.16,.15,"fff3a6"]]:
-        var disc:=CylinderMesh.new()
-        disc.top_radius=spec[0]
-        disc.bottom_radius=spec[0]
-        disc.height=spec[1]
-        disc.radial_segments=18
-        disc.rings=1
-        var part:=SurfaceTool.new()
-        part.create_from(disc,0)
-        var arrays:=part.commit_to_arrays()
-        var tint:=PackedColorArray()
-        tint.resize(arrays[Mesh.ARRAY_VERTEX].size())
-        tint.fill(Color(spec[2]))
-        arrays[Mesh.ARRAY_COLOR]=tint
-        var solid:=ArrayMesh.new()
-        solid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-        st.append_from(solid,0,Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.ZERO))
-    var shine:=StandardMaterial3D.new()
-    shine.vertex_color_use_as_albedo=true
-    shine.vertex_color_is_srgb=true
-    shine.roughness=.35
-    shine.metallic=.15
-    shine.emission_enabled=true
-    shine.emission=Color("ffab1f")
-    shine.emission_energy_multiplier=.32
-    st.set_material(shine)
-    var disc0:=st.commit()
-    coins=_many(disc0,t.coins.size())
-    loose_coins=_many(disc0,Twist.SPILL)
+    var token:=Coin.mesh()
+    coins=_many(token,t.coins.size())
+    loose_coins=_many(token,Twist.SPILL)
     loose_coins.visible_instance_count=0
-    for i in t.coins.size():
-        coin_home.append(d.route.frame(t.coins[i].s,t.coins[i].x))
-        _coin(i)
+    var oval:=PlaneMesh.new()
+    oval.size=Vector2(1.02,.72)
+    var ink:=ShaderMaterial.new()
+    ink.shader=Contact.Shade
+    ink.set_shader_parameter("strength",.34)
+    oval.material=ink
+    coin_shade=_many(oval,t.coins.size())
+    for coin in t.coins:
+        var at:=d.route.frame(coin.s,coin.x)
+        at.origin.y=d.route.height(coin.s,coin.x)
+        coin_home.append(at)
+        at.origin+=at.basis.y*.022
+        coin_ground.append(at)
+    _tokens()
     for pad in t.pads:
         var model:=d.route.db.instance(377)
         add_child(model)
@@ -195,24 +182,77 @@ func _many(mesh:Mesh,count:int) -> MultiMesh:
     add_child(item)
     return batch
 
-func _coin(i:int,size:=1.,rise:=0.) -> void:
+## At a roll the star lingers face-on, then turns quickly through the edge.
+func _token(i:int,collected:=-1.) -> Transform3D:
     var coin:Dictionary=t.coins[i]
     var pose:=coin_home[i]
-    # Each one turns a little after the last, so the line ripples.
-    pose.basis=pose.basis*Basis(Vector3.UP,clock*3.4-coin.s*.32)*Basis.from_scale(Vector3.ONE*maxf(size,.001))
-    pose.origin.y+=.72+coin.up+rise+.07*sin(clock*3.+coin.s*.5)
-    coins.set_instance_transform(i,pose)
+    var spin:=clock*3.16-float(coin.s)*.32
+    var yaw:=spin-.33*sin(2.*spin)
+    var bob:=sin(clock*3.+float(coin.s)*.5)
+    var size:=1.
+    pose.origin.y+=.74+coin.up+.064*bob
+    var gap:=float(coin.s)-d.s
+    var across:=float(coin.x)-d.x
+    var reachable:=i>=t.next_coin or collected>=0.
+    if t.boost>0. and reachable and gap<5.6 and absf(across)<=d.width*.5+1.7:
+        # Only the boost can pull a coin off its line. Keep a little air
+        # under it until it reaches the cab, even over a jump.
+        var pull:=1.-smoothstep(.8,5.6,gap)
+        var near:=d.frame*Vector3(-across*.28,1.28,maxf(.8,gap))
+        pose.origin=pose.origin.lerp(near,pull)
+        pose.origin.y+=sin(PI*pull)*.41
+    if collected>=0.:
+        size=(1.+.29*sin(collected*PI))*(1.-smoothstep(.41,1.,collected))
+        pose.origin.y+=1.62*collected
+        yaw+=collected*PI
+    pose.basis=pose.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,.1*bob)
+    pose.basis=pose.basis.scaled_local(Vector3.ONE*maxf(.001,size))
+    return pose
 
-func _shine(dt:float) -> void:
-    while first_coin<t.coins.size() and t.coins[first_coin].s<d.s-12.:first_coin+=1
+## Pack the visible section into the front of the same multimesh. Distant
+## coins, missed rows and expired pickups cost no geometry. The window can
+## slide backwards as well as forwards, including on a new lap.
+func _tokens() -> void:
+    if hero:
+        coins.visible_instance_count=0
+        coin_shade.visible_instance_count=0
+        return
+    var far:=d.s+float([68.,90.,118.][effects.level])
+    var near:=d.s-(82. if effects.camera.glance>0. else 15.)
+    while first_coin>0 and t.coins[first_coin-1].s>=near:first_coin-=1
+    while first_coin<t.coins.size() and t.coins[first_coin].s<near:first_coin+=1
     var i:=first_coin
-    while i<t.coins.size() and t.coins[i].s<d.s+75.:
-        if not t.coins[i].hit:_coin(i)
+    var visible_count:=0
+    var spots:=0
+    while i<t.coins.size() and t.coins[i].s<far:
+        if not t.coins[i].hit:
+            var pose:=_token(i)
+            var reveal:=smoothstep(.0,12.,far-float(t.coins[i].s))
+            if reveal<1.:pose.basis=pose.basis.scaled_local(Vector3.ONE*maxf(.001,reveal))
+            coins.set_instance_transform(visible_count,pose)
+            visible_count+=1
+            # A short oval gives the eye a ground reference for airborne rows.
+            var distance:=absf(float(t.coins[i].s)-d.s)
+            if distance<38.:
+                var ground:=coin_ground[i]
+                var scale_by:=(1.-smoothstep(26.,38.,distance))*(1.-.48*smoothstep(.9,2.6,pose.origin.y-ground.origin.y))
+                ground.origin=Plane(ground.basis.y,ground.origin).project(pose.origin)
+                ground.basis=ground.basis.scaled_local(Vector3.ONE*maxf(.001,scale_by))
+                coin_shade.set_instance_transform(spots,ground)
+                spots+=1
         i+=1
     for k in range(grabbed.size()-1,-1,-1):
-        var u:=(clock-grabbed[k].y)/.24
-        _coin(int(grabbed[k].x),(1.+.25*sin(minf(u,1.)*PI))*(1.-smoothstep(.5,1.,u)),1.5*u)
-        if u>=1.:grabbed.remove_at(k)
+        var u:=(clock-grabbed[k].y)/.23
+        if u>=1.:
+            grabbed.remove_at(k)
+            continue
+        coins.set_instance_transform(visible_count,_token(int(grabbed[k].x),maxf(.0,u)))
+        visible_count+=1
+    coins.visible_instance_count=visible_count
+    coin_shade.visible_instance_count=spots
+
+func _shine(dt:float) -> void:
+    _tokens()
     for p in pads.size():
         if sprung[p]>1.:continue
         sprung[p]+=dt
@@ -264,18 +304,23 @@ func _spilt(dt:float) -> void:
         loose_coins.visible_instance_count=0
         return
     spill_time+=dt
-    loose_coins.visible_instance_count=Twist.SPILL
+    var shown:=0
     for i in t.spilled.size():
         var coin:=t.spilled[i]
+        var size:=.82
+        if coin.hit:
+            if not regained.has(i):continue
+            size*=1.-(clock-float(regained[i]))/.16
+            if size<=.001:continue
         var home:=d.route.frame(coin.s,coin.x)
         var u:=clampf(spill_time/(.42+.03*i),0.,1.)
         var pose:=Transform3D(home.basis*Basis(Vector3.UP,clock*5.+i),spill_from.lerp(home.origin+Vector3.UP*.62,u)+Vector3.UP*(sin(u*PI)*2.6))
         var after:=spill_time-.42-.03*i
         if after>0.:pose.origin.y+=absf(sin(after*9.))*.55*exp(-3.*after)
-        var size:=.82
-        if coin.hit:size*=maxf(.001,1.-(clock-float(regained[i]))/.16) if regained.has(i) else .001
         pose.basis=pose.basis*Basis.from_scale(Vector3.ONE*size)
-        loose_coins.set_instance_transform(i,pose)
+        loose_coins.set_instance_transform(shown,pose)
+        shown+=1
+    loose_coins.visible_instance_count=shown
 
 static func _flat(hue:Color) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
@@ -768,7 +813,6 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
-    coins.visible_instance_count=0 if hero else -1 # not over the wreck
     _shine(dt)
     _spilt(dt)
     if driving:_sparks(dt)
@@ -917,11 +961,10 @@ func mourn() -> void:
 func _refill() -> void:
     first_coin=0
     grabbed.clear()
-    for i in t.coins.size():_coin(i)
+    _tokens()
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
-    _refill()
     burn=0.
     for b in loose:(b.patch as MeshInstance3D).free()
     loose.clear()
@@ -940,3 +983,4 @@ func reset() -> void:
     if is_instance_valid(shadow):shadow.free()
     shadow=null
     goose_run=0.
+    _refill()

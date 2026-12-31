@@ -98,8 +98,22 @@ func options() -> void:
     await draw()
     if expect(game.view=="settings","open title settings"):
         var ghost:bool=game.profile.prefs.ghost
-        click("opt.ghost")
+        tap("opt.ghost")
         expect(game.profile.prefs.ghost!=ghost,"pace switch off")
+        await draw()
+        expect(not game.ui.hover,"a finger cannot hover after release")
         click("opt.ghost")
         expect(game.profile.prefs.ghost==ghost,"pace switch on")
+        await draw()
+        expect(game.ui.hot("opt.ghost"),"a mouse can still hover after a touch")
         click("apply")
+
+func tap(tag:String) -> void:
+    if not expect(tag in game.ui.buttons,"missing "+tag):return
+    var point:Vector2=game.ui.to_screen(game.ui.buttons[tag].get_center())
+    for pressed in [true,false]:
+        var event:=InputEventScreenTouch.new()
+        event.index=8
+        event.position=point
+        event.pressed=pressed
+        game._input(event)

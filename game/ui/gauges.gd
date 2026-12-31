@@ -63,9 +63,12 @@ func gauges(dt:float) -> void:
     for key in ["incident","signal_time","stamp_time","camera_time"]:
         set(key,maxf(0.,float(get(key))-dt))
 
-const DIALS:=preload("res://lettering/instruments.png")
+# Legacy route instruments never appear on the campaign dashboard.
+var dials:Texture2D
+
 func decal(at:Vector2,strip:Rect2) -> void:
-    draw_texture_rect_region(DIALS,Rect2(at,strip.size),Rect2(strip.position*3.,strip.size*3.))
+    if not dials:dials=load("res://lettering/instruments.png")
+    draw_texture_rect_region(dials,Rect2(at,strip.size),Rect2(strip.position*3.,strip.size*3.))
 
 func _corner(tag:String,at:Vector2,i:int) -> void:
     var icon:=str(["pause","eye","photo"][i])

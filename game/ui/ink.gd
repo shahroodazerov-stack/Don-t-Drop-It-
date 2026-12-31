@@ -217,7 +217,10 @@ func soft(box:Rect2,r:float,hue:Color) -> void:
 ## The face moves, but a finger always hits the same part of the page.
 func enamel(box:Rect2,r:float,face:Color,side:Color,depth:float,rim:float,lit:=false) -> void:
     var body:=Rect2(box.position,box.size+Vector2(0.,depth))
-    if lit:soft(body.grow(rim+4.),r+rim+4.,IVORY)
+    if lit:
+        # Keep focus visible against both cream paper and a dark room.
+        soft(body.grow(rim+6.5),r+rim+6.5,TARMAC)
+        soft(body.grow(rim+4.),r+rim+4.,IVORY)
     soft(body.grow(rim),r+rim,TARMAC)
     soft(body,r,side)
     soft(box,r,face.lightened(.38))
@@ -268,6 +271,29 @@ func board(box:Rect2,r:=26.,fill:=PAGE,edge:=NUT,depth:=6.,raised:=true) -> void
     soft(side.grow(1.85),r+1.85,edge.darkened(.31))
     soft(side,r,edge)
     felt(box,r,fill)
+    if minf(box.size.x,box.size.y)>245.:corner_stitch(box,r,fill)
+
+## A short line of thread turns each corner of a larger sheet.
+func corner_stitch(box:Rect2,r:float,face:Color) -> void:
+    var corner:=r-7.
+    if corner<7.:return
+    var ink:=face.darkened(.50) if face.get_luminance()>.5 else face.lightened(.64)
+    var marks:=PackedVector2Array()
+    for i in 4:
+        var start:=PI+i*TURN
+        var way:=Vector2.from_angle(start+TURN*.5).sign()
+        var pivot:=box.get_center()+(box.size*.5-Vector2.ONE*r)*way
+        for n in 3:
+            var arc0:=start+TURN*(n+.19)/3.
+            marks.append(pivot+Vector2.from_angle(arc0)*corner)
+            marks.append(pivot+Vector2.from_angle(arc0+TURN*.22)*corner)
+        for j in 3:
+            var gap:=4.+12.*j
+            marks.append(pivot+Vector2(corner,-gap)*way)
+            marks.append(pivot+Vector2(corner,-gap-7.)*way)
+            marks.append(pivot+Vector2(-gap,corner)*way)
+            marks.append(pivot+Vector2(-gap-7.,corner)*way)
+    draw_multiline(marks,trim(ink,.62),2.2,true)
 
 func inset(box:Rect2,r:=15.,fill:=BISCUIT) -> void:
     soft(box.grow(1.),r+1.,fill.darkened(.22))

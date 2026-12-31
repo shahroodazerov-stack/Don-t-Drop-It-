@@ -20,6 +20,7 @@ var hover:=""
 var down:=""
 var point:=Vector2(-1000.,-1000.)
 var via_keys:=false
+var by_finger:=false
 var buttons:={}
 var paths:={}
 var hint:=""
@@ -62,7 +63,6 @@ func step_ui(dt:float) -> void:
         if receipts[i].time>receipts[i].length:receipts.remove_at(i)
     if via_keys and not focus and buttons:
         focus=wants if buttons.has(wants) else buttons.keys()[0]
-    queue_redraw()
 
 func focus_item(id:String) -> void:
     focus=id
@@ -95,6 +95,7 @@ func target_at(pos:Vector2) -> String:
 
 func pointer(p:Vector2) -> void:
     point=p
+    by_finger=host.touch_owner>=0
     via_keys=false
     var new_tag:=target_at(p)
     if new_tag and new_tag!=hover and view!="drive" and view!="photo":
@@ -146,7 +147,9 @@ func navigate(axis:Vector2,tab:=false) -> void:
     host.mix.varied(&"tick",-16.,.043,.071)
 
 func hot(tag:String) -> bool:
-    return tag!="" and (focus==tag if via_keys else hover==tag)
+    if not tag:return false
+    if via_keys:return focus==tag
+    return hover==tag and (not by_finger or down==tag)
 
 func register(tag:String,area:Rect2,tip:="") -> bool:
     if not clickable or tag.is_empty():return false
@@ -167,7 +170,7 @@ func chip(tag:String,p:Vector2,dim:Vector2,t:String,icon:="",fill:=FOAM,ink:=COC
     var rise:=4. if pushed else (-2. if lit else 0.)
     p.y+=rise
     box.position.y+=rise
-    if fill==SUN:fill=BUTTER
+    if fill in [SUN,YOLK]:fill=BUTTER
     if ink==COCOA:ink=TARMAC
     var face:=fill.lightened(.17 if lit else .0)
     var edge:=Color("d46229") if fill==BUTTER else (CRUST if fill in [PAGE,FOAM] else fill.darkened(.36))
@@ -188,7 +191,7 @@ func round_button(tag:String,p:Vector2,icon:String,tip:="",radius:=30.,fill:=FOA
     var lit:=register(tag,rect.grow(4.),tip)
     var rise:=3. if down==tag else (-2. if lit else .0)
     if ink==COCOA:ink=TARMAC
-    if fill==SUN:fill=BUTTER
+    if fill in [SUN,YOLK]:fill=BUTTER
     var side:=CRUST if fill==FOAM else fill.darkened(.37)
     rect.position.y+=rise
     p.y+=rise
@@ -243,7 +246,7 @@ func hint_line(t:String,p:Vector2,length:=.0) -> void:
     text_at(t,p,20,IVORY,.5,desired-21.,true)
 
 func tooltip() -> void:
-    if not hint or view in ["drive","photo"]:return
+    if not hint or (by_finger and not via_keys) or view in ["drive","photo"]:return
     var length:=clampf(measure(hint,20,true)+34.,112.,478.)
     var x:=point.x
     var y:=point.y+43.

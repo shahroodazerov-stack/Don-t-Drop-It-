@@ -386,7 +386,8 @@ func _ticket() -> void:
     round_button("help",Vector2(w-49.,48.),"help","Controls",27.)
 
 func _packing() -> void:
-    var job:Dictionary=host.board.all[host.order_id]
+    # On a retry or in Rush the selected job can differ from the active one.
+    var job:Dictionary=host.current_order
     var hue:Color=SWATCHES[job.zone]
     draw_rect(whole(),hue.darkened(.39))
     for i in 13:
@@ -402,10 +403,15 @@ func _packing() -> void:
     dash(anchor+Vector2(-143.,-57.),anchor+Vector2(143.,-57.),CRUST,3.4,7.)
     var fill:=clampf(host.load_ratio,.0,1.)
     var truck:=anchor+Vector2(lerpf(-121.,121.,fill),-81.+2.73*sin(tm*17.))
-    stamp(host.spec.truck,truck,Vector2(96.,82.))
+    # Stamps are photographed nose left. The parcel moves right.
+    draw_set_transform_matrix(printing.translated_local(truck).scaled_local(Vector2(-1.,1.)))
+    stamp(host.spec.truck,Vector2.ZERO,Vector2(96.,82.))
+    draw_set_transform_matrix(printing)
     text_at(sender,anchor+Vector2(-221.,36.),22,UMBER,.5,302.)
     text_at(receiver,anchor+Vector2(221.,36.),22,UMBER,.5,302.)
     text_at(job.title,anchor+Vector2(0.,99.),39,COCOA,.5,690.)
     bar(Rect2(anchor+Vector2(-324.,143.),Vector2(648.,21.)),fill,hue,BISCUIT,CRUST)
-    text_at("Packing the truck",anchor+Vector2(0.,188.),20,UMBER,.5,571.,true)
-    text_at(Board.tip(job.kind),anchor+Vector2(0.,285.),27,IVORY,.5,w-183.,true,4,hue.darkened(.48))
+    var action:="Packing the truck" if not host.rush else "Packing for today’s Rush"
+    text_at(action,anchor+Vector2(0.,188.),21,UMBER,.5,571.,true)
+    var tip:String=Twists.words(job,"how") if job.get("twist","") else Board.tip(job.kind)
+    text_at(tip,anchor+Vector2(0.,285.),27,IVORY,.5,w-183.,true,4,hue.darkened(.48))

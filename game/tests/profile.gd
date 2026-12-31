@@ -30,7 +30,7 @@ func _init() -> void:
         var prior := profile.coins
         verify(profile.available(trip), "Dead end " + trip.title)
         var note := profile.record(trip, {"stars":3,"time":61.24,"distance":423.,"chain":8,"picked":8,"health":98.})
-        verify(profile.medals(trip.key)==3 and note.cash+prior==profile.coins,trip.title)
+        verify(profile.medals(trip.key)==3 and note.cash+note.goal_bonus+note.rank_bonus+prior==profile.coins,trip.title)
         # The five handmade jobs come straight after the first one.
         verify(profile.next_order(trip.key) == (3000 if trip.key==0 else (trip.key+1)%56) or trip.key==55,"Next delivery")
         if trip.key==0:

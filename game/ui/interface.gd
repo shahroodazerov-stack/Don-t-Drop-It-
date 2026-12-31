@@ -13,7 +13,6 @@ var log_frames:=[]
 var hovered_tip:=""
 var fx:=[]
 var flash:=.0
-var rested:=false
 
 func tick(dt:float) -> void:
     step_ui(dt)
@@ -24,9 +23,7 @@ func tick(dt:float) -> void:
     for i in range(fx.size()-1,-1,-1):
         fx[i].t+=dt
         if fx[i].t>fx[i].life:fx.remove_at(i)
-    # The gauges read just as well at half the rate, and drawing them is a fifth of a frame.
-    rested=view=="drive" and not rested and dt<.025
-    if not rested:queue_redraw()
+    queue_redraw()
 
 func notice(t:String,color:=PINE,duration:=2.29) -> void:
     toast=t
@@ -145,7 +142,9 @@ func _draw() -> void:
     if via_keys and buttons and not buttons.has(focus):
         focus=focus_default()
     if not via_keys:
-        hover=target_at(point)
+        # Don't leave a tooltip or rollover on the next screen at the
+        # coordinates where a finger was last lifted.
+        hover="" if by_finger and not down else target_at(point)
     for bit in fx:
         var t:=float(bit.t)
         var p:Vector2=bit.p+bit.v*t+Vector2(0.,395.*t*t)
