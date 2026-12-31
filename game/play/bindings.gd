@@ -27,6 +27,8 @@ var _pressure:={}
 ## Keep it until the simulation has actually seen it. A cancelled touch never fires.
 var _unsampled:={}
 var _taps:={}
+var _pulse_until:=0
+var _pulse_strength:=.0
 var actions:={}
 
 func _init(profile:Profile) -> void:
@@ -141,13 +143,24 @@ func strength(action:String) -> float:
     var trigger:=JOY_AXIS_TRIGGER_RIGHT if action=="gas" else JOY_AXIS_TRIGGER_LEFT
     return maxf(.0,axis(trigger))
 
+## Starting a vibration replaces the current one. A coin or a rut must
+## never cut off a jump, a rescue or a collision.
+func _pulse(amount:float,ms:int,now:int) -> bool:
+    if now<_pulse_until and amount<=_pulse_strength:return false
+    _pulse_strength=amount
+    _pulse_until=now+ms
+    return true
+
 func rumble(amount:float,seconds:=.134) -> void:
     if not save.prefs.rumble:return
-    if last_device<0:
-        # Phones only take one buzz at a time, so skip the faint ones.
-        if OS.has_feature("mobile") and amount>.1:Input.vibrate_handheld(roundi(seconds*300.),clampf(amount,.1,1.))
-        return
-    Input.start_joy_vibration(last_device,amount*.69,amount,seconds)
+    var now:=Time.get_ticks_msec()
+    if OS.has_feature("mobile") and (not gamepad or last_device<0):
+        # Keep road texture and individual coins on the gamepad. A handset
+        # is best saved for the cues a driver needs to feel through a thumb.
+        if amount<.15 or not _pulse(amount,maxi(100,roundi(seconds*600.)),now):return
+        Input.vibrate_handheld(roundi(seconds*300.),clampf(amount,.1,1.))
+    elif last_device>=0 and _pulse(amount,roundi(seconds*1000.),now):
+        Input.start_joy_vibration(last_device,amount*.69,amount,seconds)
 
 func touch_held(key:String) -> bool:
     for finger in touches:
@@ -186,4 +199,5 @@ func stop() -> void:
     sampled()
     stick_dir=Vector2.ZERO
     axis_time=0.
+    _pulse_until=0
     if last_device>=0:Input.stop_joy_vibration(last_device)

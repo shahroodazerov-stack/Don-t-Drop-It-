@@ -198,6 +198,10 @@ func test_one(id:int) -> void:
     sim.present(dt)
     expect(sim.phase==Journey.DRIVING and sim.rig.cargo==item,"Single cargo aboard")
     expect(not sim.started and d.time==0.,"Clock idle")
+    # KEEP_HEIGHT gives the same normalized vertical framing on phone and tablet.
+    var hitch:=sim.camera.to_local(d.frame*Vector3(0.,.2,sim.rig.rear))
+    var bottom:=.5+hitch.y/(2.*hitch.z*tan(deg_to_rad(sim.camera.fov*.5)))
+    expect(hitch.z<0. and bottom<.95,"Hitch clears the home indicator (%.3f)"%bottom)
     var marks:=[.15,.54,.84,.968] if not args.has("short") else [.275]
     var safe:=false
     var step:=0

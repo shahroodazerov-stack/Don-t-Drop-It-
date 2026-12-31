@@ -24,7 +24,7 @@ static func footprint(span:Vector2,strength:float) -> MeshInstance3D:
     spot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     return spot
 
-func add_shadow(target: Node3D, offset:Vector3, width:float, length:float, tyre:=false) -> void:
+func add_shadow(target: Node3D, offset:Vector3, width:float, length:float, tyre:=false) -> MeshInstance3D:
     var patch := MeshInstance3D.new()
     var quad := PlaneMesh.new()
     quad.size=Vector2(width,length)
@@ -33,6 +33,7 @@ func add_shadow(target: Node3D, offset:Vector3, width:float, length:float, tyre:
     patch.material_override=ink if tyre else soft
     add_child(patch)
     patches.append({"node":target,"offset":offset,"patch":patch,"tire":tyre})
+    return patch
 
 func install(car:Rig,road:Course=null) -> void:
     name="Footprints"
@@ -42,7 +43,7 @@ func install(car:Rig,road:Course=null) -> void:
     soft.shader=Shade
     for wheel in rig.wheel_groups:
         var r := float(wheel.radius)
-        add_shadow(wheel.node,Vector3.ZERO,clampf(2.08*r,.4,1.54),clampf(3.1*r,.57,2.5),true)
+        wheel.contact=add_shadow(wheel.node,Vector3.ZERO,clampf(2.08*r,.4,1.54),clampf(3.1*r,.57,2.5),true)
     var middle := (rig.axle_back+rig.axle_front)*.5
     var body := rig.wheel_base+1.19
     if rig.vehicle_id==24: body=rig.front-rig.rear
@@ -58,7 +59,8 @@ func place(s:=0.,above:=.0,lit:=true) -> void:
     var travel := rig.global_basis.z
     travel.y=0.
     var axes := Basis.looking_at(-travel.normalized(),Vector3.UP)
-    var along := route.tangent(s) if route else Vector3.ZERO
+    var along := route.tangent(s).slide(Vector3.UP) if route else Vector3.ZERO
+    if route:along/=maxf(.1,along.length_squared())
     var base := route.at(s) if route else Vector3.ZERO
     for pair in patches:
         var target: Node3D=pair.node
@@ -67,11 +69,12 @@ func place(s:=0.,above:=.0,lit:=true) -> void:
         if route:
             var near_s := s+(origin-base).dot(along)
             var track := route.frame(near_s,0.)
-            var x := (track.origin-origin).dot(track.basis.x)
+            var left:=track.basis.x.slide(Vector3.UP)
+            var x:=(track.origin-origin).dot(left)/maxf(.1,left.length_squared())
             origin.y=route.height(near_s,x)
             var up := track.basis.y
             var side := up.cross(travel).normalized()
             axes=Basis(side,up,side.cross(up))
         else:
             origin.y=deck
-        patch.global_transform=Transform3D(axes,origin+Vector3.UP*(.017 if pair.tire else .012))
+        patch.global_transform=Transform3D(axes,origin+axes.y*(.017 if pair.tire else .012))

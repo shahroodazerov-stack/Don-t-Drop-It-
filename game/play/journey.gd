@@ -191,10 +191,10 @@ func prepare() -> bool:
                 push_error("Missing stop on order "+str(job.key))
                 return false
             end.visible=not end.blocks_road() and not end.occludes_chase()
-            effects=_attach(Effects.new())
-            effects.install(d,rig,camera,detail)
             contact=_attach(Contact.new())
             contact.install(rig,route)
+            effects=_attach(Effects.new())
+            effects.install(d,rig,camera,detail)
             if d.twist:
                 twist=_attach(TwistView.new())
                 twist.install(d,rig,earth,effects,mixer)
@@ -590,6 +590,9 @@ func _update_rig() -> void:
     var cargo:=d.load_state
     _flourish(1.)
     rig.pose(cargo.sway,cargo.wave,d.time,cargo.risk,cargo.holding)
+    if twist and d.twist.kind=="fuse" and d.twist.melt>.6 and is_instance_valid(rig.cargo) and rig.is_ancestor_of(rig.cargo):
+        # Apply once to a freshly posed load, preserving its lean and hop.
+        rig.cargo.position+=Vector3(sin(d.time*67.),0.,cos(d.time*83.))*.02*d.twist.melt
     rig.metal(d.world.metal)
     _rig_update=false
 

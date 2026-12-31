@@ -23,6 +23,7 @@ func run() -> void:
         print("Interface at ",root.size," / page ",Vector2(game.ui.w,game.ui.h))
         frames()
         targets()
+        await options()
         for key in [0,3,5]:
             await drive(key)
     print("Interface ",checks," checks, ",errors," failures.")
@@ -43,6 +44,12 @@ func drive(id:int) -> void:
     var pads:=game.ui.drive_buttons
     var active:=Rect2(0.,0.,game.ui.w,game.ui.h)
     var kind:=d.twist.kind
+    for tag in ["view","pause"]:
+        expect(tag in game.ui.buttons,kind+" needs "+tag)
+    expect("brace" not in pads,kind+" uncharged boost cannot be pressed")
+    for n in d.twist.CHAIN:d.twist.pay(1.,"Drift")
+    await draw()
+    expect("brace" in pads,kind+" charged boost is live")
     for key in ["left","right","gas"]:expect(key in pads,kind+" needs "+key)
     expect(pads.has("brake")==(kind!="piano"),kind+" brake")
     expect(pads.has("horn")==(kind=="eggs"),kind+" horn")
@@ -50,9 +57,11 @@ func drive(id:int) -> void:
         var area:Rect2=pads[key]
         expect(active.encloses(area),kind+" off screen "+key)
         expect(area.size.x>=100. and area.size.y>=100.,kind+" small "+key)
+        for tag:String in game.ui.buttons:
+            expect(not area.intersects(game.ui.buttons[tag]),kind+" overlap "+key+" / "+tag)
         for other:String in pads:
             if key<other:
-                expect(not area.intersects(pads[other]),kind+" overlap "+key+" / "+other)
+                expect(not area.grow(7.9).intersects(pads[other]),kind+" gap "+key+" / "+other)
     if pads.has("gas"):
         touch(0,"gas",true)
         advance(.3)
@@ -82,3 +91,15 @@ func targets() -> void:
     expect(ui.target_at(Vector2(84.,50.))=="a","direct touch beats neighbour padding")
     expect(ui.target_at(Vector2(59.,3.))=="","don't reach across empty space")
     ui.buttons=sheet
+
+func options() -> void:
+    await draw()
+    click("settings")
+    await draw()
+    if expect(game.view=="settings","open title settings"):
+        var ghost:bool=game.profile.prefs.ghost
+        click("opt.ghost")
+        expect(game.profile.prefs.ghost!=ghost,"pace switch off")
+        click("opt.ghost")
+        expect(game.profile.prefs.ghost==ghost,"pace switch on")
+        click("apply")

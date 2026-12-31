@@ -109,8 +109,9 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         back+=.4
         aim+=.12
     if mode==0 and not reverse:
-        # A quarter of the picture is country and sky.
-        aim+=.74*compact
+        # Leave room below the hitch for the phone's home indicator at a
+        # standstill, then lift our gaze up the road as speed builds.
+        aim+=.74*compact*smoothstep(.03,.92,speed)
         aperture+=3.4
         back+=.45
     var tight := .0

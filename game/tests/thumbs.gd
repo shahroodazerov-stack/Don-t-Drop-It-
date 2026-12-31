@@ -46,6 +46,17 @@ func quick_taps(right:Vector2,horn:Vector2) -> void:
     advance(.05)
     expect(d.last_honk>before,"short controller press")
 
+func pulses() -> void:
+    var b:=game.bindings
+    b.stop()
+    expect(b._pulse(.6,300,1000),"boost starts a vibration")
+    expect(not b._pulse(.07,20,1050),"a coin cannot cut it off")
+    expect(b._pulse(.8,250,1100),"a stronger collision can interrupt")
+    expect(not b._pulse(.12,45,1349) and b._pulse(.12,45,1350),"feel the road again after the impact")
+    b.stop()
+    expect(b._pulse(.07,20,1351),"a pause clears the vibration")
+    b.stop()
+
 func pedals() -> void:
     var pads:=game.ui.drive_buttons
     for key in ["left","right","gas","brake","horn"]:
@@ -107,6 +118,37 @@ func pedals() -> void:
         finger(5,gas,false)
         expect(game.view=="drive" and not b.held("gas") and not b.steer(),"old releases cannot drive the truck")
 
+func opening_slide() -> void:
+    var pads:=game.ui.drive_buttons
+    if not expect(pads.has("gas") and pads.has("brake") and pads.has("right") and pads.has("left"),"driving controls"):return
+    var d:=game.journey.d
+    var gas:Vector2=pads.gas.get_center()
+    var brake:Vector2=pads.brake.get_center()
+    var right:Vector2=pads.right.get_center()
+    var left:Vector2=pads.left.get_center()
+    finger(0,gas,true)
+    for n in 85:
+        advance(.05)
+        if d.s>d.route.start+23.:break
+    expect(d.s>d.route.start+23. and d.v>9.,"reach the first bend")
+    finger(1,right,true)
+    glide(0,brake)
+    advance(.1)
+    expect(d.braking and not d.sliding and d.input_axis==1.,"brake bites while turning")
+    finger(0,brake,false)
+    advance(.1)
+    expect(d.sliding and d.twist.slide>0.,"tap starts a controlled slide")
+    for n in 84:
+        game._process(1./60.)
+        if d.twist.slide>d.twist.LONG:break
+    expect(d.twist.slide>d.twist.LONG,"hold to charge the long kick")
+    glide(1,left)
+    advance(.05)
+    expect(d.input_axis==-1. and not d.sliding and d.twist.kick>.4,"roll the thumb back for a kick")
+    finger(1,left,false)
+    advance(.35)
+    expect(not d.input_axis and d.twist.left==3 and d.clean,"three tiers through the bend")
+
 func run() -> void:
     if "--qa" not in OS.get_cmdline_user_args():
         quit(2)
@@ -120,11 +162,15 @@ func run() -> void:
         await draw()
         if game.view!="splash":break
     if expect(game.view=="opening","boot"):
-        game.activate_order(3,"garage",true)
-        advance(1.)
-        game.command("skip")
-        await draw()
-        if expect(game.view=="drive","start the chase"):await pedals()
+        pulses()
+        for key in [0,3]:
+            game.activate_order(key,"garage",true)
+            advance(1.)
+            game.command("skip")
+            await draw()
+            if not expect(game.view=="drive","start job %d"%key):break
+            if key==0:opening_slide()
+            else:await pedals()
     print("Thumbs ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
     game.free()

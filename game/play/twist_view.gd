@@ -49,6 +49,7 @@ var spill_time:=9.
 var regained:={} ## coin and the moment it was taken
 var burn:=0. ## how bright the boost is, for the eye
 var streaks:MultiMesh
+var gusts:=PackedVector3Array()
 var hero:Node3D
 var shadow:MeshInstance3D
 var eyes:Array[Node3D]=[] ## Maple opens one, then the other
@@ -178,7 +179,10 @@ func _treasure() -> void:
     dash.material=glow
     streaks=_many(dash,28)
     streaks.visible_instance_count=1 # one stays drawn, so its shader is ready before the first boost
-    for i in 28:streaks.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(rng.randf_range(1.9,4.6)*(1. if i%2 else -1.),rng.randf_range(.4,3.6),rng.randf_range(-6.,16.))))
+    for i in streaks.instance_count:
+        var side:=1. if i%2 else -1.
+        var width:=rng.randf_range(1.93,4.48)+maxf(.0,rig.width-2.1)*.53
+        gusts.append(Vector3(width*side,rng.randf_range(.47,3.26),i+rng.randf()))
 
 func _many(mesh:Mesh,count:int) -> MultiMesh:
     var item:=MultiMeshInstance3D.new()
@@ -216,32 +220,38 @@ func _shine(dt:float) -> void:
         var give:=-.55*exp(-5.*sprung[p])*cos(sprung[p]*30.)
         pads[p].transform=d.route.frame(t.pads[p].s,t.pads[p].x).scaled_local(Vector3(1.05-give*.2,.62*(1.+give),1.05-give*.2))
     burn=move_toward(burn,1. if t.boost>0. else 0.,dt*(7. if t.boost>0. else 2.5))
-    streaks.visible_instance_count=maxi(1,int(28*burn))
-    if burn<=0.:
+    var motion:=effects.camera.comfort
+    var gust_count:=int(gusts.size()*burn*lerpf(.35,1.,motion)) if motion>0. else 0
+    streaks.visible_instance_count=maxi(1,gust_count)
+    if not gust_count:
         streaks.set_instance_transform(0,Transform3D(Basis.from_scale(Vector3.ONE*.002),d.frame*Vector3(0.,.5,0.)))
-        return
-    for k in streaks.visible_instance_count:
-        var pose:=streaks.get_instance_transform(k)
-        var local:=d.frame.affine_inverse()*pose.origin if pose.basis!=Basis.IDENTITY else pose.origin
-        if local.z< -9. or absf(local.x)>9. or local.z>20.:
-            local=Vector3(rng.randf_range(1.9,4.6)*(1. if k%2 else -1.),rng.randf_range(.4,3.6),rng.randf_range(10.,18.))
-        streaks.set_instance_transform(k,Transform3D(d.frame.basis*Basis.from_scale(Vector3(1.,1.,2.6)),d.frame*local))
-    # Hot air and sparks from the back.
+    # Travel in the truck's local frame, with a clean entrance and exit.
+    # The GPU never has to read last frame's matrices back to the CPU.
+    for k in gust_count:
+        var local:=gusts[k]
+        local.z=wrapf(local.z-d.trip-clock*7.,-9.,19.)
+        var size:=burn*smoothstep(-9.,-4.8,local.z)*(1.-smoothstep(9.,19.,local.z))
+        var axes:=d.frame.basis*Basis(Vector3.BACK,signf(local.x)*.45)
+        streaks.set_instance_transform(k,Transform3D(axes.scaled_local(Vector3(size,1.,2.35*size)),d.frame*local))
     if t.boost>0.:
-        for n in 2:_flame()
+        var count:=effects.pulses(dt,76. if effects.level==0 else 120.)
+        for n in count:_flame(1.,dt*float(n)/count)
 
-func _flame(size:=1.) -> void:
+func _flame(size:=1.,age:=.0) -> void:
     var side:=1. if rng.randf()<.5 else -1.
-    effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6))*size,
+    effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear-d.v*age*.45),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6))*size,
         rng.randf_range(.3,.55)*size,Color("ff7a1a").lerp(Color("ffe14d"),rng.randf()),1 if rng.randf()<.55 else 0,rng.randf_range(.2,.42),-1.,-99.)
 
-## A held slide throws sparks off the back wheels: blue, then orange when the big kick is ready.
-func _sparks() -> void:
+## The rear wheels throw blue sparks, turning gold and then orange.
+func _sparks(dt:float) -> void:
     if t.slide<.35 or d.airborne:return
     var hue:=Color("ff8a24") if t.slide>Twist.LONG else (Color("ffe36b") if t.slide>Twist.SHORT else Color("7fdcff"))
-    for side in [-1.,1.]:
-        effects._bit(d.frame*Vector3(side*rig.width*.42,.12,d.axles.y),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
-            rng.randf_range(.12,.26)*(1.4 if t.slide>Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
+    var count:=effects.pulses(dt,32. if effects.level==0 else 52.)
+    for n in count:
+        var back:=d.v*dt*float(n)/count*.55
+        for side in [-1.,1.]:
+            effects._bit(d.frame*Vector3(side*d.axles.z,.12,d.axles.y-back),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
+                rng.randf_range(.12,.26)*(1.4 if t.slide>Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
 
 func _scatter() -> void:
     spill_from=_tank()
@@ -381,13 +391,14 @@ func _cloud() -> Node3D:
 func _smoulder(dt:float) -> void:
     if not is_instance_valid(rig.cargo):return
     var top:=rig.cargo.global_transform*Vector3(rig.cargo_center.x,float(rig.item.minimum[1])+float(rig.item.size[1])*.9,rig.cargo_center.z)
-    if rng.randf()<dt*(5.+30.*t.melt):
+    for n in effects.pulses(dt,35.):
+        if rng.randf()>(5.+30.*t.melt)/35.:continue
         effects._bit(top+Vector3(rng.randf_range(-.4,.4),0.,rng.randf_range(-.4,.4)),d.frame.basis.z*d.v*.55+Vector3.UP*rng.randf_range(.8,2.),
             rng.randf_range(.16,.3)*(1.+t.melt),Color("f4ede4").lerp(Color("5a4a4c"),t.melt),0,1.1,-.6,-99.)
-    if t.melt>.45 and rng.randf()<dt*60.*(t.melt-.4):
+    for n in effects.pulses(dt,36.):
+        if t.melt<=.45 or rng.randf()>(t.melt-.4)/.6:continue
         effects._bit(top,d.frame.basis.z*d.v*.9+Vector3(rng.randf_range(-2.,2.),rng.randf_range(1.5,4.),rng.randf_range(-2.,2.)),
             rng.randf_range(.08,.16),Color("ffb52e"),1,.6,9.,d.frame.origin.y)
-    if t.melt>.6:rig.cargo.position+=Vector3(rng.randf_range(-1.,1.),0.,rng.randf_range(-1.,1.))*.02*t.melt
 
 func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
     if mixer:mixer.play(key,db,pitch)
@@ -760,7 +771,7 @@ func draw(dt:float,driving:bool) -> void:
     coins.visible_instance_count=0 if hero else -1 # not over the wreck
     _shine(dt)
     _spilt(dt)
-    if driving:_sparks()
+    if driving:_sparks(dt)
     for b in loose:
         if b.stuff=="fish" and b.age<9.:
             # It is not happy about this.
@@ -778,7 +789,7 @@ func draw(dt:float,driving:bool) -> void:
         var size:=1.-.62*t.melt
         if is_instance_valid(rig.cargo):
             rig.cargo.scale=Vector3(lerpf(1.12,1.,size),size,lerpf(1.12,1.,size))
-            if driving and not t.shaded and rng.randf()<dt*26.:
+            for n in (effects.pulses(dt,26.) if driving and not t.shaded else 0):
                 effects._bit(rig.cargo.global_transform*Vector3(rng.randf_range(-.8,.8),rng.randf_range(.3,1.7),rng.randf_range(-.9,.9)),
                     d.frame.basis.z*d.v*.8,rng.randf_range(.06,.13),Color("bdeeff"),2,.7,12.,d.frame.origin.y+.02)
     if t.kind=="piano":
