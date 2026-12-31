@@ -226,6 +226,80 @@ def drive(t):
     return stand(seated=1, chest=(2 + .9 * b, 1.2 * wave(t, 3), 0), head=(-2 - .8 * b, 1.5 * wave(t, 3, .1), 0), L=arm, R=arm, curl=.7)
 
 
+# ---------------------------------------------------------------- moving the load
+OVER = ((.62, .95, .10), (.02, 1, .06))  # the load on both palms above the cap
+
+
+def hoist(t):
+    """Grab it low, strain, then snap it overhead and sink under it. 1.1 s, ends in totter."""
+    low = keys(t, (0, 0), (.22, 1), (.50, 1.12), (.66, -.45, lambda u: u * u), (.82, .55), (1.0, .28), (1.1, .30))
+    strain = wave(t, .09) * smooth((t - .2) / .1) * smooth((.54 - t) / .06)
+    up = keys(t, (.48, 0), (.70, 1, back))
+    reach = ((.45, -.80, .80), (.06, -.45, 1.))
+    grab = keys(t, (0, 0), (.18, 1))
+    arm = tuple(mix(mix(d, r, grab), o, up) for d, r, o in zip(DOWN, reach, OVER))
+    toe = 26 * max(0, -low)
+    return stand(hips=(.008 * strain, -.17 * low, -.06 * max(0, low) * (1 - up)), hipr=(10 * max(0, low) * (1 - up), 0, 0),
+                 chest=(keys(t, (0, 0), (.24, 30), (.50, 34), (.68, -16), (.84, 4), (1.1, -4)), 2 * strain, 0),
+                 head=(keys(t, (0, 0), (.24, -20), (.50, -26), (.70, 14), (.86, -12), (1.1, -8)), 3 * strain, 0), L=arm, R=arm, curl=.05,
+                 footL=(.07 * grab, 0, 0, toe), footR=(.07 * grab, 0, 0, toe))
+
+
+def totter(t):
+    """Bandy-legged under too much weight. Loop 0.72 s."""
+    s = wave(t, .72)
+    lift = .075
+    return stand(hips=(.062 * s, -.100 + .030 * abs(s), 0), hipr=(-2, 9 * s, 7 * s), chest=(-3, -13 * wave(t, .72, -.06), -5 * s),
+                 head=(-9 + 3 * abs(s), 9 * wave(t, .72, -.13), 5 * s), L=OVER, R=OVER, curl=.0,
+                 footL=(.09, lift * max(0, s) ** .8, .03 * s, 16 * max(0, s)), footR=(.09, lift * max(0, -s) ** .8, -.03 * s, 16 * max(0, -s)))
+
+
+def fling(t):
+    """Lean away, whip it over, teeter on one boot, then come back upright. 1.5 s."""
+    wind = keys(t, (0, 0), (.20, 1), (.26, 1), (.36, 0))
+    go = keys(t, (.22, 0), (.38, 1, back), (.80, .92), (1.25, 0))
+    tip = wave(t, .30) * smooth((t - .42) / .08) * smooth((1.05 - t) / .3)
+    behind = ((.60, .85, -.55), (.10, .95, -.35))
+    ahead = ((.50, .10, 1.), (.25, .05, 1.))
+    arm = tuple(mix(mix(mix(o, b, wind), f, max(0, min(1, go * 1.1))), d, keys(t, (.80, 0), (1.25, 1))) for o, b, f, d in zip(OVER, behind, ahead, DOWN))
+    spin = ((.95, .30 + .5 * tip, .35), (.70, .30 + .6 * tip, .40))
+    arm2 = tuple(mix(a, b, .55 * smooth((t - .42) / .08) * smooth((1.05 - t) / .3)) for a, b in zip(arm, spin))
+    return stand(hips=(.03 * tip, keys(t, (0, -.09), (.20, -.20), (.34, .03), (.50, -.05), (1.25, 0)), -.10 * wind + .15 * go), hipr=(-8 * wind + 14 * go, 4 * tip, 0),
+                 chest=(-22 * wind + 27 * go, 7 * tip, 0), head=(-6 * wind - 26 * go, -5 * tip, 0), L=arm2, R=arm, curl=.0,
+                 footL=(.06, 0, .10 * go, 14 * go), footR=(.05, .22 * go, -.26 * go - .04 * wind, 42 * go))
+
+
+def snatch(t):
+    """Eyes up, arms up, on the toes; the weight lands and folds the knees. 1.2 s, ends in totter."""
+    ready = keys(t, (0, 0), (.18, 1, back))
+    hit = keys(t, (.42, 0), (.54, 1, lambda u: 1 - (1 - u) ** 2), (.80, .42, back), (.98, .56), (1.2, .5))
+    s = wave(t, .24) * smooth((.42 - t) / .1) * smooth(t / .1)
+    arm = tuple(mix(d, o, ready) for d, o in zip(DOWN, OVER))
+    return stand(hips=(.03 * s, .015 * ready - .235 * hit, 0), hipr=(-3, 5 * s, 0), chest=(-9 * ready + 13 * hit, -5 * s, 0), head=(-24 * ready + 34 * hit, 5 * s, 0),
+                 L=arm, R=arm, curl=.0, footL=(.04 + .10 * hit, .05 * max(0, s), 0, 20 * ready * (1 - min(1, hit))), footR=(.04 + .10 * hit, .05 * max(0, -s), 0, 20 * ready * (1 - min(1, hit))))
+
+
+def dust(t):
+    """Swipe, swipe, fists to the hips, chest out. 1.5 s."""
+    w = wave(t, .30) * smooth(t / .08) * smooth((.66 - t) / .08)
+    proud = keys(t, (.60, 0), (.72, -.12), (.94, 1, back), (1.5, .92))
+    left, right = (((.52, -.42 + .22 * k * w, .84), (-.58, .34 + .5 * k * w, .84)) for k in (1, -1))
+    out = min(1, max(0, proud))
+    return stand(hips=(0, -.03 + .012 * abs(w) + .035 * proud, .02 * proud), hipr=(-3 * proud, 0, 0), chest=(7 - 17 * proud, 4 * w, 0), head=(9 - 17 * proud, 5 * proud, 0),
+                 L=mix(left, AKIMBO, out), R=mix(right, AKIMBO, out), curl=.05 + .7 * out)
+
+
+def thumb(t):
+    """Wind the arm back and punch a thumbs up at whoever is watching. 1.5 s."""
+    arm = keys(t, (0, 0), (.16, -.45), (.34, 1, back), (1.10, 1), (1.5, 0))
+    bob = keys(t, (0, 0), (.16, -.07), (.34, .02), (.46, -.03), (.62, 0, back))
+    cocked, out = ((.55, -.75, -.55), (.15, .20, .95)), ((.42, .06, .95), (.18, .72, .70))
+    pose = mix(DOWN, cocked, -arm / .45) if arm < 0 else mix(DOWN if t > .5 else cocked, out, arm)
+    push = max(-.45, arm)
+    return stand(hips=(-.03 * push, bob, .03 * push), hipr=(0, -3 * push, -6 * push), chest=(-5 * push, -7 * push, -14 * push), head=(-3, 13 * push, 12 * push),
+                 R=pose, L=mix(DOWN, AKIMBO, max(0, min(1, push))), curl=.95, footL=(.04, 0, 0, 0), footR=(.05, 0, .04, 0))
+
+
 # ---------------------------------------------------------------- the crowd
 UP = ((.80, .92, .02), (.48, 1, .04))
 LOW = ((.62, -.80, -.32), (.42, -.75, .55))
@@ -422,6 +496,8 @@ CLIPS = {  # name: (function, seconds, loops)
     "lookout": (lookout, 4., True), "flag": (flag, 1.1, True), "pump": (pump, .8, True), "gasp": (gasp, .6, True),
     "laugh": (laugh, 1.2, True), "shoo": (shoo, 1.3, False), "floss": (floss, .9, True), "disco": (disco, 1.6, True),
     "flip": (flip, 1.9, False), "salute": (salute, 1.5, False), "polish": (polish, 1.2, True), "stretch": (stretch, 3.4, False),
+    "hoist": (hoist, 1.1, False), "totter": (totter, .72, True), "fling": (fling, 1.5, False), "snatch": (snatch, 1.2, False),
+    "dust": (dust, 1.5, False), "thumb": (thumb, 1.5, False),
     "tap": (tap, 2.4, True), "rage": (rage, 3., False), "kneel": (kneel, 3.2, False),
 }
 

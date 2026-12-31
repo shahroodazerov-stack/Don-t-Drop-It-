@@ -256,6 +256,13 @@ func _framing(dock: Dock, d: Drive, rig: Rig, t: float, clock: float) -> void:
     check(absf(camera.basis.determinant()-1.)<.001,"camera orientation")
     if d.job.key==55 and dock.inbound and clock>1.:
         return
+    if dock.inbound and dock._kind=="fitted" and dock.site_id in view.ALCOVE and t>.8:
+        # The load is inside the building by now. The picture is of the people.
+        if t==1.:
+            for person: Node3D in [dock.greeters.hero,dock.greeters.host]:
+                for tall in [.05,1.5]:
+                    _visible(person.global_position+Vector3.UP*tall,.41,.98)
+        return
     var box := view.get_box(dock)
     for k in 8:
         _visible(box.get_endpoint(k),.41 if dock.inbound and t==1. else .02,.88 if not dock.inbound else .98)

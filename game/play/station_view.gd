@@ -7,7 +7,10 @@ const Rig := preload("res://play/rig.gd")
 const Drive := preload("res://play/drive.gd")
 const Lens := preload("res://play/camera.gd")
 const Porter := preload("res://play/porter.gd")
+const Toss := preload("res://play/toss.gd")
 const Pad := preload("res://play/launch_pad.gd")
+
+const ALCOVE := [1301,1315,1316]
 
 # Directions in the loading station's own coordinates. Stay on the side
 # opposite winch drums, tall gates, the bear's blanket and the hive cover.
@@ -29,6 +32,17 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
     if stop.porter:
         if _porter(camera,stop,t,aspect):return
         if t<1.: t = lerpf(.86,1.,smoothstep(Porter.CUT/Porter.DROP,.97,t))
+    if stop.toss and t<1.:
+        # Close on the people for the throw or the catch, then ease into the portrait.
+        var late := smoothstep(.80,.995,t) if stop.inbound else 0.
+        if late>0.:aim(camera,stop,d,rig,1.,0.,comfort)
+        var last := [camera.position,camera.target,camera.fov]
+        _toss(camera,stop,t*stop.length(),aspect)
+        if late>0.:camera.set_shot(camera.position.lerp(last[0],late),camera.target.lerp(last[1],late),lerpf(camera.fov,last[2],late))
+        return
+    elif stop.porter and stop.inbound:
+        # The bandstand is small. Frame the table, not the cake on its way there.
+        bounds = stop.global_transform*stop._shelf*AABB(stop._base-Vector3(stop._size.x,0,stop._size.z)*.5,stop._size+Vector3.UP*.5)
     var center := bounds.get_center()
     var size := bounds.size
     var sway := clampf(comfort,.0,1.)
@@ -98,7 +112,9 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
         radius = lerpf(radius,1.48,results)
         if stop.greeters and stop.greeters.host:
             var party := stop.global_transform*stop.greeters.box()
-            bounds = AABB(bounds.position.lerp(bounds.merge(party).position,results),bounds.size.lerp(bounds.merge(party).size,results))
+            # These buildings swallow the load, so the people make the picture.
+            var whole := party if stop.site_id in ALCOVE else bounds.merge(party)
+            bounds = AABB(bounds.position.lerp(whole.position,results),bounds.size.lerp(whole.size,results))
             target = target.lerp(bounds.get_center(),results)
         if stop.reception:
             var together:=smoothstep(.69,1.,t)
@@ -120,7 +136,9 @@ func _porter(camera: Lens, stop: Dock, t: float, aspect: float) -> bool:
         var u := smoothstep(.12,.86,t)
         var eye := Vector3(5.6,2.05,-1.9).lerp(Vector3(5.3,2.35,-4.3),u)
         var aim := Vector3(.2,1.42,-3.6).lerp(Vector3(-.1,1.5,-1.9),u)
-        _hold(camera,stop,frame*eye,frame*aim,aspect)
+        # Look up with the cake, so the lens needs to back off less.
+        var rise := maxf(0.,(frame.affine_inverse()*get_box(stop).get_center()).y-aim.y)*.62
+        _hold(camera,stop,frame*(eye+Vector3.UP*rise*.5),frame*(aim+Vector3.UP*rise),aspect)
         return true
     if t>=Porter.CUT/Porter.DROP: return false
     var k := t*Porter.DROP/Porter.CUT
@@ -128,10 +146,24 @@ func _porter(camera: Lens, stop: Dock, t: float, aspect: float) -> bool:
     _hold(camera,stop,frame*Vector3(side*(4.3+.35*k),1.9,-4.6),frame*Vector3(-side*.35,1.35,-2.1-.15*k),aspect)
     return true
 
+func _toss(camera: Lens, stop: Dock, time: float, aspect: float) -> void:
+    var play := stop.toss
+    var side := stop.side()
+    var u := (1.-smoothstep(Toss.POP+.12,Toss.CATCH+.15,time)) if stop.inbound else smoothstep(play.fly()-.14,play.fly()+.5,time)
+    var push := 1.-.07*smoothstep(Toss.CATCH,Toss.DOWN,time) if stop.inbound else 1.-.09*smoothstep(.2,1.9,time)
+    var ground := Vector3(play.b.x,play.people.deck.y,play.b.z)
+    var mid := play.a.lerp(ground,.42)
+    var aim := (ground+Vector3(side*.12,1.22,0.)).lerp(Vector3(mid.x,maxf(play.a.y,ground.y)+.85,mid.z),u)
+    var eye := aim+(Vector3(side*1.75,.42,-4.3)*push).lerp(Vector3(side*1.5,1.25,-5.6),u)
+    var people := AABB(ground+Vector3(-.9,0.,-.4),Vector3(1.8,1.9,.8))
+    var truck := AABB(play.a+Vector3(-.8,-.3,-1.),Vector3(1.6,1.4,2.))
+    _hold(camera,stop,stop.global_transform*eye,stop.global_transform*aim,aspect,stop.global_transform*people if u<.5 else stop.global_transform*people.merge(truck),absf(u-.5)*2.)
+
 ## The chosen angle, pulled back as far as it takes to keep the whole load in.
-func _hold(camera: Lens, stop: Dock, eye: Vector3, aim: Vector3, aspect: float) -> void:
+func _hold(camera: Lens, stop: Dock, eye: Vector3, aim: Vector3, aspect: float, keep := AABB(), keen := 1.) -> void:
     var axes := Basis.looking_at(aim-eye,Vector3.UP)
     var back := maxf(eye.distance_to(aim),_distance(axes,get_box(stop),aim,42.,aspect,0.))
+    if keep.has_volume():back = maxf(back,lerpf(back,_distance(axes,keep,aim,42.,aspect,0.),keen))
     _place(camera,axes,aim,back,42.,aspect,0.)
 
 ## The turn of the lens is independent of screen size. A horizontal offset
@@ -177,15 +209,12 @@ func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
     var side := stop.side()
     var ray := Vector3(side*.839,.519,-.732)
     if stop._kind=="fitted":
-        ray = Vector3(side,.344,-.53)
+        ray = Vector3(side,.344,-.53) if stop.site_id not in ALCOVE else ray
         match stop.site_id:
             1271: ray = Vector3(side,.127,-.029)
             1284,1294,1319: ray = Vector3(side,.298,-.275)
             1280,1286,1287,1293,1302,1306,1312,1313: ray = Vector3(side*.63,.58,-.806)
-            1301: ray = Vector3(side,.202,.097)
             1303: ray = Vector3(side,.739,-.24)
-            1315: ray = Vector3(side,.3,-.18) # in from the road, through the open side
-            1316: ray = Vector3(side,.218,-.06)
     elif stop._kind=="pasture":
         ray = Vector3(side,.331,-.756)
     elif stop._kind=="garage":

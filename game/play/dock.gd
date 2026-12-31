@@ -28,6 +28,8 @@ const CLOSED := [5,9,14,18,21,74,78,83,91]
 const COLOR := ["2c8287","366b57","31719a","546daa","bf5b3e","974877","207d89"]
 const BOARD := ["b97b4c","dc9a5b","e1aa69","c88750"]
 const ROLL_IN := .154
+const SILL := .534 ## how far along a landmark transfer the load waits outside the opening
+const TALL := [4,12,22,23,70,72,75,88,92,944] ## stakes to lift over
 
 const Reception:=preload("res://play/reception.gd")
 var reception:Reception
@@ -35,8 +37,22 @@ const Porter:=preload("res://play/porter.gd")
 var porter:Porter
 const Greeters:=preload("res://play/greeters.gd")
 var greeters:Greeters
+const Toss:=preload("res://play/toss.gd")
+var toss:Toss
 var fish:Array[Node3D]=[]
 var joy := 3 ## stars earned, for the people who watch
+var thump := 0. ## set once when the load hits something, read and cleared by the journey
+var thump_low := true ## on wood or steel, so it raises dust
+var _posed := Transform3D() ## the load as sampled, before the wobble is laid on
+var _was := Vector3.INF
+var _going := Vector3.ZERO
+var _tip := Vector2.ZERO
+var _tip_rate := Vector2.ZERO
+var _squash := 0.
+var _squash_rate := 0.
+var _sag := 0.
+var _sag_rate := 0.
+var _seconds := 0.
 var final_pad: LaunchPad
 var model: Node3D
 var item: Node3D
@@ -359,7 +375,8 @@ func _prepare() -> bool:
     item.transform = _rig.cargo_home
     _bed = item.get_parent() as Node3D
     _home = item.transform
-    _aboard = global_transform.affine_inverse()*item.global_transform
+    # The springs may still be squashing the body a hair.
+    _aboard = (global_transform.affine_inverse()*item.global_transform).orthonormalized()
     if _kind=="fitted":
         # Ask the landmark fitter for its real pose. Nothing gets cloned.
         if _places.receive(model,_rig.id,item)!=item:
@@ -378,8 +395,32 @@ func _prepare() -> bool:
         var flat := _shelf*AABB(_base-Vector3(_size.x,0,_size.z)*.5,_size)
         greeters.arm = (flat.size.z if greeters.host else flat.size.x)*.5
         greeters.light = _size.y<2.1 and _size.x*_size.z<4.
+        if greeters.host and _kind in ["yard","fitted"] and not _rear and not _hooked:
+            toss = Toss.new(greeters,_slot.get_parent() if _kind=="yard" else null)
+            toss.heavy = not greeters.light or flat.size.z>=2.3 or _rig.carrier_id in TALL
+            if _rig.carrier_id in TALL: toss.clear = 1.94
+            toss.a = _aboard*_base
+            toss.b = _shelf*_base
+            toss.rest = toss.b
+            toss.truck = _aboard.basis
+            toss.stand = _shelf.basis
+            toss.half = flat.size.x*.5
+            toss.near = flat.size.z*.5
+            if _kind=="fitted":
+                # Caught on the pavement in front of the opening, then in along the clear way.
+                toss.path = _way_in
+                toss.b = _transfer(SILL)*_base
+                toss.stand = _transfer(SILL).basis
+                toss.rest = Vector3(greeters.deck.x,0.,toss.b.z)
+                greeters.deck.z = toss.b.z
+                greeters.span.z = flat.size.z+1.8
     _at_stop = true
     return true
+
+## Base of the load, from in front of the opening to its place inside.
+func _way_in(u: float) -> Transform3D:
+    var pose := _transfer(lerpf(SILL,1.,u))
+    return Transform3D(pose.basis,pose*_base)
 
 func _greet(q: float, till := 0.) -> void:
     if greeters:
@@ -406,6 +447,13 @@ func sample(fraction: float) -> void:
         if q<=0.: _attach(_bed,_home)
         elif q>=1.: _attach(_slot,_unloaded)
         else: _attach(self,pose)
+    elif toss:
+        _seconds = t*length()
+        _doors(q)
+        var pose := toss.inside(_seconds) if inbound else toss.out(_seconds)
+        if (t<=0. or _seconds<Toss.POP) if inbound else _seconds>=toss.land(): _attach(_bed,_home)
+        elif q>=1.: _attach(_slot,_unloaded)
+        else: _attach(self,Transform3D(pose.basis,pose.origin-pose.basis*_base))
     elif _kind=="station":
         _station(q)
     elif _kind=="recovery":
@@ -425,7 +473,8 @@ func sample(fraction: float) -> void:
         if _kind=="pasture" and (q<=0. or q>=1.):
             Motion.reset(item)
     _secure(q)
-    _greet(q)
+    if not toss: _greet(q)
+    _posed = item.transform
     if reception:reception.pose(t,.0,.77)
     if _rig.id==1021:
         _rig.wildlife.sleep_cycle(item,t*.684)
@@ -439,6 +488,7 @@ func complete() -> void:
     sample(1.)
     if not _at_stop:
         return
+    item.transform = _posed
     _rig.global_transform = _drive.frame
     if inbound:
         fish.assign(_rig.fish)
@@ -454,7 +504,8 @@ func complete() -> void:
 func settled(time:float,comfort:float) ->void:
     if not _complete or not inbound:return
     if porter: porter.settle(time,joy)
-    _greet(1.,time)
+    if toss: toss.settle(time,joy)
+    else: _greet(1.,time)
     if reception:
         reception.pose(1.,time,comfort)
     elif _rig.id==1021:
@@ -465,8 +516,55 @@ func settled(time:float,comfort:float) ->void:
     elif _kind=="pasture":
         _rig.wildlife.cycle(item,time*.18)
 
+## Seconds the hand-off takes, once the truck has parked.
+func length() -> float:
+    if porter: return Porter.DROP if inbound else Porter.PICKUP
+    if toss: return toss.length(inbound)
+    return 0.
+
+## Weight, laid over the sampled pose: the load leans away from every push and
+## squashes when it stops dead, and the truck sinks and rocks on its springs.
+func _weigh(dt: float) -> void:
+    if _complete or not _at_stop or (_kind in ["station","recovery","pasture","garage"] and not porter) or dt<=0.: return
+    dt = minf(dt,.05)
+    var aboard := item.get_parent()==_bed
+    item.transform = _posed
+    var at := global_transform.affine_inverse()*item.global_transform*_base
+    if not _was.is_finite():
+        _was = at
+    var speed := (at-_was)/dt
+    if speed.length()>14.: speed = _going # a cut in the picture, not a push
+    var push := (speed-_going)/dt
+    _was = at
+    # Hitting the truck or the deck: a hard stop on the way down.
+    if _going.y<-.9 and speed.y>_going.y*.35:
+        thump = clampf(-_going.y*.3,.3,1.)
+        thump_low = aboard or at.y<(_shelf*_base).y+.3
+        _squash_rate += 2.6*thump
+        if aboard:
+            _sag_rate -= 1.35*thump
+            _rig.flex_rate -= 2.2*thump
+    _going = _going.lerp(speed,1.-exp(-dt*30.))
+    var goal := Vector2(clampf(push.x*.006,-.16,.16),clampf(push.z*.006,-.16,.16))
+    _tip_rate += ((goal-_tip)*170.-_tip_rate*9.)*dt
+    _tip += _tip_rate*dt
+    _squash_rate += (-_squash*420.-_squash_rate*15.)*dt
+    _squash = clampf(_squash+_squash_rate*dt,-.10,.16)
+    # Before it bucks the load off, the truck sinks right down.
+    var crouch := -.15*smoothstep(.06,.30,_seconds) if toss and inbound and aboard else 0.
+    _sag_rate += ((crouch-_sag)*210.-_sag_rate*10.)*dt
+    _sag = clampf(_sag+_sag_rate*dt,-.17,.13)
+    _rig.roll(_drive.trip,0.,_drive.time,_sag+.004*sin(_drive.time*47.),-_sag*.42,-_sag*.16*_side)
+    if aboard and inbound: return
+    var turn := Basis(Vector3.BACK,_tip.x)*Basis(Vector3.RIGHT,-_tip.y)*Basis.from_scale(Vector3(1.+_squash*.5,1.-_squash,1.+_squash*.5))
+    var host := (global_transform.affine_inverse()*(item.get_parent() as Node3D).global_transform).basis
+    var local := host.inverse()*turn*host
+    var foot := _posed*_base
+    item.transform = Transform3D(local*_posed.basis,foot-local*_posed.basis*_base)
+
 ## People move with presented time. Their marks on the floor stay absolute.
 func animate(dt: float) -> void:
+    _weigh(dt)
     if greeters: greeters.advance(dt)
     if porter and porter.hero.visible: porter.hero.advance(dt)
     if reception: reception.advance(dt)
@@ -532,7 +630,7 @@ func _transfer(q: float) -> Transform3D:
     var a := _aboard*_base
     var b := _shelf*_base
     var lift := .75
-    if _rig.carrier_id in [4,12,22,23,70,72,75,88,92,944]:
+    if _rig.carrier_id in TALL:
         lift = 1.94
     if _rig.carrier_id in [20,87,90]:
         lift = .55
