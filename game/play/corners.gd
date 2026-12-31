@@ -138,6 +138,15 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
     var key:=int(r.job.key)
     var list:Array=SETS[zone]
     var start:=key%8 if key<56 else key*5+int(r.job.cargo)
+    if key==0:
+        # The first bend runs between the nursery and its flower stall.
+        # Party music and a picnic under the flags lead up to the reception.
+        list=[
+            ["Rose nursery",[770,760,771,760,770],[765,787,928,787,765]],
+            ["Flower stall",[760,760],[934,930,934]],
+            list[1],list[2],
+            ["Garden party",[[1011,0,.85]],[933,1014,937]]
+        ]
     for n in list.size():
         if patches.size()>=5:break
         var patch:=_set_out(r.db,list[(start+n)%list.size()])
@@ -145,6 +154,7 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
 
 func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
     var want:float=[.30,.56,.80,.17,.68][patches.size()]
+    if r.job.key==0:want=[.14,.17,.70,.77,.87][patches.size()]
     var best:=INF
     var reach:=Vector2(patch.half.x,patch.half.y).length()
     var s:=r.start+26.+patch.half.x
@@ -221,7 +231,10 @@ func install(town) -> void:
     for patch in patches:
         var mat:=ShaderMaterial.new()
         mat.shader=RUG
-        mat.set_shader_parameter("dye",Color(DYES[(int(town.job.key)+patches.find(patch)*2)%DYES.size()]))
+        var slot:=patches.find(patch)
+        var dye:String=DYES[(int(town.job.key)+slot*2)%DYES.size()]
+        if town.job.key==0:dye=["74965e","a9946a","769556","b98863","a7b35d"][slot]
+        mat.set_shader_parameter("dye",Color(dye))
         mat.set_shader_parameter("felt",Handmade.shade("felt"))
         mat.set_shader_parameter("extent",patch.half)
         var slab:=MeshInstance3D.new()

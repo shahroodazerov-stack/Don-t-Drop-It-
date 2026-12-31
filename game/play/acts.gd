@@ -79,20 +79,26 @@ func _wall(ids:Array,size:float,s:float,till:float,side:float) -> void:
     for c in claims:town.claim(c[0],c[1],c[2])
 
 func _lane(ids:Array,size:float,s:float,till:float,side:float) -> void:
-    var id:int=ids[0]
-    var ext:=Library.vector(town.db.assets[id].size)
-    var crown:=maxf(ext.x,ext.z)*.5*size
-    var gap:=clampf(crown*2.1,4.4,8.4)
+    var vows:bool=town.job.event=="vows"
+    var n:=int(side>0.)
     while s<till:
+        # The avenue opens on the inside of bends. Stagger the two sides
+        # and leave space for a view of the chapel between the cherry trees.
+        var id:int=747 if vows and n%3==0 else ids[0]
+        var scale_by:=size*(.73 if vows else .86 if id==746 else 1.)
+        var ext:=Library.vector(town.db.assets[id].size)
+        var crown:=maxf(ext.x,ext.z)*.5*scale_by
         var at:=s
-        s+=gap
-        if not _open(at):continue
-        var f:float=size*town.rng.randf_range(.92,1.1)
-        var x:float=side*(3.65*town.span+crown+.35)
-        var p:Vector3=town.valley.ground(at,x)
-        var radius:=clampf(crown*.45,.5,1.6)
+        s+=clampf(crown*2.72,6.2,10.3)+town.rng.randf_range(-.38,.94)
+        n+=1
+        if not _open(at) or _bend(at)*side>.12:continue
+        var f:float=scale_by*town.rng.randf_range(.87,1.12)
+        var dir:=Basis(Vector3.UP,town.rng.randf()*TAU).scaled_local(Vector3.ONE*f)
+        var x:float=side*(4.52*town.span+crown+.9)
+        var p:Vector3=town.verge(id,at,x,dir,2.07)
+        var radius:=clampf(crown*.8,.64,2.15)
         if p.y<town.r.at(at).y-2.6 or p.y<town.valley.lake_height+.2 or not town.space(p,radius):continue
-        town._stamp(id,Transform3D(Basis(Vector3.UP,town.rng.randf()*TAU).scaled_local(Vector3.ONE*f),p-Vector3.UP*.12),154.,radius)
+        town._stamp(id,Transform3D(dir,p-Vector3.UP*.12),154.,radius)
 
 func _rows(ids:Array,size:float,s:float,till:float,side:float) -> void:
     for row in 5:

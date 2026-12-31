@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled,specular_disabled;
+render_mode specular_disabled;
 varying vec3 here;
 
 float noise(vec2 v) {
@@ -18,10 +18,11 @@ void fragment() {
     float grain=wash(p*vec2(4.8,8.16));
     float blot=wash(p*vec2(1.6,.76));
     float field=wash(p*.33);
-    float seam=fract(p.y*.66+.19*blot+.03*grain+.31*field);
-    vec3 col=COLOR.rgb*(.75+.18*field+.17*blot+.11*grain);
-    col*=1.-.25*(1.-smoothstep(.0,.068,seam));
-    col*=1.-.19*exp(-abs(here.y)*.74);
+    float seam=fract(p.y*.53+.22*blot+.04*grain+.31*field);
+    vec3 col=COLOR.rgb*(.75+.22*field+.16*blot+.13*grain);
+    float moss=smoothstep(.06,.16,COLOR.g-COLOR.r);
+    col*=1.-.19*(1.-smoothstep(.0,.089,seam))*(1.-moss);
+    col*=1.-.33*exp(-abs(here.y)*.62);
     ALBEDO=col;
     ROUGHNESS=.97;
 }

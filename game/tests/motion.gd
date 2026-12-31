@@ -86,9 +86,43 @@ func expression() -> void:
         expect(valid,"Face weights stay normalized during "+mood)
     resident.free()
 
+# Record what is sent to the renderer. Headless MultiMesh has no GPU buffer.
+class Guest extends "res://play/actor.gd":
+    var spots:=[Vector3.ZERO,Vector3.ZERO,Vector3.ZERO]
+    var alpha:=[.0,.0,.0]
+    func _footfall(i:int,at:Vector3,size:Vector3,opacity:float) -> void:
+        spots[i]=at
+        alpha[i]=opacity
+        super(i,at,size,opacity)
+
+func footprint() -> void:
+    for who in ["courier","groom","bride"]:
+        var resident:=Guest.new()
+        resident.who=who
+        resident._build(3)
+        root.add_child(resident)
+        expect(resident.soles==null,"No floor shadow by default")
+        resident.on_foot()
+        var marks:MultiMesh=resident.soles
+        expect(marks.instance_count==3 and marks.use_colors,who+" draws both feet in one batch")
+        resident.play("idle",.0)
+        resident.advance(.08)
+        var a:Vector3=resident.spots[0]
+        var b:Vector3=resident.spots[1]
+        expect(a.distance_to(b)>.21 and absf(a.y-.016)<.001,who+" stands on the platform")
+        if DisplayServer.get_name()!="headless":
+            expect(a.is_equal_approx(marks.get_instance_transform(0).origin),"Rendered foot follows its ankle")
+        resident.position.y=.8
+        resident.hop=.8
+        resident.advance(.08)
+        expect(is_equal_approx((resident.transform*(resident.spots[1] as Vector3)).y,.016),who+" leaves the shadow behind")
+        expect(resident.alpha[0]<.01 and resident.alpha[2]>.06,who+" softens the shadow in the air")
+        resident.free()
+
 func run() -> void:
     for fps in [10,15,20,30,60,90,120,240]:landing(fps)
     acting()
     expression()
+    footprint()
     print("Animation: ",checks," checks, ",errors," issues.")
     quit(int(errors>0))

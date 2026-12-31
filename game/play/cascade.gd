@@ -4,8 +4,8 @@ extends Node3D
 const CLIFF:=preload("res://play/escarpment.gdshader")
 const WATER:=preload("res://play/cataract.gdshader")
 const SPRAY:=preload("res://play/spray.gdshader")
-const GRAY:=["746f78","7e7d84","77717b","928783","b4a597","999690"]
-const WARM:=["92786d","ab8d75","938680","beaa90","e5c396","c2a488"]
+const GRAY:=["616774","7b7974","716c77","91807b","ab967c","888783"]
+const WARM:=["975f55","b78266","966e64","cf9976","e0b889","ba9474"]
 var water:=ShaderMaterial.new()
 var veil:=ShaderMaterial.new()
 var crag:=ShaderMaterial.new()
@@ -32,7 +32,9 @@ func build(w:Dictionary,level:float,region:int,detail:int,route_seed:int,span:fl
     forward.y=.0
     forward=forward.normalized()
     var right:=forward.cross(Vector3.UP)
-    var plume:Vector3=w.center+right*(17.1+3.5*(span-1.))+forward*(8.4 if zone==1 else 9.8)
+    # The lower buttress projects up to 15 m towards the carriageway.
+    # Leave a verge even on the turn beyond the narrowest harbour bridge.
+    var plume:Vector3=w.center+right*(21.5+3.5*(span-1.))+forward*(8.4 if zone==1 else 9.8)
     plume.y=level
     var facing:=(-right-forward*1.18).normalized()
     transform=Transform3D(Basis.looking_at(-facing),plume)
@@ -42,17 +44,18 @@ func build(w:Dictionary,level:float,region:int,detail:int,route_seed:int,span:fl
     water.shader=WATER
     veil.shader=SPRAY
     crag.shader=CLIFF
-    if small:water.set_shader_parameter("pool",Color("5caaa5"))
+    if small:water.set_shader_parameter("pool",Color("288c86"))
+    if warm:water.set_shader_parameter("pool",Color("158fac"))
     rock.begin(Mesh.PRIMITIVE_TRIANGLES)
     stream.begin(Mesh.PRIMITIVE_TRIANGLES)
     mist.begin(Mesh.PRIMITIVE_TRIANGLES)
     _shelf()
-    _curtain(-width*.343,width*.48,1.16,ledge)
-    _curtain(-width*.742,width*.242,1.22,ledge-.134)
-    _curtain(-.015*width,width*.122,1.268,ledge-.07)
-    _curtain(.285*width,width*.46,1.036,ledge)
-    _curtain(.69*width,width*.246,1.459,ledge-.19)
-    _curtain(.897*width,width*.044,1.53,ledge-.38)
+    _curtain(-width*.33,width*.54,1.16,ledge)
+    _curtain(-width*.78,width*.21,1.22,ledge-.134)
+    _curtain(-.005*width,width*.13,1.32,ledge-.07)
+    _curtain(.38*width,width*.62,1.036,ledge)
+    _curtain(.775*width,width*.12,1.41,ledge-.26)
+    _curtain(.94*width,width*.04,1.53,ledge-.39)
     _patch()
     _make(rock,crag,"Gorge")
     _make(stream,water,"River")
@@ -82,24 +85,30 @@ func _triangle(a:Vector3,b:Vector3,c:Vector3,color:Color) -> void:
     rock.add_vertex(c)
 
 func _column(x:float,z:float,height:float,rx:float,rz:float,grass:=false) -> void:
-    var cuts:=8
+    var cuts:=8 if grass else 6
     var tint:=Color((WARM if warm else GRAY)[rng.randi_range(0,5)])
-    var topper:=Color("95a84e" if warm else "8c9d43") if grass else tint.lightened(.09)
-    var levels:=[-3.98,height*.29,height*.69,height-.62,height-.09,height]
-    var scale_at:=[1.12,1.154,1.06,.971,1.011,.87]
+    var topper:=Color("91ae54" if warm else "75a94c") if grass else tint.lightened(.1)
+    # The crags have two sloping ledges and a folded lip of moss. Pebbles
+    # at water level have no ledges, so the rings never turn inside out.
+    var levels:=[-3.98,height*.28,height*.42,height*.62,height*.84,height*.98,height]
+    var scale_at:=[1.1,1.13,.977,1.1,.86,.963,.76]
+    if not grass:
+        levels=[-3.98,height*.31,height*.86,height]
+        scale_at=[1.08,1.21,.94,.63]
     var rings:Array[PackedVector3Array]=[]
     var phase:=rng.randf_range(.0,.42)
-    var tilt:=rng.randf_range(-.19,.18)
-    var shift:=rng.randf_range(-.19,.1)
+    var tilt:=rng.randf_range(-.14,.15)
+    var shift:=rng.randf_range(-.15,.08)
     for j in levels.size():
         var ring:=PackedVector3Array()
         for i in cuts:
             var t:=phase+i*TAU/cuts
-            var radius:=float(scale_at[j])*rng.randf_range(.93,1.08)
-            var y:float=levels[j]+rng.randf_range(-.24,.24)
+            var radius:=float(scale_at[j])*rng.randf_range(.91,1.09)
+            var y:float=levels[j]+minf(height*.16,.49)*sin(t*2.+phase*5.)
             var v:=Vector3(x+radius*cos(t)*rx+y*tilt,y,z+radius*sin(t)*rz+y*shift)
             ring.append(v)
         rings.append(ring)
+    var top:=rings.size()-1
     for j in range(1,rings.size()):
         for i in cuts:
             var next:=(i+1)%cuts
@@ -107,10 +116,13 @@ func _column(x:float,z:float,height:float,rx:float,rz:float,grass:=false) -> voi
             var b:=rings[j-1][next]
             var c:=rings[j][next]
             var d:=rings[j][i]
-            var hue:=topper.darkened(.12) if j==5 and grass else tint.darkened(rng.randf_range(.0,.16))
+            var shade:=rng.randf_range(.0,.13)
+            var hue:=tint.darkened(shade+(.17 if j==3 and grass else 0.))
+            if j==top and grass:hue=topper.darkened(.17+shade)
+            elif j==top-1 and grass:hue=topper.darkened(.32+shade)
             _triangle(a,b,c,hue)
             _triangle(a,c,d,hue)
-            if j==5:_triangle(Vector3(x+height*tilt,height,z+height*shift),d,c,topper)
+            if j==top:_triangle(Vector3(x+height*tilt,height,z+height*shift),d,c,topper)
     if grass and rng.randf()<.53:
         var pt:=Vector3(x+height*tilt,height-.27,z+height*shift)
         var scale0:=rng.randf_range(.52,.91)
@@ -147,23 +159,29 @@ func _shelf()->void:
         if absf(x)<width*.74:z*=.62
         _column(x,z,radius*.91,radius*1.21,radius)
 
-func _ribbon(st:SurfaceTool,row:PackedVector3Array,prev:PackedVector3Array,v:float,step:float,foam:bool)->void:
-    var up:=Vector3.UP if foam else Vector3.BACK
-    for j in range(row.size()-1):
-        var at:=j+1
-        for item in [prev[j],row[j],prev[at],prev[at],row[j],row[at]]:
-            var uv:=Vector2(item.x,0.)
-            var u:=v if item==row[j] or item==row[at] else v-step
-            uv.y=item.z if foam else u*6.5
-            st.set_normal(up)
-            st.set_uv(uv)
-            st.set_color(Color(1. if foam else .0,clampf(u,.0,1.),.0,1.))
-            st.add_vertex(item)
+# The top surface bends from +Y to +Z as the water picks up speed.
+# Keep the winding facing out, so the ribbons take the sunlight.
+func _ribbon(row:PackedVector3Array,prev:PackedVector3Array,v:float,step:float,foam:bool)->void:
+    var width_index:=row.size()-1
+    for j in width_index:
+        for offset:Vector2i in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,
+                Vector2i.RIGHT,Vector2i.ONE,Vector2i.DOWN]:
+            var k:=j+offset.x
+            var points:=row if offset.y else prev
+            var p:=points[k]
+            var t:=v if offset.y else v-step
+            var edge:=float(k)/width_index
+            var across:=points[mini(width_index,k+1)]-points[maxi(0,k-1)]
+            var down:=row[k]-prev[k]
+            stream.set_normal(down.cross(across).normalized())
+            stream.set_uv(Vector2(p.x,p.z if foam else t))
+            stream.set_color(Color(1. if foam else .0,clampf(t,.0,1.),.0 if foam else edge))
+            stream.add_vertex(p)
 
 func _curtain(x:float,b:float,start:float,h:float)->void:
     var last:=PackedVector3Array()
-    var slices:=24
-    var sections:=maxi(3,ceili(b*2.2))
+    var slices:=21
+    var sections:=maxi(3,ceili(b*2.4))
     var ripple:=rng.randf_range(.07,.33)
     for k in range(-1,slices+1):
         var t:=float(k)/slices
@@ -172,13 +190,13 @@ func _curtain(x:float,b:float,start:float,h:float)->void:
             var u:=float(j)/sections
             var bx:=x+(u-.5)*b
             var side:=sin(bx*5.91+t*2.7)+.41*sin(bx*11.+t*7.9)
-            var xx:=bx+(u-.5)*b*t*.093+side*t*.077
+            var xx:=bx+(u-.5)*b*t*.139+side*t*.066
             var y:=h-maxf(.0,t*t)*(h+.56)+.036*side
-            var z:=start+t*(1.89+ripple)+.19*side
+            var z:=start+t*(2.12+ripple)+.146*side
             if k==-1:z=-4.62
             layer.append(Vector3(xx,y,z))
         if k>=0:
-            _ribbon(stream,layer,last,t,1./slices,false)
+            _ribbon(layer,last,t,1./slices,false)
         last=layer
 
 func _patch()->void:
@@ -191,8 +209,27 @@ func _patch()->void:
             var z:=1.27+t*(3.6+.51*sin(x*2.61)+.56*sin(x*4.97)+1.67*(1.-absf(x/width)))
             var y:=.03+.49*(1.-t)+.18*sin(x*9.14+t*2.14)*(1.-t)-.136*t*t
             row.append(Vector3(x,y,z))
-        if k>0:_ribbon(stream,row,prev,t,1./7.,true)
+        if k>0:_ribbon(row,prev,t,1./7.,true)
         prev=row
+
+    # Small tufts catch the light even where spray is disabled.
+    var tufts:=ceili(width*3.3)
+    for i in tufts:
+        var x:=lerpf(-width*.89,width*.89,float(i)/float(tufts-1))
+        var p:=Vector3(x,.26,rng.randf_range(3.52,4.34))
+        _tuft(p,rng.randf_range(.4,1.1))
+
+func _tuft(center:Vector3,radius:float)->void:
+    var top:=Vector3.UP
+    for i in 7:
+        var base:=Vector3.BACK.rotated(top,float(i)*TAU/7.)
+        var next:=Vector3.BACK.rotated(top,float(i+1)*TAU/7.)
+        for n:Vector3 in [base,top,next]:
+            var p:=center+n*Vector3(1.,.89,.97)*radius
+            stream.set_normal(n)
+            stream.set_uv(Vector2(p.x,p.z))
+            stream.set_color(Color(1.,.31,1.))
+            stream.add_vertex(p)
 
 func _spray(count:int)->void:
     for i in count:

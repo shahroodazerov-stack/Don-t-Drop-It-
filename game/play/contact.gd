@@ -10,6 +10,7 @@ var ink := ShaderMaterial.new()
 var soft := ShaderMaterial.new()
 var patches: Array[Dictionary] = []
 var deck := .0
+var sun_shadows:=true
 
 ## A single soft, shadowless patch for a free-standing actor or prop.
 static func footprint(span:Vector2,strength:float) -> MeshInstance3D:
@@ -54,8 +55,10 @@ func install(car:Rig,road:Course=null) -> void:
 
 func place(s:=0.,above:=.0,lit:=true) -> void:
     var air := smoothstep(.03,1.,above)
-    ink.set_shader_parameter("strength",(.69 if lit else .56)*(1.-air))
-    soft.set_shader_parameter("strength",(.38 if lit else .26)*(1.-air*.69))
+    var tyres:=(.69 if lit else .56) if sun_shadows else .84
+    ink.set_shader_parameter("strength",tyres*(1.-air))
+    var shade:=(.38 if lit else .26) if sun_shadows else (.57 if lit else .43)
+    soft.set_shader_parameter("strength",shade*(1.-air*.69))
     var travel := rig.global_basis.z
     travel.y=0.
     var axes := Basis.looking_at(-travel.normalized(),Vector3.UP)

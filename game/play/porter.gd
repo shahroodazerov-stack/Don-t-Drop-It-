@@ -22,6 +22,7 @@ var stepped:=false
 func _init(host:Node3D) -> void:
     hero=Actor.make("courier",3)
     host.add_child(hero)
+    hero.on_foot()
 
 ## Awnings and the bandstand roof keep the sun off faces. Give it back.
 static func lamp(host:Node3D,at:Vector3,energy:float) -> void:

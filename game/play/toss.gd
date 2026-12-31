@@ -73,7 +73,8 @@ func _host(load:Vector3,clip:String,mood:String,up:=0.) -> void:
     var host:=people.host
     var from:=Vector3(b.x-people.side*(people.span.x*.5+.5),0.,b.z+.35)
     if path.is_valid():from=rest+Vector3(0.,0.,near+.95)
-    host.position=from.lerp(Vector3(rest.x-people.side*.1,people.deck.y,b.z+near+.42),up)+Vector3.UP*.35*sin(up*PI)
+    host.hop=.35*sin(up*PI)
+    host.position=from.lerp(Vector3(rest.x-people.side*.1,people.deck.y,b.z+near+.42),up)+Vector3.UP*host.hop
     var way:Vector3=load-host.position
     # Watching the load, but never with their back to you.
     host.rotation.y=lerp_angle(atan2(way.x,way.z),_viewer(),.45)
@@ -106,7 +107,8 @@ func _launch(t:float) -> Transform3D:
         p=_arc(b,a,u)
         pose=stand.slerp(truck,over(u,.15,.9))
     var at:=Vector3(b.x,feet,b.z-near-lerpf(.40,.62,over(t,.88,1.02)))
-    at.y+=_hop(t,1.12,STOMP,.95)
+    hero.hop=_hop(t,1.12,STOMP,.95)
+    at.y+=hero.hop
     _hero(at,lerp_angle(0.,_viewer(),over(t,.90,1.08)*(1.-over(t,1.72,1.9)*.55)+over(t,2.3,2.5)*.55))
     if t<.16:hero.play("idle",.1)
     elif t<.88:hero.play("heave",.08,.7)
@@ -117,7 +119,9 @@ func _launch(t:float) -> Transform3D:
     hero.mood="Happy" if t<.2 else ("Grit" if t<STOMP+.1 else ("Wide" if t<land() else "Cheer"))
     _shove(over(t,.16,.30)*(1.-over(t,.84,.92)))
     _host(b if t<STOMP else p,"idle" if t<1. else ("gasp" if t<land()+.1 else "cheer"),"Happy" if t<1. else ("Gasp" if t<land()+.1 else "Cheer"))
-    people.host.position.y+=_hop(t,STOMP,STOMP+.34,.30)
+    var leap:=_hop(t,STOMP,STOMP+.34,.30)
+    people.host.hop+=leap
+    people.host.position.y+=leap
     return Transform3D(pose,p)
 
 func _shove(weight:float) -> void:
@@ -154,14 +158,17 @@ func _enter(t:float,from:float,act:Callable) -> Transform3D:
 func _crash_people(t:float,p:Vector3,feet:float,late:float) -> void:
     var hero:=people.hero
     var back:=over(t,.42,.80)
-    _hero(Vector3(rest.x-people.side*.1,feet+_hop(t,.42,.80,.18)+_hop(t,CATCH,CATCH+.46,.55),b.z-near-lerpf(.35,.45,back)),
+    hero.hop=_hop(t,.42,.80,.18)+_hop(t,CATCH,CATCH+.46,.55)
+    _hero(Vector3(rest.x-people.side*.1,feet+hero.hop,b.z-near-lerpf(.35,.45,back)),
         lerp_angle(people.side*PI*.42,_viewer(),over(t,CATCH+.42,CATCH+.72)))
     if t<.3:hero.play("shoo",.1)
     elif t<CATCH+.5:hero.play("gasp",.08)
     else:hero.play("dust",.12)
     hero.mood="Happy" if t<.3 else ("Gasp" if t<CATCH+.5 else "Cheer")
     _host(p,"idle" if t<POP else ("gasp" if t<CATCH+.5 else "cheer"),"Happy" if t<POP else ("Gasp" if t<CATCH+.5 else "Cheer"),over(t,CATCH+.62,CATCH+.98))
-    people.host.position.y+=_hop(t,CATCH,CATCH+.40,.42)
+    var leap:=_hop(t,CATCH,CATCH+.40,.42)
+    people.host.hop+=leap
+    people.host.position.y+=leap
 
 func out(t:float) -> Transform3D:
     if heavy:return _launch(t)
@@ -231,7 +238,8 @@ func inside(t:float) -> Transform3D:
     _hero(Vector3(b.x+dither*.13+sway*.30,feet,b.z)-Vector3(way*side*(half+.24)*lower,0.,0.),lerp_angle(side*PI*.5*(1.-2.*lower if indoors else 1.),_viewer(),.3*over(t,CATCH,1.3)*(1.-lower)))
     # A skip round to the front, so the load never hides the celebration.
     var skip:=over(t,DOWN+late+.12,DOWN+late+.42)
-    hero.position=hero.position.lerp(Vector3(rest.x-side*.1,feet,b.z-near-.45),skip)+Vector3.UP*.30*sin(skip*PI)
+    hero.hop=.30*sin(skip*PI)
+    hero.position=hero.position.lerp(Vector3(rest.x-side*.1,feet,b.z-near-.45),skip)+Vector3.UP*hero.hop
     if t>DOWN+late+.1:hero.rotation.y=lerp_angle(way*side*PI*.5,_viewer(),over(t,DOWN+late+.1,DOWN+late+.36))
     if t<.56:hero.play("gasp" if t>.12 else "idle",.1)
     elif t<1.62:hero.play("snatch",.07)

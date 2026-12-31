@@ -3,22 +3,28 @@
 extends RefCounted
 
 const ROCK:=preload("res://play/ridgeline.gdshader")
+const Handmade:=preload("res://inspection/handmade.gd")
 # Stone at the foot, high faces, cap, cap height.
 const CARD := [
-    ["18465b","417590","e5f4f8",61.],
+    ["295270","4b7894","92afb9",57.],
     ["324e63","766583","ecc4af",81.],
     ["3b6778","75a5b3","b6c8be",88.],
-    ["234568","548abd","edf5ff",51.],
+    ["335271","618cba","cbe1ef",53.],
     ["8a4043","b8694c","ebb978",66.],
     ["49456f","816987","d2acaa",87.],
     ["623e5d","905471","f29d73",76.]
 ]
-const BASE := [30.,35.,18.,43.,20.,25.,26.]
-const HEIGHT := [73.,72.,63.,92.,70.,49.,73.]
+const BASE := [22.,35.,18.,43.,20.,25.,26.]
+const HEIGHT := [63.,72.,63.,92.,70.,49.,73.]
 const ALPS := [
     [.0,.06,.28,.24,.51,.67,.99,.88,.63,.44,.56,.39,.21,.13],
     [.0,.15,.32,.69,.81,.63,.49,.62,.79,.96,.58,.51,.30,.12],
     [.0,.21,.29,.68,.71,.83,.91,.72,.65,.35,.23,.31,.19,.14]
+]
+const DOWNS := [
+    [.0,.15,.31,.45,.53,.47,.57,.69,.93,.94,.87,.74,.58,.46,.29,.16],
+    [.0,.24,.35,.53,.69,.71,.87,.90,.81,.67,.64,.47,.51,.35,.22,.11],
+    [.0,.15,.36,.50,.61,.67,.83,.82,.73,.59,.44,.31,.41,.39,.25,.12]
 ]
 const MESA := [
     [.0,.15,.20,.29,.78,.86,.93,.92,.90,.86,.42,.33,.31,.14],
@@ -32,8 +38,8 @@ var palette:Array[Color]=[]
 func build(zone:int,seed_value:int,area:Rect2,shore:Callable,sea:float)->MeshInstance3D:
     rng.seed=seed_value+812
     for i in 3:palette.append(Color(CARD[zone][i]))
-    var deck:Array=MESA if zone in [4,6] else ALPS
-    var count:=11 if zone in [3,4,6] else 13
+    var deck:Array=MESA if zone in [4,6] else (DOWNS if zone in [0,2,5] else ALPS)
+    var count:=10 if zone in [0,2,5] else 11
     var start:=rng.randf()*TAU
     var sections:Array[PackedVector3Array]=[]
     for k in count:
@@ -52,7 +58,7 @@ func build(zone:int,seed_value:int,area:Rect2,shore:Callable,sea:float)->MeshIns
                 var p:=area.get_center()+at
                 var survey:Array=shore.call(Vector3(p.x,0.,p.y))
                 top=lerpf(top,sea-10.,smoothstep(-70.,32.,survey[2]))
-            var cap:float=CARD[zone][3]+rng.randf_range(-10.,13.)
+            var cap:float=CARD[zone][3]+rng.randf_range(-9.,9.)
             var folded:=dir*rng.randf_range(51.,79.)
             var base:=-25.
             var ankle:=at-folded
@@ -80,6 +86,7 @@ func build(zone:int,seed_value:int,area:Rect2,shore:Callable,sea:float)->MeshIns
     wall.extra_cull_margin=area.size.length()*.5
     var material:=ShaderMaterial.new()
     material.shader=ROCK
+    material.set_shader_parameter("fabric",Handmade.shade("yarn"))
     wall.material_override=material
     wall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     return wall
@@ -88,7 +95,7 @@ func _fold(a:Vector3,b:Vector3,c:Vector3,ink:Color)->void:
     var normal:=(c-a).cross(b-a).normalized()
     if normal.length_squared()<.9:return
     tool.set_normal(normal)
-    tool.set_color(ink.darkened(rng.randf_range(.0,.14)))
+    tool.set_color(ink.darkened(rng.randf_range(.0,.08)))
     tool.add_vertex(a)
     tool.add_vertex(b)
     tool.add_vertex(c)

@@ -51,6 +51,7 @@ func run() -> void:
         var other:=trial(hz)
         expect(absi(base.x-other.x)<=2,"Same burst density at %d Hz"%hz)
         expect(absi(base.y-other.y)<=2,"Same slide density at %d Hz"%hz)
+    pavement()
     tracks()
     ballistic()
     j.free()
@@ -127,6 +128,26 @@ func tracks() -> void:
     wake.reset()
     move_wheels(start,.0)
     expect(wake.strokes.size()==before and wake.marks.visible_instance_count==0,"Clean start")
+
+func pavement() -> void:
+    var d:=j.d
+    d.tire_slip=1.
+    d.twist.boost=.95
+    d.twist.slide=.0
+    wake.reset()
+    wake.emitted=0
+    for step in 30:wake.tick(1./30.)
+    expect(not wake.emitted,"No tyre smoke on a clean straight")
+    d.drift=.11
+    for step in 15:wake.tick(1./30.)
+    expect(wake.emitted>0,"Drift on tarmac leaves smoke")
+    d.drift=.0
+    show.draw(.15,true)
+    expect(show.streaks.visible_instance_count>1,"A boost trails wind")
+    wake.emitted=0
+    for step in 15:show.draw(1./30.,false)
+    expect(not wake.emitted and show.streaks.visible_instance_count<=1 and not show.burn,"No boost trails or flames on the parked truck")
+    d.twist.boost=.0
 
 func ballistic() -> void:
     j.d.skidding=false

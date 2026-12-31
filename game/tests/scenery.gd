@@ -55,6 +55,38 @@ func inspect_all(s:Scenery)->void:
         worst=maxf(worst,ratio)
         expect(ratio<.09,"silhouette %d changed %.3f of diagonal"%[id,ratio])
 
+# Two distant chapels share a surface. The second roof must index its own
+# walls, and the columns under the bell must survive the distance cut.
+func check_village(s:Scenery) -> void:
+    var village:=preload("res://play/distance_view.gd").new()
+    village.scenery=s
+    var id:=1270
+    var source:=s.get_shape(id)
+    village.pots[Vector2i(id,0)]=[Transform3D.IDENTITY,Transform3D(Basis.IDENTITY,Vector3.RIGHT*48.)]
+    village._scatter()
+    if village.get_child_count()!=1 or not source:
+        expect(false,"one sector for two buildings")
+        village.free()
+        return
+    var joined:MeshInstance3D=village.get_child(0)
+    var data:=joined.mesh.surface_get_arrays(0)
+    var points:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+    var faces:PackedInt32Array=data[Mesh.ARRAY_INDEX]
+    var count:=source.surface_get_array_len(0)
+    expect(points.size()==count*2 and not faces.is_empty(),"indexed village")
+    var half:=faces.size()/2
+    var paired:=true
+    for i in half:
+        if faces[i]<0 or faces[i]>=count or faces[i]+count!=faces[i+half]:paired=false
+    expect(paired,"separate building indices")
+    var top:=source.get_aabb().end.y
+    var supports:=false
+    for i in half:
+        var y:=points[faces[i]].y
+        if y>top*.62 and y<top*.78:supports=true
+    expect(supports,"bell tower")
+    village.free()
+
 func check_yard() -> void:
     var sky:=preload("res://play/weather.gd").new()
     root.add_child(sky)
@@ -84,7 +116,9 @@ func run()->void:
     check_yard()
     for quality in 3:
         var s:=Scenery.new(db,quality)
-        if quality==1:inspect_all(s)
+        if quality==1:
+            inspect_all(s)
+            check_village(s)
         var resident:=db.instance(1066)
         resident.position=Vector3(8.,3.,-1.)
         root.add_child(resident)

@@ -6,7 +6,9 @@ const Library := preload("res://inspection/library.gd")
 const Scenery := preload("res://play/scenery.gd")
 const CELL := 13.
 const REACH := 400. ## how far the hills run past the road
-const COARSE := 3.6 ## how rough a level of detail may be, as Godot scores it
+# Coarser levels can drop the window piers and belfry beneath a roof.
+const COARSE:=1.86
+const STEEPLE:=1.22
 const EDGE := 60. ## the near ground is still whole here
 # Per district: how high the hills stand and how broad they roll.
 const HILLS := [26.,34.,30.,30.,11.,18.,15.]
@@ -50,7 +52,7 @@ var level := PackedFloat32Array()
 var off := PackedFloat32Array()
 var pots := {}
 var shapes := {}
-var loose := {}
+var indexed := {}
 
 ## area is the floor plan of the near ground's middle line.
 func setup(district: int, seed_value: int, shed: Scenery, soil: Material, area: Rect2, where: Callable, sea := -INF, turn := 0) -> void:
@@ -255,45 +257,40 @@ func _home(id: int, p: Vector2, size: float) -> void:
     for corner in [Vector2(-6,-6),Vector2(6,-6),Vector2(-6,6),Vector2(6,6)]: foot=minf(foot,_at(p+corner).x)
     _add(id,p,atan2(road.x,road.y)+rng.randf_range(-.5,.5),Vector3.ONE*size,_at(p).x-foot)
 
-## A distant shape as loose triangles, at the coarsest level that still reads from here.
-## Places, normals and colours, ready to be joined with its neighbours.
-func _loose(id: int) -> Array:
-    if loose.has(id): return loose[id]
-    var shape := scenery.get_shape(id)
-    var out := []
+## Keep the authored vertex normals and indices. Expanding these into
+## loose triangles would feed duplicate positions and paint to the GPU.
+func _indexed(id:int) -> Array:
+    if indexed.has(id):return indexed[id]
+    var shape:=scenery.get_shape(id)
+    var out:=[]
     if shape:
-        var from := shape.surface_get_arrays(0)
-        var index: PackedInt32Array = from[Mesh.ARRAY_INDEX]
-        for lod: Dictionary in RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[]):
-            if float(lod.edge_length)>COARSE: break
-            var bytes: PackedByteArray = lod.index_data
-            if from[Mesh.ARRAY_VERTEX].size()>65536: index=bytes.to_int32_array()
+        var source:=shape.surface_get_arrays(0)
+        var indices:PackedInt32Array=source[Mesh.ARRAY_INDEX]
+        var threshold:=STEEPLE if id>=1270 else COARSE
+        var bytes:=PackedByteArray()
+        for lod:Dictionary in RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[]):
+            if float(lod.edge_length)>threshold:break
+            bytes=lod.index_data
+        if not bytes.is_empty():
+            if source[Mesh.ARRAY_VERTEX].size()>65536:indices=bytes.to_int32_array()
             else:
-                index=PackedInt32Array()
-                index.resize(bytes.size()/2)
-                for n in index.size(): index[n]=bytes.decode_u16(n*2)
-        var points := PackedVector3Array()
-        var normals := PackedVector3Array()
-        var paint := PackedColorArray()
-        points.resize(index.size())
-        normals.resize(index.size())
-        paint.resize(index.size())
-        for n in index.size():
-            points[n]=from[Mesh.ARRAY_VERTEX][index[n]]
-            normals[n]=from[Mesh.ARRAY_NORMAL][index[n]]
-            paint[n]=from[Mesh.ARRAY_COLOR][index[n]]
-        out=[points,normals,paint,shape.surface_get_material(0)]
-    loose[id]=out
+                indices=PackedInt32Array()
+                indices.resize(bytes.size()/2)
+                for n in indices.size():indices[n]=bytes.decode_u16(n*2)
+        out=[source[Mesh.ARRAY_VERTEX],source[Mesh.ARRAY_NORMAL],source[Mesh.ARRAY_COLOR],shape.surface_get_material(0),indices]
+    indexed[id]=out
     return out
 
 func _scatter() -> void:
     # Everything with a one-surface distant shape is joined into one mesh to a side.
     var sides := {}
     for key: Vector2i in pots.keys():
-        var part := _loose(key.x)
+        var part := _indexed(key.x)
         if not part: continue
-        var side: Array = sides.get_or_add(key.y,[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),part[3]])
+        var side: Array = sides.get_or_add(key.y,[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),part[3],PackedInt32Array()])
         for pose: Transform3D in pots[key]:
+            var offset:int=side[0].size()
+            for index:int in part[4]:side[4].append(index+offset)
             side[0].append_array(pose*part[0])
             side[1].append_array(Transform3D(pose.basis.orthonormalized(),Vector3.ZERO)*part[1])
             side[2].append_array(part[2])
@@ -304,13 +301,14 @@ func _scatter() -> void:
         arrays[Mesh.ARRAY_VERTEX]=side[0]
         arrays[Mesh.ARRAY_NORMAL]=side[1]
         arrays[Mesh.ARRAY_COLOR]=side[2]
+        arrays[Mesh.ARRAY_INDEX]=side[4]
         var town := MeshInstance3D.new()
         town.mesh=ArrayMesh.new()
         town.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
         town.mesh.surface_set_material(0,side[3])
         town.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         add_child(town)
-    loose.clear()
+    indexed.clear()
     for key: Vector2i in pots:
         if not shapes.has(key.x):shapes[key.x]=scenery.parts(key.x)
         for part in shapes[key.x]:

@@ -42,6 +42,8 @@ var zone := 0
 var garage := false
 var quality := 2
 var weather_clock := 0.
+var sunlight_energy:=0.
+var ambient_energy:=0.
 
 func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -> void:
     zone=district
@@ -121,6 +123,8 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     fill.light_color=Color("efc0d5") if dark else (Color("d9e9ff") if sunset else Color("fff3dc"))
     fill.light_specular=.32
     fill.basis=Basis.looking_at(Vector3(sunlight.x,-.51,sunlight.z).normalized())
+    sunlight_energy=sun.light_energy
+    ambient_energy=env.ambient_light_energy
     configure(quality)
 
 func _attach_sky() -> void:
@@ -132,6 +136,11 @@ func _attach_sky() -> void:
 
 func configure(mode:int) -> void:
     quality=mode
+    # GLES lights with a shadow map are drawn in a separate pass. Keep the
+    # unshadowed path close to that value without raising the sky or the HUD.
+    var direct:=mode==0 and not garage
+    sun.light_energy=sunlight_energy*(1.82 if direct else 1.)
+    env.ambient_light_energy=ambient_energy*(1.36 if direct else 1.)
     sun.shadow_enabled=mode>0
     sun.directional_shadow_max_distance=20. if garage else (48. if mode>1 else 31.)
     sun.directional_shadow_split_1=.39 if garage else .312

@@ -2,6 +2,7 @@
 ## Positions are local to the dance floor. The pair and the 3D toppers
 ## keep the same left/right order. Times are relative to the handoff.
 extends RefCounted
+const Contact:=preload("res://play/contact.gd")
 const Actor:=preload("res://play/actor.gd")
 const Motion:=preload("res://inspection/motion.gd")
 const Library:=preload("res://inspection/library.gd")
@@ -16,9 +17,13 @@ func install(model:Node3D,source:Library,side:float) ->void:
     db=source
     parked_angle=24.*side
     floor_y=float(db.assets[1271].anchors.Dance[1])
+    var base:=Contact.footprint(Vector2.ONE*2.65,.46)
+    site.add_child(base)
+    base.position=Vector3(0.,floor_y+.011,-1.996)
     for who in ["groom","bride"]:
         var guest:=Actor.make(who,couple.size()+5)
         site.add_child(guest)
+        guest.on_foot()
         couple.append(guest)
     pose(.0,.0,.0)
 

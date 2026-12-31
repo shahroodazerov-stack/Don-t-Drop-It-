@@ -193,6 +193,7 @@ func prepare() -> bool:
             end.visible=not end.blocks_road() and not end.occludes_chase()
             contact=_attach(Contact.new())
             contact.install(rig,route)
+            contact.sun_shadows=sky.sun.shadow_enabled
             effects=_attach(Effects.new())
             effects.install(d,rig,camera,detail)
             if d.twist:
@@ -223,6 +224,7 @@ func options() -> void:
     camera.mode=int(profile.prefs.camera)
     camera.comfort=float(profile.prefs.shake)
     sky.configure(profile.prefs.graphics)
+    if contact:contact.sun_shadows=sky.sun.shadow_enabled
     sky.env.fog_enabled=profile.prefs.mist
     if d and phase<PARK and not training:d.steering_assist=profile.prefs.assist
 

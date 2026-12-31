@@ -13,6 +13,8 @@ const HEIGHT:=1.85
 static var library:AnimationLibrary
 var who:="" ## a name in WHO or a resident's number
 var body:Skeleton3D
+var soles:MultiMesh
+var hop:=0. ## extra height scripted by a bouncing dock, relative to the deck
 var face:MeshInstance3D
 var player:AnimationPlayer
 var mood:="Basis"
@@ -79,6 +81,53 @@ func _build(seed0:int) -> void:
     player.seek(_rng.randf()*2.)
     advance(0.)
 
+## A pair of footprints follows the ankles and a broader spot softens the
+## gap between them. Just for people at the counter. The cast inside the cab,
+## distant crowds and the little figures on the cake never pay for these.
+func on_foot() -> void:
+    if soles or not _bones.has("Foot_L") or not _bones.has("Foot_R"):return
+    var plane:=PlaneMesh.new()
+    plane.size=Vector2.ONE
+    var ink:=ShaderMaterial.new()
+    ink.shader=preload("res://play/contact.gdshader")
+    ink.set_shader_parameter("strength",1.)
+    plane.material=ink
+    soles=MultiMesh.new()
+    soles.transform_format=MultiMesh.TRANSFORM_3D
+    soles.mesh=plane
+    soles.use_colors=true
+    soles.instance_count=3
+    var marks:=MultiMeshInstance3D.new()
+    marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    marks.multimesh=soles
+    add_child(marks)
+    _footsteps()
+
+func _footsteps() -> void:
+    if not is_visible_in_tree():return
+    var frame:=global_transform.affine_inverse()*body.global_transform
+    var up:=INF
+    var middle:=Vector3.ZERO
+    for i in 2:
+        var foot:=frame*body.get_bone_global_pose(_bones.Foot_L if i==0 else _bones.Foot_R)
+        var p:=foot.origin
+        var lift:=maxf(.0,p.y-.125+hop)
+        up=minf(lift,up)
+        p.y=.016-hop
+        p.z+=.047
+        middle+=p*.5
+        var air:=smoothstep(.0,.24,lift)
+        var size:=Vector3(.41,1.,.55)*(1.+air*.4)
+        _footfall(i,p,size,.58*(1.-air))
+    var softness:=smoothstep(.0,1.3,up)
+    var span:=Vector3(1.21,1.,.85) if who=="bride" else Vector3(1.03,1.,.72)
+    middle.y-=.003
+    _footfall(2,middle,span*(1.+softness*.29),lerpf(.27,.092,softness))
+
+func _footfall(i:int,at:Vector3,size:Vector3,opacity:float) -> void:
+    soles.set_instance_transform(i,Transform3D(Basis.from_scale(size),at))
+    soles.set_instance_color(i,Color(1.,1.,1.,opacity))
+
 func play(clip:String,blend:=.18,speed:=1.) -> void:
     if player.current_animation==clip or player.assigned_animation==clip and clip not in LOOPS:
         player.speed_scale=speed
@@ -122,6 +171,7 @@ func advance(dt:float) -> void:
     for tag:String in reaches:
         if reaches[tag][1]>.001:_solve(tag,_soft.transform.affine_inverse()*reaches[tag][0],reaches[tag][1])
     _expression(dt)
+    if soles:_footsteps()
 
 ## Clay gives. The whole figure stretches on the way up, squashes on landing and
 ## tips against every start and stop, on top of whatever the clip is doing.

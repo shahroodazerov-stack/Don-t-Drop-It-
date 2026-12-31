@@ -202,7 +202,9 @@ func _road_dust(age:float) -> void:
     var d := drive
     if d.airborne or absf(d.v)<1.2 or d.s+rig.front>=d.target or d.state!=Drive.RUNNING and not d.skidding: return
     var dirt := d.surface==&"gravel" or d.offroad
-    var loose := (d.braking and absf(d.v)>4.) or d.tire_slip>.37 or absf(d.drift)>.07
+    # tire_slip is the available grip coefficient. Only a genuine slide,
+    # hard stop or locked wheels should throw smoke on a dry paved road.
+    var loose := d.skidding or (d.braking and d.longitudinal< -4.6 and absf(d.v)>4.) or absf(d.drift)>.07
     var wetness := wet or snow
     if not (dirt or loose or wetness or d.surface==&"ice"): return
     var behind:Vector3=-d.frame.basis.z*signf(d.v)

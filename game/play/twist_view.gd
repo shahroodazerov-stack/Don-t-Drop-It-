@@ -251,7 +251,7 @@ func _tokens() -> void:
     coins.visible_instance_count=visible_count
     coin_shade.visible_instance_count=spots
 
-func _shine(dt:float) -> void:
+func _shine(dt:float,driving:bool) -> void:
     _tokens()
     for p in pads.size():
         if sprung[p]>1.:continue
@@ -259,7 +259,10 @@ func _shine(dt:float) -> void:
         # Pushed flat, then a wobble back to rest.
         var give:=-.55*exp(-5.*sprung[p])*cos(sprung[p]*30.)
         pads[p].transform=d.route.frame(t.pads[p].s,t.pads[p].x).scaled_local(Vector3(1.05-give*.2,.62*(1.+give),1.05-give*.2))
-    burn=move_toward(burn,1. if t.boost>0. else 0.,dt*(7. if t.boost>0. else 2.5))
+    # The simulation holds its finish-line state during the handoff. Let
+    # the last wind streaks die away and keep the parked exhaust quiet.
+    var lit:=driving and t.boost>0.
+    burn=move_toward(burn,1. if lit else 0.,dt*(7. if lit else 2.5))
     var motion:=effects.camera.comfort
     var gust_count:=int(gusts.size()*burn*lerpf(.35,1.,motion)) if motion>0. else 0
     streaks.visible_instance_count=maxi(1,gust_count)
@@ -273,7 +276,7 @@ func _shine(dt:float) -> void:
         var size:=burn*smoothstep(-9.,-4.8,local.z)*(1.-smoothstep(9.,19.,local.z))
         var axes:=d.frame.basis*Basis(Vector3.BACK,signf(local.x)*.45)
         streaks.set_instance_transform(k,Transform3D(axes.scaled_local(Vector3(size,1.,2.35*size)),d.frame*local))
-    if t.boost>0.:
+    if lit:
         var count:=effects.pulses(dt,76. if effects.level==0 else 120.)
         for n in count:_flame(1.,dt*float(n)/count)
 
@@ -813,7 +816,7 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
-    _shine(dt)
+    _shine(dt,driving)
     _spilt(dt)
     if driving:_sparks(dt)
     for b in loose:
