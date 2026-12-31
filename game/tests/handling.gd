@@ -72,7 +72,12 @@ func slides() -> void:
 
     var d:=bend()
     steer(d,6,1.)
-    steer(d,75)
+    var ready:=[]
+    for n in 75:
+        steer(d,1)
+        for e in d.requests:
+            if e[0]=="slide_ready":ready.append(e[1])
+    expect(ready==[1,2],"each kick gives one cue as it becomes available")
     expect(d.sliding and d.twist.slide>d.twist.LONG,"a long slide fits the first bend at full lock")
     steer(d,1,.0,.0)
     expect(d.twist.kick>.5 and not d.sliding,"straightening up releases the long kick immediately")
@@ -100,6 +105,97 @@ func slides() -> void:
     crash.twist._bust()
     steer(crash,1,.0,.0)
     expect(not crash.twist.kick and not crash.twist.slide,"a crash cancels a wound-up slide")
+
+func at_board() -> Drive:
+    var d:=make(board.orders[0])
+    var pad:=d.twist.pads[0]
+    d.steering_assist=Drive.MANUAL
+    d.s=pad.s-.55
+    d.x=pad.x
+    d.v=15.
+    d._pose(DT,true)
+    for n in 4:
+        d.requests.clear()
+        d.tick(DT,1.,.0,.0)
+        if d.jumping:break
+    return d
+
+func flights() -> void:
+    var left:=at_board()
+    var right:=at_board()
+    expect(left.jumping and right.jumping,"the first board launches both trucks")
+    steer(left,7,.0,-1.)
+    steer(right,7)
+    expect(right.frame.basis.z.y>.07 and right.lift>.4,"the nose rises on takeoff")
+    steer(left,15,.0,-1.)
+    steer(right,15)
+    expect(right.lift>.9 and left.drift<-.04 and right.drift>.04,"turn in the air to set up the landing")
+    steer(left,15,.0,.0)
+    steer(right,15,.0,.0)
+    expect(right.frame.basis.z.y<-.07 and right.lift>.3,"the nose comes down before landing")
+    expect(absf(left.x-right.x)<.01 and absf(left.s-right.s)<.01,"steering in the air preserves the flight path")
+    expect(absf(left.lateral)<.05 and absf(right.lateral)<.05,"airborne tyres cannot tip the cargo")
+    for n in 15:
+        if not right.airborne:break
+        steer(left,1,.0,.0)
+        steer(right,1,.0,.0)
+    expect(not right.airborne and not right.jumping and right.air_time>.65,"touch down once, with the wheels on the road")
+    expect(left.yaw<-.04 and right.yaw>.04,"the tyres take the prepared line on landing")
+
+    # The second board used to lie directly under a truck clearing this hill.
+    var crest:=make(board.orders[0])
+    var pads:=crest.twist.pads
+    expect(pads.size()>=2,"two boards on the cake route")
+    if pads.size()<2:return
+    pads[0].hit=true
+    crest.s=crest.route.start+125.
+    crest.v=17.
+    crest.x=pads[1].x
+    crest._pose(DT,true)
+    var cleared:=false
+    var launched:=false
+    for n in 180:
+        crest.requests.clear()
+        crest.tick(DT,1.,.0,.0)
+        if crest.lift>.4 and not pads[1].hit:cleared=true
+        if pads[1].hit:
+            launched=crest.jumping
+            break
+    expect(cleared and launched,"clear the hill and still hit the second board")
+    crest.again()
+    expect(not crest.airborne and not crest.jumping,"no launch carried into a retry")
+
+func fish() -> void:
+    var d:=make(board.orders[16])
+    var t:=d.twist
+    var marker:=t.leaps[0]
+    d.v=10.
+    d.s=marker+.18
+    d.delta_s=.2
+    t._fish(DT)
+    expect(not t.leap.is_empty(),"a fish leaps even on the inside of a bend")
+    t.leap={}
+    d.s=marker-.04
+    d.v=-2.
+    t._fish(DT)
+    d.s=marker+.02
+    d.v=4.
+    t._fish(DT)
+    expect(t.leap.is_empty(),"backing up cannot earn a second catch")
+    d.again()
+    d.s=marker+.02
+    d.v=4.
+    t.boost=.5
+    t._fish(DT)
+    expect(t.leap.is_empty(),"a boost protects the fish")
+    t.boost=0.
+    t._fish(DT)
+    expect(t.leap.is_empty(),"no delayed leap when the boost ends")
+    d.again()
+    d.s=marker+.02
+    d.v=4.
+    t._fish(DT)
+    expect(not t.leap.is_empty(),"the same fish can leap on a retry")
 
 func rules() -> void:
     var chase:=make(board.orders[3])
@@ -131,6 +227,8 @@ func _init() -> void:
     expect(retired().get_ref()==null,"leaving a delivery must release its route")
     reset()
     slides()
+    flights()
+    fish()
     rules()
     print("Handling ",checks," checks, ",issues," failures.")
     quit(1 if issues else 0)

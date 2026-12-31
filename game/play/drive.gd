@@ -14,6 +14,7 @@ const ESCORT := 3
 const TRAINING := 0
 const CLASSIC := 1
 const MANUAL := 2
+const GRAVITY := 15.25 ## metres per second squared
 const BRAKE_TAP := .26 ## seconds to release the brake for a slide
 const SLIDE_RADIUS := 32. ## metres, before camber, grip and steering assist
 ## Dips in each kind of road: metres apart and how hard they knock the springs. They
@@ -43,6 +44,7 @@ var speed_limit := 17.
 var lateral := .0
 var longitudinal := .0
 var airborne := false
+var jumping := false ## a launch or a high crest, beyond a momentary hop
 var ride_y := .0
 var bump := .0
 var lift := .0
@@ -413,19 +415,25 @@ func _turn(dt:float,grip:bool) -> void:
     var max_yaw := minf(1.48, (13.2*damp+1.82)/maxf(2.5,speed))
     var limited := clampf(request,-max_yaw,max_yaw)
     yaw_speed = lerpf(yaw_speed, limited,1.-exp(-steering_dt*(7.8*damp+2.3)))
-    var measured := v*yaw_speed
+    # A wheel turned above the road changes the attitude of the truck.
+    # The centre of gravity keeps going where it was headed at takeoff.
+    var world_turn:=0. if jumping else yaw_speed
+    var measured := v*world_turn
     lateral = lerpf(lateral,measured,1.-exp(-13.*dt))
     var force := (wind - camber*2.65)*speed_scale
     var slide := (measured-request*v)*.073
     if airborne: slide=0.
-    if twist:
+    if jumping:
+        drift=lerpf(drift,clampf(yaw_speed*.42,-.36,.36),1.-exp(-dt*2.4))
+    elif twist:
         # The tail steps out when the truck is thrown at a bend, and catches again.
         var loose := smoothstep(5.2,10.,absf(measured))*signf(measured)*(0. if airborne else .3)
         if sliding: loose = .47*sliding
         drift = lerpf(drift,loose,1.-exp(-dt*(5. if absf(loose)>absf(drift) else 7.5)))
-    side_speed = lerpf(side_speed,force*.33+slide,1.-exp(-dt*5.5*damp))
+    if jumping:side_speed+=wind*dt*.33
+    else:side_speed=lerpf(side_speed,force*.33+slide,1.-exp(-dt*5.5*damp))
     var ds := v*cos(yaw)/maxf(.58,1.-x*road_turn)
-    var change := (yaw_speed-ds*road_turn)*dt
+    var change := (world_turn-ds*road_turn)*dt
     yaw = clampf(yaw+change,-1.135,1.135)
     if speed<.42 and steering_assist != MANUAL: yaw=move_toward(yaw,0.,dt*.14)
     var dx := v*sin(yaw)+side_speed
@@ -467,6 +475,23 @@ func _turn(dt:float,grip:bool) -> void:
         if absf(v)>11. and not barrier and grace<=0.:
             load_state.damage(.14*dt,"hurt")
 
+func launch(impulse:float,lane:float) -> void:
+    # Align a guided driver at the springboard. Once the wheels leave it,
+    # the truck follows one clean arc, even if the driver turns in mid-air.
+    if steering_assist!=MANUAL:
+        var flight:=2.*impulse/GRAVITY
+        var aim:=route.at(s+maxf(5.,v*flight),lane*.55)-route.at(s,x)
+        var line:=route.tangent(s,2.)
+        var target_angle:=Vector2(line.x,line.z).angle_to(Vector2(aim.x,aim.z))
+        var guide:=.93 if steering_assist==TRAINING else .62
+        var turn:=clampf((target_angle-yaw)*guide,-.21,.21)
+        yaw+=turn
+        drift-=turn
+    airborne=true
+    jumping=true
+    air_time=0.
+    zrate+=impulse
+
 func _pose(dt: float, reset: bool) -> void:
     var a := s+axles.x*cos(yaw)
     var b := s+axles.y*cos(yaw)
@@ -496,6 +521,7 @@ func _pose(dt: float, reset: bool) -> void:
         lean_rate = 0.
         pitch_rate = 0.
         airborne = false
+        jumping = false
         air_time = 0.
         old_y = center
     var ground_rate := clampf((center-old_y)/dt,-6.,6.)
@@ -511,14 +537,26 @@ func _pose(dt: float, reset: bool) -> void:
             zrate = lerpf(zrate,ground_rate,1.-exp(-dt*36.))
             ride_y = center
     if airborne:
-        zrate -= dt*15.25
+        zrate -= dt*GRAVITY
         ride_y += zrate*dt
         lift = maxf(0.,ride_y-center)
         air_time += dt
+        if lift>.25 and twist and not tune.articulated and not setup.trailer:jumping=true
         if ride_y<=center:
-            impact = minf(.95,maxf(.0,ground_rate-zrate)*.117)
+            var closing:=maxf(.0,ground_rate-zrate)
+            impact=minf(.95,closing*.117)
+            if jumping:
+                # The tyres catch in the direction the chassis is pointing.
+                # More compression gives them more grip. Transfer the twist
+                # into the path without snapping the truck's visible heading.
+                var grip_angle:=atan(.44*closing*tire_slip/maxf(2.,absf(v)))
+                var catch_angle:=clampf(drift*.72,-grip_angle,grip_angle)
+                var caught_yaw:=clampf(yaw+catch_angle,-1.135,1.135)
+                drift-=caught_yaw-yaw
+                yaw=caught_yaw
             if air_time>.088: emit("land",impact)
             airborne=false
+            jumping=false
             ride_y=center
             zrate = ground_rate
             lift=.0
@@ -552,7 +590,16 @@ func _pose(dt: float, reset: bool) -> void:
     nose_axis.y = 0.
     nose_axis = nose_axis.normalized().rotated(Vector3.UP,-yaw-drift)
     var basis := Basis.looking_at(nose_axis,Vector3.UP,true)
-    basis = basis*Basis(Vector3.RIGHT,-atan(incline))*Basis(Vector3.BACK,atan(camber))
+    var bank:=camber
+    if jumping:
+        # Follow the arc with the whole chassis, easing back to the road's
+        # attitude near takeoff and landing so the wheels never pop.
+        var clearance:=smoothstep(.0,.55,lift)
+        incline=lerpf(incline,clampf(zrate*.032,-.11,.14),clearance)
+        bank=lerpf(bank,-drift*.21,clearance)
+        slope*=1.-clearance
+        camber*=1.-clearance
+    basis = basis*Basis(Vector3.RIGHT,-atan(incline))*Basis(Vector3.BACK,atan(bank))
     frame = Transform3D(basis,pos)
     if int(setup.trailer)>0:
         var away := 10.8 if setup.trailer==90 else 3.2

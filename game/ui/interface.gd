@@ -1,6 +1,6 @@
 ## The main CanvasLayer. Buttons are authored on their visible surfaces.
 ## No invisible input layer can survive a page change.
-extends "res://ui/twist.gd"
+extends "res://ui/receipt.gd"
 var render_error:=""
 var toast:=""
 var toast_tint:=PINE
@@ -13,6 +13,12 @@ var log_frames:=[]
 var hovered_tip:=""
 var fx:=[]
 var flash:=.0
+
+func new_sheet(key:String,primary:="") -> void:
+    var resume_cut:=view=="photo" and key in ["paid","crash"]
+    super(key,primary)
+    fx.clear()
+    if resume_cut and host.journey:age=host.journey.seconds
 
 func tick(dt:float) -> void:
     step_ui(dt)
@@ -108,7 +114,7 @@ func _draw() -> void:
     drive_buttons.clear()
     hint=""
     shown_frames+=1
-    if not visible:return
+    if not visible or host.hide_ui:return
     match view:
         "splash":_splash()
         "opening":_opening()
@@ -153,12 +159,7 @@ func _draw() -> void:
         if bit.gold:coin(p,11.*u)
         else:star(p,12.*u,FOAM,GOLD,.091,4)
     if not host.drag:tooltip()
-    if toast:
-        var y:=h-143. if view not in ["ticket","shop","fleet","drive","paid"] else 157.
-        var at:=Vector2(mid,y-24.*(1.-smoothstep(.0,.27,ttl)))
-        var width:=clampf(measure(toast,23,true)+76.,163.,w-80.)
-        board(Rect2(at-Vector2(width*.5,24.),Vector2(width,48.)),18.,toast_tint,toast_tint.darkened(.37),4.)
-        text_at(toast,at,22,IVORY,.5,width-35.,true)
+    if toast:_toast()
     if host.journey and view in ["loading","drive"] and host.journey.veil()>.0:
         shade(host.journey.veil(),COCOA)
     if veil>.0:shade(veil,BLACK)
@@ -168,3 +169,21 @@ func _draw() -> void:
         var ram:=int(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.)
         var draws:=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
         hint_line("%d FPS   •   %d draws   •   %d MiB"%[fps,draws,ram],Vector2(mid,23.))
+
+## A trophy choice should leave the customer's note and the stage clear.
+func _toast() -> void:
+    var y:=h-143. if view not in ["ticket","shop","fleet","drive"] else 157.
+    var at:=Vector2(mid,y)
+    var available:=w-80.
+    if view=="paid":
+        var left:=maxf(w*.052,46.)+475.
+        var right:=w-345.
+        at=Vector2((left+right)*.5,65.)
+        available=right-left
+    at.y-=18.*(1.-smoothstep(.0,.27,ttl))
+    var width:=clampf(measure(toast,22,true)+48.,163.,available)
+    var wrapped:=measure(toast,22,true)>width-31.
+    var size:=Vector2(width,72. if wrapped else 48.)
+    board(Rect2(at-size*.5,size),18.,toast_tint,toast_tint.darkened(.37),4.)
+    if wrapped:paragraph(toast,at-Vector2(0.,12.),width-28.,21,IVORY,.5)
+    else:text_at(toast,at,22,IVORY,.5,width-31.,true)

@@ -90,8 +90,12 @@ func target_at(pos:Vector2) -> String:
             if gap<best:
                 best=gap
                 outside=tag
-    if not result or (view=="crash" and result=="again" and outside):return outside
-    return result
+    if result:return result
+    if outside:return outside
+    # Preserve a real button for directional navigation while any empty
+    # patch of road, including the last pedal position, can start a retry.
+    if view=="crash" and "again" in buttons and whole().has_point(pos):return "again"
+    return ""
 
 func pointer(p:Vector2) -> void:
     point=p

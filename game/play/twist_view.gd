@@ -288,13 +288,13 @@ func _flame(size:=1.,age:=.0) -> void:
 ## The rear wheels throw blue sparks, turning gold and then orange.
 func _sparks(dt:float) -> void:
     if t.slide<.35 or d.airborne:return
-    var hue:=Color("ff8a24") if t.slide>Twist.LONG else (Color("ffe36b") if t.slide>Twist.SHORT else Color("7fdcff"))
+    var hue:=Color("ff8a24") if t.slide>=Twist.LONG else (Color("ffe36b") if t.slide>=Twist.SHORT else Color("7fdcff"))
     var count:=effects.pulses(dt,32. if effects.level==0 else 52.)
     for n in count:
         var back:=d.v*dt*float(n)/count*.55
         for side in [-1.,1.]:
             effects._bit(d.frame*Vector3(side*d.axles.z,.12,d.axles.y-back),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
-                rng.randf_range(.12,.26)*(1.4 if t.slide>Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
+                rng.randf_range(.12,.26)*(1.4 if t.slide>=Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
 
 func _scatter() -> void:
     spill_from=_tank()

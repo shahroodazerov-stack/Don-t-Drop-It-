@@ -445,6 +445,7 @@ func _event(key:String,data) -> void:
         "bust","lose":bindings.rumble(.8,.25)
         "kick","whoosh","charged":bindings.rumble(.28,.08)
         "bank":bindings.rumble(.2,.06)
+        "slide_ready":bindings.rumble(.16 if data==1 else .22,.052 if data==1 else .078)
         "stamp":bindings.rumble(.18,.041)
         "coin":bindings.rumble(.07,.02)
         "ramp","smash":bindings.rumble(.5,.12)

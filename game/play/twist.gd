@@ -101,6 +101,7 @@ var tip := 0.
 var best_s := 0. ## furthest point of any attempt, for the flag
 var tries := 0
 var leaps: Array[float] = []
+var next_leap := 0
 var leap := {}
 var hay: Array[Dictionary] = []
 var goose := -INF
@@ -191,10 +192,17 @@ func _trampolines() -> void:
     if kind in ["bear","fish"] or d.route.wide or d.tune.articulated or int(d.setup.trailer)>0 or d.setup.truck in [13,24]:return
     var a:float=d.route.start+62.
     while a<d.route.finish-45.:
-        if _open_road(a-6.,a+20.):
+        if _open_road(a-6.,a+20.) and _approach(a):
             pads.append({"s":a,"x":LANE*.55*(1. if pads.size()%2 else -1.),"hit":false})
             a+=85.
         else:a+=3.
+
+## Give a fast truck room to land after a steep crest. Otherwise it
+## sails right over the board even when the driver is on its line.
+func _approach(s:float) -> bool:
+    for i in 5:
+        if d.route.grade(s-i*3.)<-.32:return false
+    return true
 
 func _open_road(from:float,to:float) -> bool:
     for stop in d.route.stops:
@@ -243,7 +251,7 @@ func _coins() -> void:
             var up:=0.
             if over and s>over.s:
                 var t:float=(s-over.s)/12.
-                up=maxf(0.,LAUNCH*t-7.6*t*t)
+                up=maxf(0.,LAUNCH*t-.5*d.GRAVITY*t*t)
             if _blocked(s,x):break
             row.append({"s":s,"x":x,"up":up,"line":lines.size(),"hit":false})
         if row.size()>4:
@@ -306,6 +314,7 @@ func _restock() -> void:
         coin.hit=false
         lines[coin.line]+=1
     next_coin=0
+    next_leap=0
     streak=0
 
 ## Over the line and straight back to the first metre, a little faster every time.
@@ -487,10 +496,7 @@ func _bounce() -> void:
         if pad.hit or d.s<pad.s-.3:continue
         pad.hit=true
         if absf(d.x-pad.x)>PAD+d.width*.25 or d.v<4. or d.airborne:continue
-        d.airborne=true
-        d.air_time=0.
-        d.zrate+=LAUNCH
-        d.pitch_rate+=.5
+        d.launch(LAUNCH,pad.x)
         d.emit("ramp",pad)
 
 func _collect() -> void:
@@ -565,11 +571,15 @@ func _tricks(dt:float) -> void:
     if not d.airborne:chain_left-=dt
     if chain and chain_left<=0.:bank()
     kick=maxf(0.,kick-dt)
-    if d.sliding and not d.airborne:slide+=dt
+    if d.sliding and not d.airborne:
+        var before:=slide
+        slide+=dt
+        if before<SHORT and slide>=SHORT:d.emit("slide_ready",1)
+        if before<LONG and slide>=LONG:d.emit("slide_ready",2)
     else:
         # Straightening up lets the wound-up wheels go.
-        if slide>SHORT and d.slide_exit and not d.airborne:
-            var long:=slide>LONG
+        if slide>=SHORT and d.slide_exit and not d.airborne:
+            var long:=slide>=LONG
             kick=.6 if long else .3
             pay(7. if long else 3.,"Long slide" if long else "Nice slide")
             d.emit("kick",2 if long else 1)
@@ -603,15 +613,18 @@ func _bear(l,dt:float) -> void:
     else:l.heat=maxf(0.,l.heat-dt*.2)
 
 func _fish(dt:float) -> void:
+    # Advance each marker once, including those passed under a boost.
+    # On a bend the route distance can differ from speed times the step.
+    var crossed:=false
+    while next_leap<leaps.size() and d.s>=leaps[next_leap]:
+        next_leap+=1
+        crossed=true
     if leap.is_empty():
-        if leaps.is_empty() or boost>0.:return
-        for i in leaps.size():
-            # Each spot fires once, on the tick that crosses it.
-            if d.s>=leaps[i] and d.s-d.v*dt<leaps[i] and d.v>1.:
-                var way:=-1. if d.x>.35 else (1. if d.x< -.35 else (1. if rng.randf()>.5 else -1.))
-                var land:float=clampf(d.x+way*rng.randf_range(1.35,1.9),-LANE,LANE)
-                leap={"who":left-1,"s0":d.s,"x0":d.x,"s":d.s+maxf(d.v,5.)*FLIGHT,"x":land,"t":0.}
-                d.emit("leap",leap)
+        if not crossed or boost>0. or d.v<=1.:return
+        var way:=-1. if d.x>.35 else (1. if d.x< -.35 else (1. if rng.randf()>.5 else -1.))
+        var land:float=clampf(d.x+way*rng.randf_range(1.35,1.9),-LANE,LANE)
+        leap={"who":left-1,"s0":d.s,"x0":d.x,"s":d.s+maxf(d.v,5.)*FLIGHT,"x":land,"t":0.}
+        d.emit("leap",leap)
         return
     leap.t+=dt
     if leap.t<FLIGHT:return

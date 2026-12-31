@@ -274,17 +274,6 @@ func _goal_card() -> void:
     text_at(goal_note,p+Vector2(57.-width*.5,0.),24,IVORY,.0,width-140.)
     text_at("+%d"%Profile.Missions.FEE,p+Vector2(width*.5-22.,0.),24,BUTTER,1.,70.)
 
-func _rank_up() -> void:
-    if rank_bonus<=0 or rank_time>3.6:return
-    var u:=smoothstep(.0,.25,rank_time)-smoothstep(3.3,3.6,rank_time)
-    var p:=Vector2(mid,h*.5)
-    shade(.45*u)
-    turn(p,-.035,maxf(.01,u*(1.+.25*maxf(.0,1.-rank_time*3.))))
-    star(Vector2(0.,-122.),74.,SUN,Color("e08a21"),.07)
-    ribbon(Vector2(0.,-30.),430.,"Rank %d!"%(host.profile.missions.rank+1),RED,46)
-    text_at("Every tip x%.1f   •   +%d coins"%[host.profile.missions.multiplier(),rank_bonus],Vector2(0.,46.),29,IVORY,.5,600.,false,9,COCOA)
-    begin_print()
-
 func _briefing(t:Rules,seconds:float) -> void:
     var motion:=float(host.profile.prefs.shake)
     var u:=1.-smoothstep(1.25,1.75,seconds)
@@ -522,87 +511,3 @@ func _booster(t:Rules) -> void:
         text_at("Queued" if t.wanted else "Boost",p+Vector2(0.,21.),24,TARMAC,.5,r*1.55)
         if not touch and charged:badge(p-Vector2(0.,r+38.),host.key_name("brace"),"",124.,TARMAC,BUTTER,24)
     else:symbol("flame",p,r*.56,IVORY if t.fuel else Color("91a5b8"),INK)
-
-func _crash() -> void:
-    var t:=_rules()
-    if not t:
-        super()
-        return
-    var d:Drive=host.journey.d
-    # Anywhere on the screen goes again, so the thumb never has to look for it.
-    register("again",whole())
-    fade(true,.28,.41)
-    fade(false,.33,.6)
-    var said:=d.load_state.broken
-    if not said:said=Rules.words(d.job,"lost")[2]
-    var pop:=1.+.12*(1.-smoothstep(.0,.22,age))
-    ribbon(Vector2(mid,124.),minf(820.,measure(said,42)*pop+130.),said,RUST,roundi(42.*pop))
-    var short:=maxi(1,roundi(d.route.finish-d.lost_at))
-    var record:=t.tries==0 or d.lost_at>t.best_s+1.
-    var line1:="%d m from the door"%short
-    if t.at_stake>=20. and not t.rush:line1+="   •   %d coins gone"%roundi(t.at_stake)
-    if t.rush:
-        record=host.rush_pay.beaten
-        line1="%s   •   best %d   •   +%d coins"%["1 drop" if t.laps==1 else "%d drops"%t.laps,host.profile.rush.best,host.rush_pay.cash]
-        _goals(Vector2(28.,h-240.),290.)
-    if record and (t.tries>0 or t.rush):line1="New best!  "+line1
-    text_at(line1,Vector2(mid,h-190.),36,SUN if line1.begins_with("New") else IVORY,.5,w-80.,false,7,COCOA)
-    _road_line(d,t)
-    var beat:=1.+.03*sin(age*6.)*float(host.profile.prefs.shake)
-    var p:=Vector2(mid,h-104.)
-    var size:=Vector2(330.,84.)*beat
-    board(Rect2(p-size*.5,size),26.,YOLK,GOLD,6.)
-    symbol("again",p-Vector2(108.,1.),24.,COCOA,YOLK)
-    text_at("Go again",p+Vector2(24.,0.),38,COCOA,.5,220.)
-    if not host.touch():text_at(host.key_name("gas"),p+Vector2(0.,58.),19,IVORY,.5,200.,true,4,COCOA)
-    round_button("home",Vector2(w-57.,59.),"home","Garage",29.)
-    _rank_up()
-
-func _payment() -> void:
-    var t:=_rules()
-    if not t:
-        super()
-        return
-    var j:Journey=host.journey
-    var result:=j.stats
-    var purse:=j.earnings
-    var peak:=float(host.profile.prefs.shake)
-    fade(true,.132,.32)
-    fade(false,.168,.47)
-    var size:=Vector2(451.,560.)
-    var pos:=Vector2(maxf(w*.052,46.)-(1.-smoothstep(.0,.36,age))*117.*peak,cy-size.y*.5)
-    var center:=pos+Vector2(size.x*.5,0.)
-    board(Rect2(pos,size),25.,FOAM,CRUST,7.)
-    ribbon(center+Vector2(0.,24.),402.,"Delivered!",PINE,36)
-    for i in 3:
-        var u:=clampf((age-.19-.202*i)/.25,.0,1.)
-        var p:=center+Vector2((i-1)*112.,132.)
-        var radius:=52. if i==1 else 45.
-        star(p,radius,BISCUIT,CRUST,.091)
-        if i<int(result.stars) and u>.0:
-            radius*=smoothstep(.0,.48,u)*(1.+.18*sin(u*PI)*peak)
-            star(p+Vector2(.0,4.),radius,GOLD,UMBER,.074)
-            star(p,radius,SUN,Color("e08a21"),.063)
-    var plate:=Rect2(center+Vector2(-150.,200.),Vector2(300.,66.))
-    soft(plate,20.,COCOA)
-    _things(t,plate.position+Vector2(64.,33.),19.,86.,t.left)
-    paragraph("“"+str(result.line)+"”",center+Vector2(0.,298.),390.,24,UMBER,.5)
-    dash(pos+Vector2(27.,352.),pos+Vector2(424.,352.),CRUST,2.,7.)
-    var old:=int(purse.old_tip)
-    var beaten:=int(result.tip)>old
-    coin(pos+Vector2(72.,404.),26.)
-    text_at("Tip",pos+Vector2(112.,386.),18,UMBER,.0,90.,true)
-    text_at(str(roundi(int(result.tip)*smoothstep(.5,1.3,age))),pos+Vector2(112.,414.),40,COCOA,.0,140.)
-    if old==0:text_at("Beat it next time",pos+Vector2(408.,404.),21,PINE,1.,190.,true)
-    elif beaten:badge(pos+Vector2(330.,404.),"New best","star",160.,PINE)
-    else:text_at("Best  %d"%old,pos+Vector2(408.,404.),26,UMBER,1.,190.)
-    # Whatever is left undone gets the big button.
-    var perfect:=int(result.stars)==3
-    chip("retry",pos+Vector2(118.,500.),Vector2(182.,70.),"Again","again",FOAM if perfect else YOLK,COCOA,28)
-    chip("next",pos+Vector2(320.,500.),Vector2(202.,70.),"Next job","right",YOLK if perfect else FOAM,COCOA,28)
-    round_button("photo",Vector2(w-57.,59.),"photo","Photo mode")
-    chip("home",Vector2(w-110.,h-59.),Vector2(172.,55.),"Garage","home",FOAM,COCOA,25)
-    if age>.9 and rank_bonus<=0:_goals(Vector2(w-346.+(1.-smoothstep(.9,1.15,age))*380.*peak,h-318.))
-    if int(result.get("finale",0))>=20:badge(Vector2(w-185.,128.),"Big finish x2   +%d"%result.finale,"star",290.,FLAME)
-    if purse.get("daily",0)>0:badge(Vector2(w-185.,h-342.),"Daily order  +%d"%purse.daily,"star",270.,RUST)
-    _rank_up()

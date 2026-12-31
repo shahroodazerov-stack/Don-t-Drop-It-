@@ -26,6 +26,7 @@ func run() -> void:
         await options()
         for key in [0,3,5]:
             await drive(key)
+        await rewards()
     print("Interface ",checks," checks, ",errors," failures.")
     game.mix.stop_all()
     game.free()
@@ -67,6 +68,7 @@ func drive(id:int) -> void:
         advance(.3)
         touch(0,"gas",false)
         expect(game.journey.started and d.v>.0,kind+" touch launch")
+    if id==0:await recovery()
     game.home()
 
 func frames() -> void:
@@ -117,3 +119,70 @@ func tap(tag:String) -> void:
         event.position=point
         event.pressed=pressed
         game._input(event)
+
+## Any empty patch restarts a dropped load. A repeated spill offers a
+## lighter assist for this run without taking over the next delivery.
+func recovery() -> void:
+    var j:=game.journey
+    var saved:int=game.profile.prefs.assist
+    for i in 4:
+        if i:
+            await draw()
+            touch(0,"gas",true)
+            advance(.15)
+            touch(0,"gas",false)
+        j.d.fail("Broken cake")
+        advance(3.4)
+        await draw()
+        if not expect(game.view=="crash","spill "+str(i)):return
+        expect(game.ui.target_at(game.ui.home)=="again","open road retries")
+        expect(("guidance" in game.ui.buttons)==(i==2),"offer Training only on the third spill")
+        if i==0:
+            tap("photo")
+            await draw()
+            expect(game.view=="photo","inspect the spill")
+            tap("back")
+            await draw()
+            expect(game.view=="crash","return to recovery")
+        if i==2:
+            game.ui.focus_item("again")
+            key(KEY_LEFT)
+            expect(game.ui.focus_default()=="guidance","navigate to Training")
+            tap("guidance")
+            expect(j.training and j.d.steering_assist==j.d.TRAINING,"softer steering on retry")
+            expect(game.profile.prefs.assist==saved,"saved steering unchanged")
+        else:tap("again")
+        if not expect(game.view=="drive" and j.d.twist.left==3,"full load after retry"):return
+
+func rewards() -> void:
+    game.activate_order(0,"garage",true)
+    advance(.8)
+    var j:=game.journey
+    var before:=game.profile.coins
+    j.skip()
+    game.pilot=Hand.new("sharp",0)
+    for frame in 1200:
+        game._process(.1)
+        if j.phase!=Journey.DRIVING:break
+    game.pilot=null
+    if not expect(j.phase==Journey.PARK,"finish the cake run"):return
+    j.skip()
+    j.skip()
+    advance(1.5)
+    await draw()
+    if not expect(game.view=="paid" and not j.earnings.prizes.is_empty(),"earned a keepsake"):return
+    var earned:=game.profile.coins
+    expect(earned-before==game.ui._take_home(j.earnings),"receipt includes all goal fees")
+    var item:=int(j.earnings.prizes.back())
+    tap("prize."+str(item))
+    expect(game.profile.podium==item,"show the new trophy in the garage")
+    expect(game.ui.focus_default()=="next","keep the next delivery one action away")
+    tap("photo")
+    expect(game.ui.fx.is_empty(),"no receipt effects in a photo")
+    await draw()
+    tap("back")
+    await draw()
+    expect(game.view=="paid" and game.ui.age>1.,"the receipt stays open after a photo")
+    expect(game.profile.coins==earned,"trophies and photos do not pay twice")
+    tap("next")
+    expect(game.view=="ticket" and game.order_id==game.profile.selected,"advance to the next job")
