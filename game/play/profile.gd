@@ -4,6 +4,7 @@
 extends RefCounted
 const Garage := preload("res://play/depot.gd")
 const Board := preload("res://play/dispatch.gd")
+const Missions := preload("res://play/missions.gd")
 const DEFAULTS := {
     "Master":.9, "Vehicle":.88,"Music":.79,"Environment":.92,"Effects":.92,"Interface":.81,
     "guide":true, "assist":1,"shake":.65,"graphics":1,"fullscreen":false,
@@ -24,6 +25,11 @@ var scores := {}
 var photos := {}
 var safari:=preload("res://play/fieldbook.gd").new()
 var pace := {}
+var missions := Missions.new()
+## The last day an order of the day was finished, and how many days in a row.
+var daily := {"day":0,"streak":0}
+## Best number of drops and best tip in one rush, today and ever.
+var rush := {"day":0,"today":0,"best":0,"tip":0}
 var keys := {}
 var selected := 0
 var km := .0
@@ -94,6 +100,17 @@ func _load(location: String) -> bool:
     safari.restore(cfg.get_value("valley","wildlife",{}))
     pace={}
     keys={}
+    missions.restore(cfg.get_value("valley","missions",{}))
+    daily={"day":0,"streak":0}
+    var habit=cfg.get_value("valley","daily",{})
+    if habit is Dictionary:
+        for field in daily:
+            if habit.get(field) is int:daily[field]=maxi(0,habit[field])
+    rush={"day":0,"today":0,"best":0,"tip":0}
+    var records=cfg.get_value("valley","rush",{})
+    if records is Dictionary:
+        for field in rush:
+            if records.get(field) is int:rush[field]=maxi(0,records[field])
     for slot: String in prefs:
         var value = cfg.get_value("options",slot,prefs[slot])
         if typeof(value) == typeof(prefs[slot]) and (not value is float or is_finite(value)):
@@ -145,7 +162,8 @@ func save() -> bool:
     if path.is_empty(): return true
     var cfg := ConfigFile.new()
     var saved := {"version":VERSION,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
-        "km":km,"scores":scores,"pace":pace,"photos":photos,"wildlife":safari.seen,"podium":podium,"chain":best_chain}
+        "km":km,"scores":scores,"pace":pace,"photos":photos,"wildlife":safari.seen,"podium":podium,"chain":best_chain,
+        "missions":missions.saved(),"daily":daily,"rush":rush}
     for key in saved: cfg.set_value("valley",key,saved[key])
     for key in prefs: cfg.set_value("options",key,prefs[key])
     for key in build: cfg.set_value("garage",key,build[key])
@@ -170,6 +188,42 @@ func save() -> bool:
         return false
     save_problem = ""
     return true
+
+## Days since 1970 on the player's own calendar.
+static func today() -> int:
+    return floori(Time.get_unix_time_from_datetime_dict(Time.get_date_dict_from_system())/86400.)
+
+## The same freight order for everybody on the same day.
+static func daily_order(day := today()) -> int:
+    return 1210+posmod(day*67+29,180)
+
+func daily_done() -> bool:
+    return daily.day==today()
+
+## The streak a finish today would make.
+func daily_streak() -> int:
+    if daily_done(): return daily.streak
+    return daily.streak+1 if daily.day==today()-1 else 1
+
+func daily_bonus() -> int:
+    return 100+50*mini(daily_streak(),7)
+
+## A different road and load every day, the same for everybody.
+const RUSH := [0,3000,3002,3004,3003,3001]
+static func rush_order(day := today()) -> int:
+    return RUSH[posmod(day,RUSH.size())]
+
+func rush_today() -> int:
+    return rush.today if rush.day==today() else 0
+
+## A rush always ends with a spill, so the pay is for how far it got.
+func record_rush(drops: int, tip: int) -> Dictionary:
+    var beaten: bool = drops>rush.best
+    var pay := roundi(tip*missions.multiplier()*.5)
+    coins += pay
+    rush = {"day":today(),"today":maxi(rush_today(),drops),"best":maxi(rush.best,drops),"tip":maxi(rush.tip,tip)}
+    save()
+    return {"cash":pay,"beaten":beaten}
 
 func medals(key: int) -> int:
     return int(scores.get(key,{}).get("stars",0))
@@ -242,8 +296,13 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var first := int(old.runs) == 0
     var fresh := float(result.time) < float(old.time)
     var gold := int(result.stars)
-    var reward := int(round(float(job.pay) * (1. if first else .37))) + (int(result.tip) if result.has("tip") else int(result.picked)*8) + 45*maxi(0,gold-before)
+    var reward := int(round(float(job.pay) * (1. if first else .37))) + (roundi(int(result.tip)*missions.multiplier()) if result.has("tip") else int(result.picked)*8) + 45*maxi(0,gold-before)
     reward+=int(result.get("greeting",0))
+    var bonus := 0
+    if key==daily_order() and not daily_done():
+        bonus = daily_bonus()
+        reward += bonus
+        daily = {"day":today(),"streak":daily_streak()}
     var prizes_new := []
     coins += reward
     km += float(result.distance) * .001
@@ -264,4 +323,4 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key < 1000 or key >= 3000:
         selected = next_order(key)
     save()
-    return {"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending}
+    return {"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
