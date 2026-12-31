@@ -261,7 +261,9 @@ func check_inputs() -> void:
 class Hand extends "res://tests/player.gd":
     var counter:=0
     var grip:=false
-    func read(d,dt:=5./60.) -> void:super(d,dt)
+    func read(d,dt:=5./60.) -> void:
+        super(d,dt)
+        grip=fire
 
 func complete(id:int) -> void:
     var key_tag:="%03d"%id

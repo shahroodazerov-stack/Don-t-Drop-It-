@@ -204,7 +204,7 @@ func _pile(t:Rules,fear:float) -> void:
         text_at(note_text,Vector2.ZERO if not note_safe else at,roundi(56.*(1.+.3*maxf(.0,1.-u*7.)) if not note_safe else lerpf(54.,30.,smoothstep(.12,.55,u))),
             trim(Color("ff5a3c") if not note_safe else SUN,alpha),.5,600.,false,14,trim(COCOA,alpha))
         begin_print()
-    if t.chain<1 or t.worth()<1 or not note_safe and note_time<.4:return
+    if t.chain<1 or t.worth()<1 or note_time<.4:return
     var shake:=float(host.profile.prefs.shake)*fear*Vector2(sin(age*61.),cos(age*53.))*6.
     p+=shake
     var hot:=float(t.chain)/Rules.TOP
