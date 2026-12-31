@@ -1,0 +1,139 @@
+"""Turn Godot's Web export into a site that streams its pack in small parts.
+
+    godot --headless --path game --export-release Web
+    python authoring/web.py build/Web
+
+authoring/web/first.txt lists what a new player meets, in order. Resources up to
+its blank line make the garage and load before the game starts. The rest of the
+career follows and downloads ahead of the player. Everything else downloads when
+the game first reads it. A stale list only makes loading slower. To renew it:
+
+    godot --headless --verbose --path game --fixed-fps 30 \\
+        -s res://tests/playthrough.gd -- sharp 420 > one.log
+    godot --headless --verbose --path game \\
+        -s res://tests/game.gd -- --qa - career fast > two.log
+    python authoring/web.py trace one.log two.log
+"""
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+import sys
+
+HERE = Path(__file__).resolve().parent / "web"
+BYTES = 512 * 1024
+HEADER = 104
+IMPORTED = ".godot/imported/"
+
+
+def require(valid, message):
+    if not valid:
+        raise SystemExit(message)
+
+
+def original(name):
+    """.godot/imported/0475_rope_coil.glb-440045aa....scn is 0475_rope_coil.glb"""
+    return re.sub(r"-[0-9a-f]{32}\..*$", "", name.removeprefix(IMPORTED))
+
+
+def trace(*logs):
+    """List what Godot loaded in its --verbose logs, in order. A gap follows the garage."""
+    # Headless Godot skips the material pictures, but every model wears one.
+    names = dict.fromkeys(sorted(path.name for path in (HERE.parents[1] / "game/materials").glob("*.png")), True)
+    garage = None
+    for log in logs:
+        for line in Path(log).read_text(errors="replace").splitlines():
+            if match := re.match(r"Loading resource: res://(" + re.escape(IMPORTED) + r"\S+)", line):
+                names[original(match[1])] = True
+            elif garage is None and re.match(r"[\d.]+ opening", line):
+                garage = len(names)
+    require(garage, "The first log should be from tests/playthrough.gd")
+    names = list(names)
+    (HERE / "first.txt").write_text("\n".join(names[:garage] + [""] + names[garage:]) + "\n")
+
+
+def reorder(data, garage, career):
+    """Rewrite a Godot PCK v4 in the order it is needed. Returns the pack and where both lists end."""
+    head = data[:40]
+    magic, version, _, _, _, flags, base, directory = struct.unpack("<4s5IQQ", head)
+    require((magic, version, flags) == (b"GDPC", 4, 2), "Expected a plain Godot PCK v4")
+    at = directory
+    count, = struct.unpack_from("<I", data, at)
+    at += 4
+    files = {}
+    for _ in range(count):
+        length, = struct.unpack_from("<I", data, at)
+        name = data[at + 4:at + 4 + length]
+        at += 4 + length
+        files[name.rstrip(b"\0").decode()] = (name, *struct.unpack_from("<QQ16sI", data, at))
+        at += 36
+    rank = {name: i for i, name in enumerate(garage + career)}
+
+    def place(name):
+        if not name.startswith(IMPORTED):
+            # Scripts, settings and small sidecars are needed all over the game.
+            return -1, name
+        return rank.get(original(name), len(rank)), name
+
+    # The directory follows the header, because Godot reads it on startup.
+    size = 4 + sum(4 + len(record[0]) + 36 for record in files.values())
+    start_of_files = HEADER + size + -(HEADER + size) % 32
+    body = bytearray(start_of_files)
+    records = bytearray(struct.pack("<I", count))
+    seen = {}
+    ends = {}
+    for name in sorted(files, key=place):
+        raw, start, length, digest, flag = files[name]
+        if (digest, length) not in seen:
+            body += bytes(-len(body) % 32)
+            seen[digest, length] = len(body) - start_of_files
+            body += data[base + start:base + start + length]
+        for key, limit in (("first", len(garage)), ("career", len(rank))):
+            if place(name)[0] < limit:
+                ends[key] = -(-len(body) // BYTES)
+        records += struct.pack("<I", len(raw)) + raw + struct.pack("<QQ16sI", seen[digest, length], length, digest, flag)
+    body[:HEADER] = data[:HEADER]
+    struct.pack_into("<QQ", body, 24, start_of_files, HEADER)
+    body[HEADER:HEADER + size] = records
+    return bytes(body), ends
+
+
+def patch(path, *changes):
+    text = path.read_text()
+    for old, new in changes:
+        require(text.count(old) == 1, f"{path.name} no longer has exactly one: {old}")
+        text = text.replace(old, new)
+    path.write_text(text)
+
+
+def build(site):
+    garage, career = [part.split() for part in (HERE / "first.txt").read_text().split("\n\n")]
+    source = site / "index.pck"
+    data, ends = reorder(source.read_bytes(), garage, career)
+    folder = site / "pack"
+    folder.mkdir()
+    parts = []
+    for at in range(0, len(data), BYTES):
+        part = data[at:at + BYTES]
+        # Named by content, so a browser never mixes parts of two versions.
+        parts.append(hashlib.sha256(part).hexdigest()[:16])
+        (folder / f"{parts[-1]}.bin").write_bytes(part)
+    index = {"size": len(data), "bytes": BYTES, **ends, "parts": parts}
+    (site / "pack.json").write_text(json.dumps(index))
+    (site / "pack.js").write_text((HERE / "pack.js").read_text())
+    source.unlink()
+    patch(site / "index.js",
+          ('Module["copyToFS"]=GodotFS.copy_to_fs;', 'Module["copyToFS"]=GodotFS.copy_to_fs;Module["FS"]=FS;'),
+          ("this.preloadFile(pack, pack),", "Pack.open(preloader),"),
+          ("for (const file of preloader.preloadedFiles) {",
+           "Pack.mount(me.rtenv['FS'], me.config.mainPack || `${me.config.executable}.pck`);\n\t\t\t\t\t\tfor (const file of preloader.preloadedFiles) {"))
+    patch(site / "index.html", ('<script src="index.js"></script>', '<script src="pack.js"></script>\n\t\t<script src="index.js"></script>'))
+    print(f"{len(parts)} parts, {len(data) / 1e6:.0f} MB in all, {ends['first'] * BYTES / 1e6:.0f} MB before the game starts")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "trace":
+        trace(*sys.argv[2:])
+    else:
+        build(Path(sys.argv[1]))

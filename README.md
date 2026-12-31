@@ -2,7 +2,7 @@
 
 Drive a wedding cake up a mountain in a pickup truck. Keep the couple on top, slide through the bends for a bigger tip and go again the moment it all falls off. Then take a sleeping bear home without waking her or outrun a goose who wants her eggs back.
 
-**[Download for Windows x64](https://codeload.github.com/Sazeri02/godot-game-3/zip/refs/heads/windows-playtest)** · [Watch 55 seconds of gameplay](https://raw.githubusercontent.com/Sazeri02/godot-game-3/main/docs/play/Dont-Drop-It-Gameplay.mp4) · [Controls and play guide](docs/PLAY.md) · [Build and test](docs/DEVELOPMENT.md)
+**[Play in your browser](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/)** · **[Download for Windows x64](https://codeload.github.com/Sazeri02/godot-game-3/zip/refs/heads/windows-playtest)** · [Watch 55 seconds of gameplay](https://raw.githubusercontent.com/Sazeri02/godot-game-3/main/docs/play/Dont-Drop-It-Gameplay.mp4) · [Controls and play guide](docs/PLAY.md) · [Build and test](docs/DEVELOPMENT.md)
 
 [![The wedding cake delivery in Godot](docs/play/cake.jpg)](https://raw.githubusercontent.com/Sazeri02/godot-game-3/main/docs/play/Dont-Drop-It-Gameplay.mp4)
 

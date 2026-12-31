@@ -78,6 +78,19 @@ The optional Linux export check requires python-xlib, Pillow, Xvfb and xauth. Ru
 xvfb-run -a -s "-screen 0 1280x800x24" python authoring/release_check.py build/export/Linux/DontDropIt.x86_64
 ```
 
+## Publish the browser version
+
+Every change to the game on `main` is built and published to [GitHub Pages](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) by [the workflow](../.github/workflows/web.yml). To try it locally, install the web export templates, then build and serve the folder.
+
+```sh
+mkdir -p build/Web
+"$GODOT" --headless --path game --export-release Web
+python authoring/web.py build/Web
+python -m http.server --directory build/Web
+```
+
+[web.py](../authoring/web.py) splits the pack into 512 KB parts, and [pack.js](../authoring/web/pack.js) downloads them as the game reads them. The garage loads first and the career follows ahead of the player. Its docstring shows how to renew the loading order after large changes to the jobs.
+
 ## Capture the gameplay reel
 
 [The camera script](../game/tests/trailer.gd) drives real orders with an isolated profile, arranged unlocks and the test driver. It renders at 30 fps in Godot Movie Maker. Use a graphics display, a filesystem with symlink support and a separate output directory. Keep the AVI and its matching log together. Movie Maker always writes engine audio. The capture mutes the music bus so the [editor](../authoring/trailer.py) can play one uninterrupted original track under the synchronized engine, cargo and environment sounds.
