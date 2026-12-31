@@ -69,7 +69,7 @@ func show(job:Dictionary) -> void:
     if args.has("detail") or DisplayServer.get_name()!="headless":
         houses.install(floor_mesh)
         houses.tick(1.,d.frame.origin)
-        print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.clients.size()," visitors")
+        print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.crowd.cast.size()," visitors")
     print(job.key," ",job.title, "  H ",rig.height," W ",rig.width," L ",rig.front-rig.rear,"  build ",s1-before," + ",s2-s1," + ",s3-s2," ms  ",floor_mesh.tiles.size()," tiles")
     for m in floori(r.total*2.):
         var s := m*.5

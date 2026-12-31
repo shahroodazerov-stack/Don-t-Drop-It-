@@ -1,13 +1,16 @@
 ## A skinned resident: clips on one shared skeleton, face shapes, blinking and
 ## two-bone reaches. The owner calls advance() once per presented frame.
 extends Node3D
-const CLIPS:=preload("res://art/10_people/cast/courier.glb")
-const WHO:={"courier":CLIPS,"bride":preload("res://art/10_people/cast/bride.glb"),"groom":preload("res://art/10_people/cast/groom.glb"),
+const CLIPS:=preload("res://art/10_people/cast/clips.glb")
+const WHO:={"courier":preload("res://art/10_people/cast/courier.glb"),"bride":preload("res://art/10_people/cast/bride.glb"),"groom":preload("res://art/10_people/cast/groom.glb"),
     "gran":preload("res://art/10_people/cast/gran.glb"),"guest":preload("res://art/10_people/cast/guest.glb")}
-const LOOPS:=["idle","walk","carry","hold","worry","cheer","clap","sway","cling","drive"]
+const CROWD:="res://art/10_people/crowd/%s.glb" ## any resident by number, from authoring/crowd.py
+const LOOPS:=["idle","walk","carry","hold","worry","cheer","clap","sway","cling","drive",
+    "lookout","flag","pump","gasp","laugh","floss","disco","polish","tap"]
 const STRIDE:=.84 ## metres per walk cycle, from authoring/puppet_motion.py
 const HEIGHT:=1.85
 static var library:AnimationLibrary
+var who:="" ## a name in WHO or a resident's number
 var body:Skeleton3D
 var face:MeshInstance3D
 var player:AnimationPlayer
@@ -21,19 +24,21 @@ var _next_blink:=1.7
 var _clock:=0.
 var _rng:=RandomNumberGenerator.new()
 
-static func make(who:="courier",seed0:=1) -> Node3D:
+static func make(name0:="courier",seed0:=1) -> Node3D:
     var actor:=new()
-    actor.name=who.capitalize()
-    actor._build(who,seed0)
+    actor.who=name0
+    actor.name=name0.capitalize()
+    actor._build(seed0)
     return actor
 
-func _build(who:String,seed0:int) -> void:
+func _build(seed0:int) -> void:
     _rng.seed=seed0
     _next_blink=_rng.randf_range(.6,3.)
-    var model:Node3D=WHO[who].instantiate()
+    var source_model:PackedScene=WHO[who] if WHO.has(who) else load(CROWD%who)
+    var model:Node3D=source_model.instantiate()
     add_child(model)
     body=model.find_children("*","Skeleton3D",true,false)[0]
-    face=model.find_children("Face","MeshInstance3D",true,false)[0]
+    face=model.find_child("Face",true,false) as MeshInstance3D
     if library==null:
         var source:Node=CLIPS.instantiate()
         library=(source.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer).get_animation_library(&"").duplicate(true)
@@ -47,7 +52,8 @@ func _build(who:String,seed0:int) -> void:
         model.add_child(player)
     player.add_animation_library(&"",library)
     player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-    for k in face.mesh.get_blend_shape_count():_weights[str(face.mesh.get_blend_shape_name(k))]=0.
+    if face:
+        for k in face.mesh.get_blend_shape_count():_weights[str(face.mesh.get_blend_shape_name(k))]=0.
     for k in body.get_bone_count():_bones[body.get_bone_name(k)]=k
     play("idle",0.)
     player.seek(_rng.randf()*2.)
@@ -83,6 +89,7 @@ func advance(dt:float) -> void:
     _expression(dt)
 
 func _expression(dt:float) -> void:
+    if not face:return
     if _clock>_next_blink+.15:_next_blink=_clock+_rng.randf_range(1.4,4.2)
     var lid:=maxf(0.,1.-absf(_clock-_next_blink-.075)/.075)
     if mood in ["Happy","Cheer","Blink","Grit"]:lid=0.

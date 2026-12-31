@@ -77,10 +77,11 @@ var sheep: Array = []
 var birds: Array = []
 var animated: Array = []
 var lamps: Array[Dictionary] = []
-var clients: Array[Dictionary] = []
 const Actor := preload("res://play/actor.gd")
 var guests: Array[Node3D] = []
 var guest_time := 0.
+const Crowd := preload("res://play/crowd.gd")
+var crowd := Crowd.new()
 var count := 0
 var amount := 0
 var buildings := 0
@@ -135,6 +136,7 @@ func install(floor_field:Valley) -> void:
     shore.install(self)
     _wildlife()
     _markers()
+    crowd.install(self)
     acts.build(self)
     _forest()
     _grass()
@@ -285,7 +287,8 @@ func _post() -> void:
                 _guest(["gran","guest","guest","gran"][j-1+int(side+1.)],pt,heading,j)
                 continue
             var pid := int([1066,1070,1080,1087,1091,1106,1111][(j+job.zone*2+int(side*.5+.5)*3)%7])
-            _person(pid,pt,heading)
+            crowd.add(self,pid,pt,stop)
+            used(pt,.45)
         for n2 in range(3):
             var stop := last-22.5-n2*4.
             var x := 3.86*span*side
@@ -316,16 +319,6 @@ func _guest(who:String,p:Vector3,b:Basis,n:int) -> void:
     actor.play("cheer" if n%2 else "clap",0.)
     _cull(actor,64.)
     guests.append(actor)
-    used(p,.45)
-
-func _person(id:int,p:Vector3,b:Basis) -> void:
-    var actor := citizens.person(id)
-    if not actor: return
-    add_child(actor)
-    actor.transform=Transform3D(b,p)
-    _cull(actor,58.)
-    scenery.watch(id,actor,20.,58.)
-    clients.append({"node":actor,"p":p,"beat":rng.randf()})
     used(p,.45)
 
 # A building's origin can sit well behind its entrance. Treat the whole
@@ -523,7 +516,9 @@ func _town() -> void:
         if _house(id,s,x, (.97 if cluster else rng.randf_range(.66,.97)),not cluster):
             if near_street:
                 var p := valley.ground(s-1.3,side*5.5*span)
-                if space(p,.59): _person(1066+(k+int(job.key)*3)%46,p,_face(s,-side*PI*.37))
+                if space(p,.59):
+                    crowd.add(self,1077+(k+int(job.key)*3)%36,p,s)
+                    used(p,.45)
         if cluster and k%3!=0:
             _house(_deal(VILLAGE[zone]),s+3.,-side*(12.+3.*(span-1.)),.91,false)
     # Give each route a recognisable distant destination as the driver crests a hill.
@@ -909,10 +904,6 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     shore.update(seconds,origin)
     for entry in animated:
         if entry[0].visible and origin.distance_squared_to(entry[1])<7600.: villages.animate(entry[0],seconds)
-    for a in clients:
-        if a.node.visible and origin.distance_squared_to(a.p)<2050.:
-            citizens.gesture(a.node,seconds*.67+a.beat)
-            citizens.blink(a.node,maxf(.0,1.-absf(fmod(seconds+a.beat,3.31)-2.7)*11.))
     for entry in sheep:
         var anchor:Vector3=entry[1]
         if entry[0].visible and origin.distance_squared_to(anchor)<1730.:
