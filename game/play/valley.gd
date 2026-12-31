@@ -404,7 +404,7 @@ func portrait(at:Vector3,clear_surface:bool)->void:
         if not pool_material:
             pool_material=ShaderMaterial.new()
             pool_material.shader=POOL
-        for key in ["seconds","deep","shallows"]:
+        for key in ["seconds","deep","shallows","cloth"]:
             var value=sky.stream.get_shader_parameter(key)
             if value!=null:pool_material.set_shader_parameter(key,value)
         pool_material.set_shader_parameter("swimmer",at)

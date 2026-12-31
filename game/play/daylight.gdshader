@@ -24,7 +24,7 @@ float puff(vec2 p) {
 void sky() {
     vec3 d = EYEDIR;
     float height = max(d.y,0.);
-    float a = pow(min(1.,height*1.39),.71);
+    float a = pow(min(1.,height*1.77),.65);
     vec3 base = mix(horizon,zenith,a);
     // Broad brush marks in the paint.
     base *= .985+.03*puff(vec2(atan(d.z,d.x)*5.+d.y*3.,d.y*46.));

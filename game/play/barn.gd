@@ -97,15 +97,7 @@ func install(save:Profile,opening:=false) -> bool:
     display_prize()
     hero=Actor.make("courier",3)
     add_child(hero)
-    footfall=MeshInstance3D.new()
-    var patch:=PlaneMesh.new()
-    patch.size=Vector2(1.1,.62)
-    footfall.mesh=patch
-    var ink:=ShaderMaterial.new()
-    ink.shader=Contact.Shade
-    ink.set_shader_parameter("strength",.4)
-    footfall.material_override=ink
-    footfall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    footfall=Contact.footprint(Vector2(1.1,.62),.4)
     add_child(footfall)
     if opening:
         # The box art is the first job, even if a returning player has a

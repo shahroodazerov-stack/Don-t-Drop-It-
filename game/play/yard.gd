@@ -3,7 +3,8 @@
 extends Node3D
 const Library:=preload("res://inspection/library.gd")
 const Animals:=preload("res://inspection/animals.gd")
-const RangeView:=preload("res://play/distance_view.gd")
+const Ridge:=preload("res://play/ridgeline.gd")
+const Scenery:=preload("res://play/scenery.gd")
 const Weather:=preload("res://play/weather.gd")
 const POS:=[[-5.,13.,730,.94],[9.,19.,730,1.13],[10.,37.,731,1.1],[-11.,31.,743,.76],
     [6.9,10.,737,.89],[-9.8,6.2,732,.88],[-17.,3.,730,.96],[14.,4.,743,1.3],[-24.,-6.,737,.87],
@@ -13,14 +14,12 @@ const HOMES:=[[-14.,48.,487,.81,-.23],[8.,50.,485,.77,.18],[-8.,62.,486,.77,.21]
     [4.,85.,1270,.97,.31],[13.,86.,486,.91,.26],[-5.,77.,485,.72,-.19],[-14.,88.,491,.96,-.27]]
 var db:Library
 var sky:Weather
-var horizon:=RangeView.new()
+var borders:={}
 var rng:=RandomNumberGenerator.new()
 var sheep:Node3D
 var wildlife:Animals
 var day:=0.
 var fields:Node3D
-var st:=SurfaceTool.new()
-var rain:=.0
 
 func install(library:Library,weather:Weather) -> void:
     name="Rosehill"
@@ -31,9 +30,10 @@ func install(library:Library,weather:Weather) -> void:
     fields.name="Outdoors"
     add_child(fields)
     _hill()
-    var scenery:=preload("res://play/scenery.gd").new(db,sky.quality)
-    add_child(horizon)
-    horizon.setup(0,71551,scenery,sky.soil,Rect2(-8.,-58.,16.,60.),brink,-9.)
+    var scenery:=Scenery.new(db,sky.quality)
+    # The roofs and trees frame the view through the barn doors. Only the
+    # skyline shows above them, so we need a single strip of mountains here.
+    add_child(Ridge.new().build(0,71551,Rect2(-8.,-58.,16.,60.),Callable(),-9.))
     for h in HOMES:
         var home:=MeshInstance3D.new()
         home.mesh=scenery.get_shape(h[2])
@@ -51,9 +51,8 @@ func install(library:Library,weather:Weather) -> void:
             var at:=8.4+i*6.
             var a:=_point(at-3.,side*3.39)
             var b:=_point(at+3.,side*3.39)
-            var line:=db.instance(680)
-            fields.add_child(line)
-            line.transform=Transform3D(Basis.looking_at((b-a).normalized()).scaled_local(Vector3(1.,.84,b.distance_to(a)/6.)),(a+b)*.5)
+            var basis:=Basis.looking_at((b-a).normalized()).scaled_local(Vector3(1.,.84,b.distance_to(a)/6.))
+            borders.get_or_add(Vector2i(680,1),[]).append(Transform3D(basis,(a+b)*.5))
         for i in 16:
             var depth:=6.+float(i)*.88
             var x:=float(side)*rng.randf_range(3.12,4.03)+bend(depth)
@@ -67,10 +66,21 @@ func install(library:Library,weather:Weather) -> void:
     fields.add_child(sheep)
     sheep.position=_point(15.,4.46)
     sheep.rotation.y=-1.47
-    plant(880,-3.83,7.85,.842,.32)
+    var lantern:=db.instance(880)
+    lantern.transform=Transform3D(Basis(Vector3.UP,.32).scaled(Vector3.ONE*.842),Vector3(-3.83,height(-3.83,7.85),-7.85))
+    fields.add_child(lantern)
     for i in 4:
         var far:=25.+float(i)*7.1
         plant(802,bend(far)+7.,far,.73,rng.randf()*TAU,-.26)
+    var pieces:={}
+    for key:Vector2i in borders:
+        if not pieces.has(key.x):pieces[key.x]=scenery.parts(key.x)
+        for part in pieces[key.x]:
+            var group:=Scenery.batch(part,borders[key])
+            group.lod_bias=.19 if key.y>1 else .36
+            if key.y==1:group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+            fields.add_child(group)
+    borders.clear()
 
 func bend(depth:float) -> float:
     return 5.3*sin((depth-9.)*.12)*smoothstep(6.,42.,depth)
@@ -80,46 +90,44 @@ func height(x:float,s:float) -> float:
     var side:=smoothstep(3.48,16.,absf(x-bend(s)))
     return base+side*(1.79+.85*sin(x*.125+s*.19)+cos(s*.21-x*.34)*.73)*smoothstep(4.,12.,absf(x))-.021
 
-func brink(p:Vector3) -> Array:
-    var d:=Vector2(p.x-clampf(p.x,-8.,8.),p.z-clampf(p.z,-58.,2.)).length()
-    return [d,height(clampf(p.x,-60.,60.),clampf(-p.z,-13.,117.)),1.]
-
 func _point(s:float,off:float) -> Vector3:
     var x:=bend(s)+off
     return Vector3(x,height(x,s),-s)
 
 func plant(id:int,x:float,depth:float,scale_by:float=1.,yaw:=0.,rise:=.0) -> void:
-    var plant_model:=db.instance(id)
-    if not plant_model: return
-    plant_model.transform=Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale_by),Vector3(x,height(x,depth)+rise,-depth))
-    for piece in plant_model.find_children("*","MeshInstance3D",true,false):
-        piece.lod_bias=.29 if depth>16. else .54
-        if depth>=22. or absf(x)>=15. or (id>=775 and id<=800): piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    fields.add_child(plant_model)
-
-func _face(a:Vector3,b:Vector3,c:Vector3) -> void:
-    for point in [a,b,c]:
-        var dx:=absf(bend(-point.z)-point.x)
-        var strip:=1.-smoothstep(2.57,3.11,dx)
-        if point.z> -5.03: strip=.0
-        var tread:=1.-smoothstep(.03,.21,absf(dx-1.051)) if dx<2.57 else .0
-        st.set_color(Color(.0,strip,.987-.111*tread))
-        st.set_normal(Vector3.UP)
-        st.add_vertex(point)
+    var pose:=Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale_by),Vector3(x,height(x,depth)+rise,-depth))
+    # Keep the tiny flower beds outside the side windows separate. Otherwise
+    # the bounds span the camera and defeat both culling and distance detail.
+    var bed:=1
+    if depth>=22. or absf(x)>=15.:bed=2
+    elif id>=775 and id<=800:bed=3 if depth>5. else (4 if x<.0 else 5)
+    borders.get_or_add(Vector2i(id,bed),[]).append(pose)
 
 func _hill() -> void:
     var x:=[-68.,-39.,-20.,-13.,-10.,-8.,-6.,-4.5,-3.5,-3.22,-2.83,-2.72,-2.,-1.32,-1.08,-.72,.0,.72,1.08,1.32,2.,2.72,2.83,3.22,3.5,4.5,6.,8.,10.,13.,20.,39.,68.]
+    var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for i in range(-14,119):
-        for k in x.size()-1:
-            var a:=_point(i,x[k])
-            var b:=_point(i,x[k+1])
-            var c:=_point(i+1,x[k+1])
-            var next:=_point(i+1,x[k])
-            _face(a,c,b)
-            _face(a,next,c)
+    var n:=0
+    for i in range(-14,120):
+        for k in x.size():
+            var point:=_point(i,x[k])
+            var dx:=absf(x[k])
+            # The yard shares the road's material. Its second coordinate is
+            # the distance to the edge of the path, including the grass beyond.
+            var out:=maxf(dx-2.16,point.z+5.)
+            var tread:=(1.-smoothstep(.03,.21,absf(dx-1.051))) if out<.0 else .0
+            var slope_x:=height(point.x+.2,-point.z)-height(point.x-.2,-point.z)
+            var slope_z:=height(point.x,-point.z-.2)-height(point.x,-point.z+.2)
+            st.set_color(Color(.0,1.-smoothstep(.41,.95,out),.8-.11*tread))
+            st.set_normal(Vector3(-slope_x,.4,-slope_z).normalized())
+            st.set_uv(Vector2(-point.z,out))
+            st.add_vertex(point)
+            if i> -14 and k>0:
+                var a:=n-x.size()-1
+                for vertex in [a,n,a+1,a,n-1,n]:st.add_index(vertex)
+            n+=1
     var turf:=MeshInstance3D.new()
-    st.index()
+    turf.name="Drive"
     turf.mesh=st.commit()
     turf.material_override=sky.soil
     turf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,6 +1,7 @@
 ## The packed files keep one surface per distant silhouette. Only passive
 ## scenery participates. Active road actors always keep their original rigs.
 extends RefCounted
+const Motion:=preload("res://inspection/motion.gd")
 const Library:=preload("res://inspection/library.gd")
 var db:Library
 var meshes:Dictionary[int,ArrayMesh]={}
@@ -29,6 +30,29 @@ func get_shape(id:int) -> ArrayMesh:
         meshes[index]=db.pigment.display_copy(view.mesh,db.grain(db.assets[index])) if db.match_colors else view.mesh
     sheet.free()
     return meshes.get(id)
+
+# Passive pieces in the catalogue model's local space. The near plants
+# with moving leaves use their own breeze material in dressing.gd instead.
+func parts(id:int) -> Array:
+    var pieces:=[]
+    var source:=db.instance(id)
+    if source:
+        for piece:MeshInstance3D in source.find_children("*","MeshInstance3D",true,false):
+            if piece.mesh and piece.visible:
+                pieces.append([piece.mesh,Motion.transform_in_asset(source,piece)])
+        source.free()
+    return pieces
+
+static func batch(part:Array,places:Array) -> MultiMeshInstance3D:
+    var group:=MultiMesh.new()
+    group.transform_format=MultiMesh.TRANSFORM_3D
+    group.mesh=part[0]
+    group.instance_count=places.size()
+    for i in places.size():group.set_instance_transform(i,places[i]*part[1])
+    var piece:=MultiMeshInstance3D.new()
+    piece.multimesh=group
+    piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    return piece
 
 func watch(id:int,actor:Node3D,reach:float,limit:float,moves:=false) -> void:
     if not actor:return

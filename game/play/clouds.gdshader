@@ -18,32 +18,37 @@ const float SPAN = 920.;
 
 void vertex() {
     float seed = INSTANCE_CUSTOM.w, size, turn = seed*TAU*7.;
+    float height = 1.;
     vec3 at;
     if (INSTANCE_CUSTOM.y>=0.) {
         at = vec3(INSTANCE_CUSTOM.x*SPAN+hours*2.4,0.,INSTANCE_CUSTOM.z*SPAN+hours*1.1)-CAMERA_POSITION_WORLD;
         at = mod(at+SPAN*.5,SPAN)-SPAN*.5;
         float far = length(at.xz);
         // Grow in at the rim of the sky, and keep clear of the road itself.
-        size = mix(54.,118.,fract(seed*5.3))*(1.-smoothstep(SPAN*.40,SPAN*.5,far))*smoothstep(90.,210.,far);
+        size = mix(45.,101.,fract(seed*5.3))*(1.-smoothstep(SPAN*.40,SPAN*.5,far))*smoothstep(90.,210.,far);
         at.y = 52.+70.*INSTANCE_CUSTOM.y+.06*far;
         haze = .42*smoothstep(120.,460.,far);
     } else {
         float a = INSTANCE_CUSTOM.x*TAU+hours*.0009;
         at = vec3(cos(a),0.,sin(a))*mix(500.,560.,INSTANCE_CUSTOM.z);
-        size = mix(260.,390.,fract(seed*5.3));
-        at.y = 16.+34.*fract(seed*3.1);
+        size = mix(233.,345.,fract(seed*5.3));
+        at.y = 8.+36.*fract(seed*3.1);
+        // Vary the height of the distant banks to leave windows of blue
+        // between them. The tallest clouds are out over the road.
+        height = mix(.48,.85,fract(seed*2.1));
         turn = -a+1.5708+.3*sin(seed*40.);
-        haze = .10;
+        haze = .19;
     }
     float c = cos(turn), s = sin(turn);
     mat3 spin = mat3(vec3(c,0.,-s),vec3(0.,1.,0.),vec3(s,0.,c));
     float breath = 1.+.02*sin(hours*.5+seed*30.);
-    vec3 p = CAMERA_POSITION_WORLD+at+spin*(VERTEX*vec3(1.,mix(1.,.8,gloom)*breath,1.))*size;
-    facing = spin*NORMAL;
+    vec3 stretch = vec3(1.,height*mix(1.,.8,gloom)*breath,1.);
+    vec3 p = CAMERA_POSITION_WORLD+at+spin*(VERTEX*stretch)*size;
+    facing = normalize(spin*(NORMAL/stretch));
     eye = p-CAMERA_POSITION_WORLD;
     open = COLOR.r;
     // Mist gathers at the foot of a bank.
-    haze += INSTANCE_CUSTOM.y<0. ? .75*(1.-smoothstep(20.,105.,eye.y)) : 0.;
+    haze += INSTANCE_CUSTOM.y<0. ? .75*(1.-smoothstep(6.,78.,eye.y)) : 0.;
     MODELVIEW_MATRIX = VIEW_MATRIX;
     VERTEX = p;
 }
@@ -57,5 +62,5 @@ void fragment() {
     // Light bleeds through the thin edge toward the sun.
     float rim = pow(1.-abs(dot(n,v)),2.5);
     col += silver*rim*(.10+.55*pow(max(dot(v,sun),0.),6.))*(1.-gloom);
-    ALBEDO = mix(col*1.10,horizon,clamp(haze,0.,.95));
+    ALBEDO = mix(col*1.07,horizon,clamp(haze,0.,.95));
 }

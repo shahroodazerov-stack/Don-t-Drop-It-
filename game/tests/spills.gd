@@ -83,6 +83,8 @@ func spill(j:Journey) -> void:
     for tick in 120:
         j.advance(STEP)
         if tick%2==0:j.present(STEP*2.)
+    var shadows:=[weakref(j.twist.shadow)]
+    for piece in j.twist.loose:shadows.append(weakref(piece.patch))
     await capture("settled")
     var view:=j.camera.transform
     var start:=j.camera_home
@@ -101,4 +103,5 @@ func spill(j:Journey) -> void:
     expect(j.camera.trauma==0. and j.camera.kick==0.,"camera settles")
     for doll in j.rig.toppers:
         expect(cargo.is_ancestor_of(doll) and doll.player.current_animation=="idle","Topper back in place")
+    for patch in shadows:expect(patch.get_ref()==null,"Remove footprints on retry")
     await capture("reset")

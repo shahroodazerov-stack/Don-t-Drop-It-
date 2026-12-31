@@ -14,6 +14,8 @@ const ESCORT := 3
 const TRAINING := 0
 const CLASSIC := 1
 const MANUAL := 2
+const BRAKE_TAP := .26 ## seconds to release the brake for a slide
+const SLIDE_RADIUS := 32. ## metres, before camber, grip and steering assist
 ## Dips in each kind of road: metres apart and how hard they knock the springs. They
 ## rock the body, make the load hop and buzz the phone, but never tip or damage a load.
 const RUTS := {&"gravel":[7.,.26], &"cobbles":[4.2,.2], &"planks":[3.4,.16], &"blacktop":[13.,.13], &"ice":[17.,.1]}
@@ -61,6 +63,8 @@ var trailer_pitch := .0
 var drift := .0
 ## Which way the player is holding a slide: tap the brake while turning, straighten up to stop.
 var sliding := .0
+var slide_exit := false ## wheel released or countersteered on this tick
+var brake_hold := .0 ## how long the driver has pressed the brake during this turn
 var yaw_goal := .0
 var height_front := .0
 var height_back := .0
@@ -200,6 +204,8 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
         var feet := twist.pedals(gas,foot)
         gas = feet.x
         foot = feet.y
+        # Runaway trucks have no brakes, including the keyboard handbrake.
+        if twist.kind=="piano":handbrake=false
     throttle = clampf(gas,0.,1.)
     if absf(s-_guidance_s)>.416:
         _guidance_s=s
@@ -209,11 +215,11 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     var aid := assisted_speed()
     pacer=lerpf(pacer,clampf(.62+(aid-v)*.66,.0,1.),1.-exp(-9.9*dt))
     var control := clampf(foot,0.,1.)
+    # Only the driver can start a slide. Assist may apply more brake below.
+    _slide(control,dt,handbrake)
     if aid<80. and throttle>0.:
         control=maxf(control,clampf((v-aid-.39)*.315,0.,.8))
         throttle*=pacer
-    _slide(control)
-    if sliding: control*=.25
     _acceleration(dt,control,handbrake)
     _turn(dt,grip)
     if state!=RUNNING: return
@@ -340,13 +346,24 @@ func _acceleration(dt:float, stop:float, park:bool) -> void:
 func grip_requested() -> bool:
     return load_state.holding and v>9.
 
-func _slide(foot:float) -> void:
-    if not twist or route.wide or tune.articulated or airborne:
-        sliding = 0.
-    elif sliding:
-        if input_axis*sliding<.3 or v<6.: sliding = 0.
-    elif foot>.3 and absf(input_axis)>.5 and v>8.:
-        sliding = signf(input_axis)
+## The brake always bites. Lifting quickly in a turn lets the tail step out
+## until the driver releases the steering. A longer press is simply a stop.
+func _slide(foot:float,dt:float,park:bool) -> void:
+    slide_exit=false
+    if not twist or route.wide or tune.articulated or airborne or park or v<6.:
+        sliding=0.
+        brake_hold=0.
+    elif foot>.3:
+        sliding=0.
+        # A press that started on the straight is a stop, too.
+        brake_hold=brake_hold+dt if absf(input_axis)>.5 else BRAKE_TAP+dt
+    elif brake_hold:
+        if brake_hold<=BRAKE_TAP and absf(input_axis)>.5 and v>8.:
+            sliding=signf(input_axis)
+        brake_hold=0.
+    elif sliding and input_axis*sliding<.3:
+        sliding=0.
+        slide_exit=true
 
 func _turn(dt:float,grip:bool) -> void:
     var road_turn := route.bend(s,clampf(1.98+absf(v)*.119,2.,4.2))
@@ -357,19 +374,27 @@ func _turn(dt:float,grip:bool) -> void:
     var softness := clampf((.52-speed*.019),.225,.52)
     var max_turn := minf(softness*2.66/wheelbase,.46)
     var command := input_axis*response
-    # The lowboy does too.
+    # As the tail catches, the wheels straighten and respond to countersteer.
+    var catching:bool=slide_exit or (twist and twist.kick>0. and input_axis*yaw<=0.)
     if not route.wide and setup.truck!=22:
         # The wheel takes a moment to turn, eases out of centre and gives less lock
         # at speed. A tap nudges, a hold commits, and neither can jerk the load.
-        # Wide freight swings across two lanes and needs its full lock at once.
+        # Wide freight and the lowboy need their full lock at once.
         assist = float([.80,.55,.0][steering_assist])
         # Handmade roads are yours to steer. The help only takes the edge off.
         if twist: assist = float([.72,.42,.0][steering_assist])
         if boosting() and steering_assist!=MANUAL: assist = .92
         var rate := 9. if input_axis*wheel<=0. or absf(input_axis)<absf(wheel) else 4.6
+        if catching:rate*=1.5
         wheel = move_toward(wheel,input_axis,dt*rate)
         command = wheel*(.55+.45*absf(wheel))
-        max_turn = minf(max_turn,atan(wheelbase*(10.6 if sliding else 7.4)/maxf(9.,speed*speed)))
+        # The front tyres bite on entry. The rear swings out, then the truck
+        # settles into a broad arc a driver can hold with the wheel hard over.
+        var lateral_grip:=7.4
+        if sliding:
+            var arc:=clampf(speed*speed/SLIDE_RADIUS,2.4,7.6)
+            lateral_grip=lerpf(9.2,arc,smoothstep(.0,.48,twist.slide))
+        max_turn = minf(max_turn,atan(wheelbase*lateral_grip/maxf(9.,speed*speed)))
     if steering_assist == TRAINING:
         max_turn *= .86
     var desired := atan(road_turn*wheelbase)*assist + max_turn*command
@@ -382,11 +407,12 @@ func _turn(dt:float,grip:bool) -> void:
         desired = lerpf(desired,steering,.16)
     var damp := maxf(.28,tire_slip)
     var speed_scale := smoothstep(.0,3.,speed)
-    steering = lerpf(steering,clampf(desired,-.77,.77),1.-exp(-dt*(9.5+2.9*damp)))
+    var steering_dt:=dt*(1.45 if catching else 1.)
+    steering = lerpf(steering,clampf(desired,-.77,.77),1.-exp(-steering_dt*(9.5+2.9*damp)))
     var request := v*tan(steering)/wheelbase
     var max_yaw := minf(1.48, (13.2*damp+1.82)/maxf(2.5,speed))
     var limited := clampf(request,-max_yaw,max_yaw)
-    yaw_speed = lerpf(yaw_speed, limited,1.-exp(-dt*(7.8*damp+2.3)))
+    yaw_speed = lerpf(yaw_speed, limited,1.-exp(-steering_dt*(7.8*damp+2.3)))
     var measured := v*yaw_speed
     lateral = lerpf(lateral,measured,1.-exp(-13.*dt))
     var force := (wind - camber*2.65)*speed_scale
@@ -708,6 +734,8 @@ func rescue(fresh_trip:=false) -> void:
     side_speed=0.
     drift=0.
     sliding=0.
+    slide_exit=false
+    brake_hold=0.
     steering=0.
     wheel=0.
     input_axis=0.

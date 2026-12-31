@@ -3,7 +3,6 @@
 extends Node3D
 
 const Library := preload("res://inspection/library.gd")
-const Motion := preload("res://inspection/motion.gd")
 const Scenery := preload("res://play/scenery.gd")
 const CELL := 13.
 const REACH := 400. ## how far the hills run past the road
@@ -11,16 +10,7 @@ const COARSE := 3.6 ## how rough a level of detail may be, as Godot scores it
 const EDGE := 60. ## the near ground is still whole here
 # Per district: how high the hills stand and how broad they roll.
 const HILLS := [26.,34.,30.,30.,11.,18.,15.]
-# The skyline. [model, smallest, largest]
-const PEAKS := [
-    [[831,2.3,3.4],[831,2.8,4.2]],
-    [[831,2.6,4.2],[822,3.4,4.6]],
-    [[831,2.2,3.2],[823,3.,4.2]],
-    [[831,3.2,4.9],[831,2.6,4.],[830,4.2,5.6]],
-    [[826,6.4,9.6],[827,6.,8.4],[825,6.4,8.6],[826,5.6,7.8]],
-    [[831,2.2,3.2]],
-    [[826,5.4,7.8],[831,2.4,3.4],[827,5.4,7.6]],
-]
+const Ridge := preload("res://play/ridgeline.gd")
 # Rock halfway up the hills.
 const CRAGS := [[821,822,802],[822,821,823,810],[828,823,828],[854,830,852],[827,812,825,847],[802,803],[812,847,824,811]]
 const TREES := [[730,730,733,746,737],[733,731,730,735],[750,751,750],[733,734,733],[840,843],[746,730,741],[733,735]]
@@ -76,7 +66,7 @@ func setup(district: int, seed_value: int, shed: Scenery, soil: Material, area: 
     land.frequency=.0062
     land.fractal_octaves=3
     _hills(soil,sea)
-    _skyline()
+    add_child(Ridge.new().build(district,seed_value,area,brink,sea))
     _stand(sea)
     _scatter()
 
@@ -164,17 +154,6 @@ func _add(id: int, p: Vector2, turn: float, size: Vector3, sink := 0.) -> void:
     var key := Vector2i(id,floori(fposmod(atan2(away.x,away.y),TAU)/TAU*9.))
     if not pots.has(key): pots[key]=[]
     pots[key].append(pose)
-
-func _skyline() -> void:
-    var count := 30 if zone in [1,3] else (22 if zone!=5 else 16)
-    for n in count:
-        var a := (n+rng.randf_range(-.3,.3))*TAU/count
-        var p := _out(a,rng.randf_range(250.,365.))
-        var row: Array = PEAKS[zone][rng.randi_range(0,PEAKS[zone].size()-1)]
-        if zone==2 and float(brink.call(Vector3(p.x,0.,p.y))[2])>0.: continue
-        var size := rng.randf_range(row[1],row[2])
-        var tall := float(scenery.db.assets[row[0]].size[1])*size
-        _add(row[0],p,rng.randf()*TAU,Vector3(size*rng.randf_range(1.1,1.5),size,size*rng.randf_range(1.1,1.5)),tall*.16+8.)
 
 func _stand(sea: float) -> void:
     var taken: Array[Vector2] = []
@@ -307,19 +286,6 @@ func _loose(id: int) -> Array:
     loose[id]=out
     return out
 
-func _parts(id: int) -> Array:
-    if shapes.has(id): return shapes[id]
-    var parts := []
-    var whole := scenery.get_shape(id)
-    if whole: parts.append([whole,Transform3D.IDENTITY])
-    else:
-        var source := scenery.db.instance(id)
-        for piece: MeshInstance3D in source.find_children("*","MeshInstance3D",true,false):
-            if piece.mesh and piece.visible: parts.append([piece.mesh,Motion.transform_in_asset(source,piece)])
-        source.free()
-    shapes[id]=parts
-    return parts
-
 func _scatter() -> void:
     # Everything with a one-surface distant shape is joined into one mesh to a side.
     var sides := {}
@@ -346,17 +312,10 @@ func _scatter() -> void:
         add_child(town)
     loose.clear()
     for key: Vector2i in pots:
-        var poses: Array = pots[key]
-        for part in _parts(key.x):
-            var group := MultiMesh.new()
-            group.transform_format=MultiMesh.TRANSFORM_3D
-            group.mesh=part[0]
-            group.instance_count=poses.size()
-            for n in poses.size(): group.set_instance_transform(n,poses[n]*part[1])
-            var piece := MultiMeshInstance3D.new()
-            piece.multimesh=group
+        if not shapes.has(key.x):shapes[key.x]=scenery.parts(key.x)
+        for part in shapes[key.x]:
+            var piece:=Scenery.batch(part,pots[key])
             piece.lod_bias=.12
-            piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             add_child(piece)
     pots.clear()
     shapes.clear()

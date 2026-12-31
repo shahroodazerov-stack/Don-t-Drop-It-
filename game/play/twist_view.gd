@@ -9,6 +9,8 @@ const Effects := preload("res://play/effects.gd")
 const Mixer := preload("res://audio/mixer.gd")
 const Actor := preload("res://play/actor.gd")
 const Animals := preload("res://inspection/animals.gd")
+const Contact := preload("res://play/contact.gd")
+const Spring := preload("res://play/spring.gd")
 const GRAVITY := 13.
 const CLOSED := [5,9,14,18,83,91]
 const ICING := [Color("fff5e4"),Color("f79bb0"),Color("fff5e4"),Color("f3d293")]
@@ -48,6 +50,7 @@ var regained:={} ## coin and the moment it was taken
 var burn:=0. ## how bright the boost is, for the eye
 var streaks:MultiMesh
 var hero:Node3D
+var shadow:MeshInstance3D
 var eyes:Array[Node3D]=[] ## Maple opens one, then the other
 var awake:=0. ## and then lifts her head
 var focus:=Vector3.ZERO
@@ -581,12 +584,15 @@ func _throw(node:Node3D,kick:Vector3,spin:Vector3,stuff:String) -> void:
     node.reparent(self)
     var box:=_box(node)
     # Children that already left have their own box.
-    var scale0:=node.global_basis.get_scale().x
     var pose:=node.global_transform
     var middle:=pose*box.get_center()
-    var half:=box.size*.5*scale0
+    var half:=box.size*.5*pose.basis.get_scale().abs()
     if stuff in ["icing","couple"]:half*=.94
-    loose.append({"node":node,"p":middle,"b":pose.basis.orthonormalized(),"scale":pose.basis.get_scale(),
+    var radius:=clampf(half.length()*.93,.32,2.1)
+    var patch:=Contact.footprint(Vector2.ONE*radius*2.6,.0)
+    add_child(patch)
+    patch.hide()
+    loose.append({"node":node,"patch":patch,"radius":radius,"p":middle,"b":pose.basis.orthonormalized(),"scale":pose.basis.get_scale(),
         "center":box.get_center(),"half":half,"v":d.frame.basis.z*d.v*.86+kick,"w":spin,
         "s":d.s,"stuff":stuff,"still":0.,"age":0.,"hit":false,"give":0.,"rate":0.,"slump":0.})
 
@@ -603,72 +609,113 @@ func _box(node:Node3D) -> AABB:
         first=false
     return out if not first else AABB(Vector3.ONE*-.15,Vector3.ONE*.3)
 
-func _floor(b:Dictionary) -> float:
+## Project onto the surveyed road in plan view. Height must not push a
+## flying parcel farther up a hill or out over the edge of a banked corner.
+func _floor(b:Dictionary) -> Plane:
     var route:=d.route
     var spot:Vector3=b.p
     for i in 2:
-        b.s=clampf(b.s+(spot-route.at(b.s)).dot(route.tangent(b.s)),1.,route.total-1.)
-    var x:=(spot-route.at(b.s)).dot((route.at(b.s,1.)-route.at(b.s)).normalized())
-    if absf(x)<route.width(b.s):return route.height(b.s,x)
-    # Nothing rolls out of the picture: the verge pushes it back.
-    var aside:Vector3=(route.at(b.s,1.)-route.at(b.s)).normalized()*signf(x)
-    var off:float=(b.v as Vector3).dot(aside)
-    if off>0.:b.v-=aside*off*1.35
-    var land:=earth.elevation(spot)
-    return land if land>-90. else route.at(b.s).y
+        var along:=route.tangent(b.s).slide(Vector3.UP)
+        var advance:=(spot-route.at(b.s)).dot(along)/maxf(.1,along.length_squared())
+        b.s=clampf(b.s+advance,1.,route.total-1.)
+        if absf(advance)<.005:break
+    var center:=route.at(b.s)
+    var across:=route.at(b.s,1.)-center
+    var side:=across.slide(Vector3.UP)
+    var x:=(spot-center).dot(side)/maxf(.1,side.length_squared())
+    if absf(x)>route.width(b.s):
+        var aside:=side.normalized()*signf(x)
+        var off:float=(b.v as Vector3).dot(aside)
+        if off>0.:b.v-=aside*off*1.35
+        if earth and not route.is_bridge(b.s):
+            var y:=earth.elevation(spot)
+            if y> -90.:
+                var dx:=earth.elevation(spot+Vector3.RIGHT*.25)-earth.elevation(spot-Vector3.RIGHT*.25)
+                var dz:=earth.elevation(spot+Vector3.BACK*.25)-earth.elevation(spot-Vector3.BACK*.25)
+                if absf(dx)+absf(dz)<1.:
+                    return Plane(Vector3(-dx,.5,-dz).normalized(),Vector3(spot.x,y,spot.z))
+                return Plane(Vector3.UP,y)
+    var forward:=route.tangent(b.s)
+    var on_road:=route.at(b.s,x)
+    if route.road(b.s).id in [1238,1242,1254]:
+        # Moving and corrugated sections have a deck above the centreline.
+        forward=route.at(b.s+.4,x)-route.at(b.s-.4,x)
+        forward.y=route.height(b.s+.4,x)-route.height(b.s-.4,x)
+        on_road.y=route.height(b.s,x)
+    return Plane(across.cross(forward).normalized(),on_road)
 
 ## A box on rough ground: gravity, eight corners, bounce and friction.
 func _bounce(b:Dictionary,dt:float) -> void:
     b.age+=dt
     if b.still>.35:return
     var half:Vector3=b.half
-    var level:=_floor(b)
     b.v.y-=GRAVITY*dt
     b.p+=b.v*dt
+    var deck:=_floor(b)
+    var up:=deck.normal
     var w:Vector3=b.w
     if w.length()>.001:b.b=(Basis(w.normalized(),w.length()*dt)*(b.b as Basis)).orthonormalized()
-    var inertia:=(half.length_squared())*.62
+    var inertia:=maxf(.002,half.length_squared()*.62)
     var soft:bool=b.stuff in ["icing","egg"]
     var deep:=0.
+    var nearest:=INF
     var hardest:=0.
     for i in 8:
         var arm:Vector3=b.b*(half*Vector3(1. if i&1 else -1.,1. if i&2 else -1.,1. if i&4 else -1.))
-        var under:float=level-(b.p.y+arm.y)
+        var under:=-deck.distance_to(b.p+arm)
+        nearest=minf(nearest,-under)
         if under<=0.:continue
         deep=maxf(deep,under)
         var speed:Vector3=b.v+(b.w as Vector3).cross(arm)
-        if speed.y>=0.:continue
-        hardest=maxf(hardest,-speed.y)
-        var lever:=arm.cross(Vector3.UP)
-        var hit:=-speed.y*(1.+(.12 if soft else .34) if speed.y< -1.2 else 1.)/(1.+lever.length_squared()/inertia)*.5
-        var flat:=Vector3(speed.x,0.,speed.z)
-        var grip:=flat.limit_length(hit*(.75 if soft else .55))
-        var push:=Vector3.UP*hit-grip
+        var approach:=-speed.dot(up)
+        if approach<=0.:continue
+        hardest=maxf(hardest,approach)
+        var lever:=arm.cross(up)
+        var rebound:=(.12 if soft else .34) if approach>1.2 else .0
+        var hit:=approach*(1.+rebound)/(1.+lever.length_squared()/inertia)*.5
+        var grip:=speed.slide(up).limit_length(hit*(.75 if soft else .55))
+        var push:=up*hit-grip
         b.v+=push
         b.w+=arm.cross(push)/inertia
-    b.p.y+=deep
+    b.p+=up*deep
     if deep>0.:
         b.w*=exp(-2.2*dt)
         if hardest>2.4:
-            _land(b,hardest,level)
+            _land(b,hardest,deck)
             if soft:
                 b.rate=minf(hardest*1.5,9.)
                 b.slump=minf(b.slump+hardest*.035,.38)
-        if b.v.length()<.45 and b.w.length()<.7:b.still+=dt
+        if b.v.length()<.45 and b.w.length()<.7:
+            # Static friction once an entire face has landed. Let edges
+            # keep tipping until the next face touches.
+            var normal:Vector3=(b.b as Basis).transposed()*up
+            if up.y>.84 and normal.abs()[normal.abs().max_axis_index()]>.998:
+                b.v=Vector3.ZERO
+                b.w=Vector3.ZERO
+            b.still+=dt
         else:b.still=0.
     var basis0:=(b.b as Basis)*Basis.from_scale(b.scale)
     var pose:=Transform3D(basis0,b.p-basis0*b.center)
-    if soft:
-        # Cake gives where it lands and never quite gets its shape back.
-        b.rate+=((b.slump-b.give)*210.-b.rate*11.)*dt
-        b.give=clampf(b.give+b.rate*dt,-.18,.55)
-        var squash:=Basis.from_scale(Vector3(1.+b.give*.55,1.-b.give,1.+b.give*.55))
-        var foot:=Vector3(b.p.x,level,b.p.z)
+    if soft and b.hit:
+        # The icing gives along the surface normal, keeping its foot planted.
+        var give:=Spring.response(dt,210.,11.)*Vector2(b.give-b.slump,b.rate)
+        b.give=clampf(b.slump+give.x,-.18,.55)
+        b.rate=give.y
+        var local:=Basis(Quaternion(Vector3.UP,up))
+        var squash:=local*Basis.from_scale(Vector3(1.+b.give*.55,1.-b.give,1.+b.give*.55))*local.transposed()
+        var foot:=deck.project(b.p)
         pose=Transform3D(squash,foot-squash*foot)*pose
     (b.node as Node3D).global_transform=pose
+    # A soft contact patch anchors a dropped load even without sun shadows.
+    var shade_amount:=1.-smoothstep(.02,b.radius*1.3,nearest)
+    var patch:MeshInstance3D=b.patch
+    patch.visible=shade_amount>.01
+    if patch.visible:
+        patch.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,up)),deck.project(b.p)+up*.014)
+        (patch.material_override as ShaderMaterial).set_shader_parameter("strength",shade_amount*.39)
 
-func _land(b:Dictionary,speed:float,level:float) -> void:
-    var spot:=Vector3(b.p.x,level,b.p.z)
+func _land(b:Dictionary,speed:float,deck:Plane) -> void:
+    var spot:=deck.project(b.p)
     var hues:=[]
     match b.stuff:
         "icing":hues=ICING
@@ -693,11 +740,11 @@ func _land(b:Dictionary,speed:float,level:float) -> void:
         for i in many:
             var a:=rng.randf()*TAU
             effects._bit(spot+Vector3.UP*.08,Vector3(cos(a),0.,sin(a))*rng.randf_range(.8,speed*.6)+Vector3.UP*rng.randf_range(1.,speed*.7)+b.v*.3,
-                rng.randf_range(.05,.15),hues[rng.randi()%hues.size()],2,rng.randf_range(.5,1.1),12.,level+.02)
+                rng.randf_range(.05,.15),hues[rng.randi()%hues.size()],2,rng.randf_range(.5,1.1),12.,spot.y+.02)
         if mess.size()<40:
             var blot:=_splat(rng.randf_range(.2,.4)*(1.+speed*.05),hues[rng.randi()%hues.size()])
-            var way:=d.route.frame(b.s,0.)
-            blot.transform=Transform3D(way.basis*Basis(Vector3.UP,rng.randf()*TAU),spot)
+            var way:=Basis(Quaternion(Vector3.UP,deck.normal))
+            blot.transform=Transform3D(way*Basis(Vector3.UP,rng.randf()*TAU),spot)
             mess.append(blot)
         if not b.hit or speed>4.5:_sound(&"splat",-6.,rng.randf_range(.85,1.15))
     b.hit=true
@@ -759,6 +806,7 @@ func draw(dt:float,driving:bool) -> void:
         var land:=clampf((hero_time-.42)/.3,0.,1.)
         var dip:=sin(land*PI)*(1.-land)*.34
         hero.scale=Vector3(1.+dip*.5,1.-dip,1.+dip*.5)
+        (shadow.material_override as ShaderMaterial).set_shader_parameter("strength",.49*smoothstep(.64,1.,u))
         hero.advance(dt)
         if loose and hero.position.distance_to(loose[-1].p)<9.:
             focus=focus.lerp(hero.position.lerp(loose[-1].p,.5)+Vector3.UP*.9,1.-exp(-4.*dt))
@@ -832,6 +880,7 @@ func _goose(dt:float) -> void:
 ## The courier gets out to look at it.
 func mourn() -> void:
     if is_instance_valid(hero):hero.free()
+    if is_instance_valid(shadow):shadow.free()
     hero=Actor.make("courier",3)
     add_child(hero)
     var far:Vector3=loose[-1].p if loose else rig.cargo.global_position
@@ -839,10 +888,15 @@ func mourn() -> void:
     var spot:Vector3=d.frame.affine_inverse()*far
     var side:=1. if spot.x>0. else -1.
     var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,clampf(spot.z+2.7,-3.,d.nose))
+    var deck:=_floor({"p":at,"s":d.s,"v":Vector3.ZERO})
+    at.y-=deck.distance_to(at)/maxf(deck.normal.y,.1)
     var look:=(far-at).slide(Vector3.UP)
     if look.length()<.3:look=-d.frame.basis.z
     hero.global_transform=Transform3D(Basis.looking_at(look.normalized(),Vector3.UP,true),at)
     hero_home=hero.transform
+    shadow=Contact.footprint(Vector2(1.26,.84),.0)
+    add_child(shadow)
+    shadow.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,deck.normal))*hero.global_basis,at+deck.normal*.016)
     hero_time=0.
     hero.mood="Gasp"
     hero.play(["drop","rage","kneel"].pick_random(),0.)
@@ -858,6 +912,7 @@ func _refill() -> void:
 func reset() -> void:
     _refill()
     burn=0.
+    for b in loose:(b.patch as MeshInstance3D).free()
     loose.clear()
     var order:=homes.keys()
     order.reverse() # parents were taken last
@@ -871,4 +926,6 @@ func reset() -> void:
     while homes_fish:rig.fish.append(homes_fish.pop_back())
     if is_instance_valid(hero):hero.free()
     hero=null
+    if is_instance_valid(shadow):shadow.free()
+    shadow=null
     goose_run=0.

@@ -378,6 +378,10 @@ func bank(times:=1) -> void:
 
 ## The pile is all over the road, and some of it can be caught again.
 func _spill(lost:int) -> void:
+    # A crash or a drop kills the charge. No kick on the rebound.
+    d.sliding=0.
+    slide=0.
+    kick=0.
     _unchain()
     spilled.clear()
     if lost<SPILL:return
@@ -436,11 +440,10 @@ func push() -> float:
     return 1.45*level if kind=="piano" else 0.
 
 func horn() -> void:
-    if kind!="eggs" or honk_wait>0.:return
+    if kind!="eggs" or honk_wait>0. or full>0. or d.s-goose>=16.:return
     honk_wait=HORN_COOLDOWN
-    if d.s-goose<16.:
-        fright=.9
-        d.emit("shoo")
+    fright=.9
+    d.emit("shoo")
 
 func step(dt:float) -> void:
     var l=d.load_state
@@ -549,7 +552,6 @@ func _boost(dt:float) -> void:
     if not wanted or not leap.is_empty():return
     for g in d.world.gates:
         if not g.passed and g.value<.99 and g.s>d.s and g.s<d.s+85.:return
-    if d.route.finish-d.s<25.:return
     charged=false
     wanted=false
     fuel=0
@@ -563,13 +565,13 @@ func _tricks(dt:float) -> void:
     if not d.airborne:chain_left-=dt
     if chain and chain_left<=0.:bank()
     kick=maxf(0.,kick-dt)
-    if absf(d.drift)>.17 and not d.airborne:slide+=dt
+    if d.sliding and not d.airborne:slide+=dt
     else:
         # Straightening up lets the wound-up wheels go.
-        if slide>SHORT and d.v>5.:
+        if slide>SHORT and d.slide_exit and not d.airborne:
             var long:=slide>LONG
             kick=.6 if long else .3
-            pay(6. if long else 2.5,"Long slide" if long else "Nice slide")
+            pay(7. if long else 3.,"Long slide" if long else "Nice slide")
             d.emit("kick",2 if long else 1)
         slide=0.
     var edge:float=d.route.width(d.s)-absf(d.x)-d.width*.5

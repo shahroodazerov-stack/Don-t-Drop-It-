@@ -11,6 +11,19 @@ var soft := ShaderMaterial.new()
 var patches: Array[Dictionary] = []
 var deck := .0
 
+## A single soft, shadowless patch for a free-standing actor or prop.
+static func footprint(span:Vector2,strength:float) -> MeshInstance3D:
+    var spot:=MeshInstance3D.new()
+    var plane:=PlaneMesh.new()
+    plane.size=span
+    var mat:=ShaderMaterial.new()
+    mat.shader=Shade
+    mat.set_shader_parameter("strength",strength)
+    spot.mesh=plane
+    spot.material_override=mat
+    spot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    return spot
+
 func add_shadow(target: Node3D, offset:Vector3, width:float, length:float, tyre:=false) -> void:
     var patch := MeshInstance3D.new()
     var quad := PlaneMesh.new()

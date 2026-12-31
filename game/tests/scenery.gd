@@ -55,7 +55,33 @@ func inspect_all(s:Scenery)->void:
         worst=maxf(worst,ratio)
         expect(ratio<.09,"silhouette %d changed %.3f of diagonal"%[id,ratio])
 
+func check_yard() -> void:
+    var sky:=preload("res://play/weather.gd").new()
+    root.add_child(sky)
+    sky.install(0,false,false,0,true)
+    var yard:=preload("res://play/yard.gd").new()
+    root.add_child(yard)
+    yard.install(db,sky)
+    var ground:=yard.fields.get_node("Drive") as MeshInstance3D
+    var field:=ground.mesh.surface_get_arrays(0)
+    var points:PackedVector3Array=field[Mesh.ARRAY_VERTEX]
+    var coords:PackedVector2Array=field[Mesh.ARRAY_TEX_UV]
+    var normals:PackedVector3Array=field[Mesh.ARRAY_NORMAL]
+    # With no UVs, the shader paints the entire garden as a sandy verge.
+    expect(coords.size()==points.size(),"driveway coordinates")
+    var grass:=false
+    var path:=false
+    for i in coords.size():
+        if points[i].z>=-6.:continue
+        if coords[i].y>2.:grass=true
+        if coords[i].y<0.:path=true
+        expect(normals[i].is_normalized() and normals[i].y>0.,"meadow slope")
+    expect(grass and path,"green banks on either side of the path")
+    yard.free()
+    sky.free()
+
 func run()->void:
+    check_yard()
     for quality in 3:
         var s:=Scenery.new(db,quality)
         if quality==1:inspect_all(s)

@@ -11,11 +11,10 @@ uniform vec3 verge : source_color = vec3(.83,.68,.37);
 // Metres of pavement beside the road, in towns.
 uniform float paved = 0.;
 uniform vec3 slab : source_color = vec3(.74,.67,.60);
-uniform vec3 thread : source_color = vec3(.96,.92,.80);
-uniform sampler2D felt_shade : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D felt_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D knit_shade : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D knit_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 thread : source_color = vec3(.98,.905,.76);
+// The same felt and wool as the miniature props, one layer at a time.
+uniform sampler2DArray stuffs_shade : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray stuffs_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 here;
 varying vec3 up;
 varying mat3 to_view;
@@ -56,23 +55,26 @@ void fragment() {
     // Turn each patch its own way.
     float a = floor(id*4.)*.7854;
     mat2 turn = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
-    // Pavement uses the same two felt reads as the patches do.
-    float walk = step(UV.y,paved);
+    float walk = step(.1,paved)*step(UV.y,paved);
     turn = walk>0. ? mat2(1.) : turn;
-    vec2 w = turn*p*(1.+.47*walk);
-    float knitted = (1.-walk)*step(.52,kind)*(1.-smoothstep(.2,.5,COLOR.r));
-    vec3 tint = mix(texture(felt_shade,w*.34).rgb,texture(knit_shade,w*.24).rgb,knitted);
-    vec2 bump = mix((texture(felt_normal,w*.34).xy*2.-1.)*1.3,(texture(knit_normal,w*.24).xy*2.-1.)*1.1,knitted);
-    bump = bump*turn;
+    float knitted = (1.-walk)*step(.52,kind)*step(COLOR.r,.42)*step(.70,UV.y);
+    vec3 w = vec3(turn*p*mix(.34,.283,knitted)*(1.+.47*walk),mix(2.,4.,knitted));
+    // Fade the yarn and relief before the stitches go subpixel in motion.
+    float near = 1.-smoothstep(12.,39.,-VERTEX.z);
+    float detail = 1.-smoothstep(23.,114.,-VERTEX.z);
+    vec3 tint = texture(stuffs_shade,w).rgb*mix(1.12,1.18,knitted);
+    tint = mix(vec3(1.),tint,mix(.86,.59,knitted)*mix(.26,1.,near));
+    vec2 bump = (texture(stuffs_normal,w).xy*2.-1.)*mix(1.,.73,knitted);
+    bump = (bump*vec2(1.,-1.))*turn*near;
 
-    float near = 1.-smoothstep(22.,60.,-VERTEX.z);
-    vec3 col = mix(low,high,clamp(.12+.80*id+.10*sin(p.x*.09)*sin(p.y*.07),0.,1.));
-    col = mix(col,stone*(.86+.3*id),smoothstep(.35,.62,COLOR.r));
-    // The edges are turned under, so each patch swells a little and dips at the seam.
-    float dip = smoothstep(0.,.42,seam);
-    col *= mix(.62,1.,dip);
-    vec2 pull = (gap.x<gap.y ? vec2(f.x<.5 ? -1. : 1.,0.) : vec2(0.,f.y<.5 ? -1. : 1.))*(1.-dip)*.55;
-    float sewn = stitch(vec2((fract(along*1.15)-.5)*2.6,(seam-.27)*13.))*near;
+    float dye = .47+.73*(id-.5)*mix(.46,1.,detail)+.13*sin(p.x*.09)*sin(p.y*.07);
+    vec3 col = mix(low,high,clamp(dye,0.,1.));
+    col = mix(col,stone*(.91+.18*id),smoothstep(.35,.62,COLOR.r));
+    // The edges are turned under, so each patch dips at the seam.
+    float dip = (1.-smoothstep(0.,.39,seam))*detail;
+    col *= 1.-.27*dip;
+    vec2 pull = (gap.x<gap.y ? vec2(f.x<.5 ? -1. : 1.,0.) : vec2(0.,f.y<.5 ? -1. : 1.))*dip*.39;
+    float sewn = stitch(vec2((fract(along*1.15)-.5)*2.86,(seam-.25)*16.))*near;
 
     // Pavement: felt squares laid in courses beside the kerb.
     if (walk>0.) {
@@ -89,15 +91,16 @@ void fragment() {
 
     // Shoulder of the road, folded over the hill and tacked down.
     float hem = 1.-smoothstep(.62,.70,UV.y+.05*sin(UV.x*1.7));
-    vec3 tape = verge*mix(.7,1.,smoothstep(.70,.40,UV.y));
+    vec3 tape = verge*mix(1.,.74,smoothstep(.40,.70,UV.y));
     col = mix(col,tape,hem);
     col *= mix(1.,.66,hem<.5 ? 1.-smoothstep(.66,1.05,UV.y) : 0.);
-    float tack = stitch(vec2((UV.y-.62)*3.1,(fract(UV.x*1.35)-.5)*11.));
+    float tack = stitch(vec2((UV.y-.62)*3.72,(fract(UV.x*1.28+UV.y*.13)-.5)*13.));
+    tack *= near*(1.-smoothstep(.10,.35,fwidth(UV.x)));
     sewn = max(sewn*(1.-hem)*step(1.05,UV.y),tack*step(.001,COLOR.g+hem));
 
-    col = mix(col*tint*1.12,thread,sewn*.92);
+    col = mix(col*tint,thread,sewn*.74);
     ALBEDO = col*COLOR.b*mix(vec3(1.),vec3(.60,.68,.84),cast);
-    vec3 push = vec3(bump.x,0.,-bump.y)*(1.-sewn)+vec3(pull.x,0.,pull.y);
+    vec3 push = vec3(bump.x,0.,bump.y)*(1.-sewn)+vec3(pull.x,0.,pull.y);
     NORMAL = normalize(to_view*(normalize(up)+push*.9));
     ROUGHNESS = 1.;
 }
