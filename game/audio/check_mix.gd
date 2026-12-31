@@ -72,6 +72,23 @@ func test() -> void:
                 expect(is_finite(p.volume_db) and is_finite(p.pitch_scale) and p.pitch_scale > 0.0, str(key))
         mix.park()
         mix._process(2.0)
+    # Small per-frame adjustments at high refresh rates must add up
+    # even when individual steps would be too small to hear.
+    mix.sustain(&"blacktop", .5, 1.)
+    mix._process(3.)
+    var wheels: AudioStreamPlayer = mix.active[&"blacktop"].player
+    mix.sustain(&"blacktop", .51, 1.002, 2.)
+    for frame in 480:
+        mix._process(1. / 240.)
+    expect(absf(wheels.volume_db - linear_to_db(.51)) < .025, "Gentle fade")
+    expect(absf(wheels.pitch_scale - 1.002) < .00015, "Gentle pitch change")
+    mix.paused = true
+    mix._process(.06)
+    expect(wheels.stream_paused, "Tyres silent on pause")
+    expect(not mix.active[&"uplands"].player.stream_paused, "Room tone on pause")
+    mix.paused = false
+    mix._process(.06)
+    expect(not wheels.stream_paused, "Tyres resume on the same layer")
     mix.play(&"winner")
     mix._process(.22)
     expect(mix.dynamic_range < .48, "Score under fanfare")

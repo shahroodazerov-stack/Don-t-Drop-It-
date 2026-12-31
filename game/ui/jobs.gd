@@ -3,98 +3,117 @@ extends "res://ui/garage.gd"
 const Road:=preload("res://play/course.gd")
 const Twists:=preload("res://play/twist.gd")
 const BRIDE:=preload("res://stamps/bride.png")
-const MARKS:=["I","II","III","IV","V","VI","VII","★"]
 const WEATHER_NAMES:=["Daylight","Rain","After dark","Night rain","Snow"]
 var preview_focus:=Vector2.ZERO
 
 func _pinned_board() -> void:
     var zone:int=host.zone
-    var region_color:Color=SWATCHES[zone]
-    var courier:Profile=host.profile
-    var shade_strength:=smoothstep(0.,.23,age)*.46
-    shade(shade_strength,COCOA)
+    var hue:Color=SWATCHES[zone]
+    var player:Profile=host.profile
+    shade(.50,COCOA)
     back("Garage")
-    cash(Vector2(w-174,29),courier.coins)
-    var centre:=home+Vector2(0,14.)
-    var post:=Rect2(centre-Vector2(571.,284.),Vector2(1142.,568.))
-    var cork:=Color("be7845")
-    board(post,22.,cork,Color("894526"),9.)
-    inset(post.grow(-13.),12.,cork.darkened(.08))
-    var mask:=post.grow(-19.)
-    soft(mask,7.,cork)
-    for i in 43:
-        var q:=mask.position+Vector2(fposmod(i*127.84,mask.size.x-6.),fposmod(i*59.24,mask.size.y-6.))
-        line(q,q+Vector2(3.,1.),trim(COCOA,.147),1.88,true)
-    for side in [-1.,1.]:
+    cash(Vector2(w-178.,29.),player.coins,151.)
+    var post:=Rect2(home-Vector2(584.,264.),Vector2(1168.,550.))
+    var cork:=Color("bb7748")
+    board(post,22.,Color("cd8650"),Color("7a432a"),9.)
+    soft(post.grow(-13.),15.,Color("94502c"))
+    felt(post.grow(-17.),11.,cork)
+    for s in [-1.,1.]:
         for other in [-1.,1.]:
-            var p:=centre+Vector2(548.*float(side),261.*float(other))
-            dot(p,6.2,COCOA)
-            dot(p-Vector2(.0,.84),5.,BISCUIT)
-            line(p-Vector2(3,1),p+Vector2(3,.26),NUT,1.83)
-    var p:=Vector2(mid,centre.y-310.)
-    board(Rect2(p-Vector2(297.,42.),Vector2(594.,84.)),24.,region_color,region_color.darkened(.39))
-    text_at(Board.REGIONS[zone],p-Vector2(0,13),43,IVORY,.5,487.,false,4,region_color.darkened(.36))
-    text_at(Chapters[zone],p+Vector2(0,20),19,FOAM,.5,480.,true)
-    round_button("zone-1",p-Vector2(343.,0.),"prev","Previous district",29.)
-    round_button("zone+1",p+Vector2(343.,0.),"next","Next district",29.)
-    var open:=courier.open(zone)
+            var pin:=post.get_center()+Vector2(559.*s,250.*other)
+            dot(pin,8.,COCOA)
+            dot(pin-Vector2(0.,2.),6.,BISCUIT)
+            line(pin-Vector2(4.,0.),pin+Vector2(4.,-2.),NUT,2.)
+    var sign:=home-Vector2(0.,307.)
+    board(Rect2(sign-Vector2(310.,52.),Vector2(620.,104.)),19.,hue,hue.darkened(.35),7.)
+    text_at(Board.REGIONS[zone],sign-Vector2(0.,16.),44,IVORY,.5,531.)
+    text_at(Chapters[zone],sign+Vector2(0.,26.),22,IVORY,.5,549.,true)
+    for side in [-1.,1.]:
+        var tag:="zone-1" if side<0. else "zone+1"
+        var hint:="Previous district" if side<0. else "Next district"
+        round_button(tag,sign+Vector2(373.*side,0.),"prev" if side<0. else "next",hint,36.)
+        button_pin(sign+Vector2(285.*side,0.),9.,BISCUIT)
+    var open:=player.open(zone)
     var special:=zone==Board.SPECIAL_PAGE
     var cards:Array=[host.board.orders[0]]+host.board.specials if special else host.board.orders.slice(zone*8,zone*8+8)
-    for idx in cards.size():
-        var job:Dictionary=cards[idx]
-        var key:=int(job.key)
-        var col:=idx%(3 if special else 4)
-        var row:=idx/(3 if special else 4)
-        var anchor:=centre+Vector2((col-1.)*300. if special else (col-1.5)*264.,-124.+row*231.)
-        var spin:=sin(1.11+idx*13.75)*.032
-        var area:=Rect2(anchor-Vector2(121.,102.),Vector2(242.,204.))
-        var can:=courier.available(job)
-        var card:="job."+str(key)
-        var focus_card:=register(card,area)
-        if focus_card:
-            spin=.0
-            anchor.y-=5.
-        turn(anchor,spin,1.038 if focus_card else 1.)
-        var paper:=Rect2(-121,-102,242,204)
-        if focus_card or int(host.order_id)==key:selected(paper,13.)
-        board(paper,13.,FOAM if can else Color("e4cfae"),NUT,2.4)
-        var win:=courier.medals(key)
-        var stamp_id:=int(job.cargo)
-        var bg:=region_color.lightened(.72) if can else Color("c7b296")
-        inset(Rect2(-109,-90,218,114),9.,bg)
-        stamp(stamp_id,Vector2(0,-32.),Vector2(158.,118.),Color.WHITE if can else Color(.39,.31,.28,.54))
-        soft(Rect2(-102,-82,37,29),7.,region_color if can else NUT)
-        text_at("%02d"%(idx+1),Vector2(-83,-68),18,IVORY)
-        text_at(job.title,Vector2(0,48.),26,COCOA,.5,218.)
-        if not can:
-            dot(Vector2(0,-31),25.,trim(COCOA,.887))
-            symbol("lock",Vector2(0,-31),16.,PAGE,COCOA)
-            text_at("4 local jobs" if open else "District locked",Vector2(0,79),19,UMBER,.5,211.,true)
-        elif win:
-            stars(Vector2(0,78),win,13.4,3.)
-        else:
-            coin(Vector2(-31.,77.),12.5)
-            text_at(str(job.pay)+"+",Vector2(-10.,77.),21,COCOA,0.)
-        if idx==7 and not special:star(Vector2(88,-69),17.8,YOLK,UMBER,.11)
-        button_pin(Vector2(0,-96),10.1,[RED,BLUE,LEAF,GOLD][idx%4])
-        begin_print()
-    var footer:=centre+Vector2(0.,252.)
-    var local:=courier.count(zone)
+    for i in cards.size():
+        var col:=i%(3 if special else 4)
+        var row:=i/(3 if special else 4)
+        var x:=(col-1.)*332. if special else (col-1.5)*274.
+        var center:=home+Vector2(x,-107.+row*225.)
+        _order_photo(cards[i],i,center,hue,open,special)
+    var local:=player.count(zone)
     var meter:="%d of 8 delivered"%local
     if special:
-        local=cards.filter(func(c:Dictionary)->bool:return courier.medals(c.key)==3).size()
+        local=cards.filter(func(c:Dictionary)->bool:return player.medals(c.key)==3).size()
         meter="%d of %d perfect"%[local,cards.size()]
-    elif not open:
-        meter="Finish 4 in "+str(Board.REGIONS[zone-1])
+    elif not open:meter="Finish 4 in "+str(Board.REGIONS[zone-1])
     elif local<4:
         meter="%d more to open "%(4-local)+(str(Board.REGIONS[zone+1]) if zone<6 else "the final launch")
-    badge(footer,meter,"check" if local>=4 else "flag",457.,COCOA,IVORY,20)
-    for k in 8:
-        var pt:=centre+Vector2((k-3.5)*53.,337.)
-        round_button("region."+str(k),pt,"" if courier.open(k) else "lock","",21.,SUN if k==zone else FOAM,COCOA,k==zone)
-        if courier.open(k):text_at(MARKS[k],pt,19)
-    chip("freight",centre+Vector2(422.,339.),Vector2(276.,57.),"Freight board","cube",PINE,IVORY,25)
-    chip("random",centre+Vector2(-417.,339.),Vector2(270.,57.),"Surprise me","star",YOLK,COCOA,25)
+    var complete:=local>=cards.size() if special else local>=4
+    var glyph:="check" if complete else "flag"
+    var aimed:=focus if via_keys else hover
+    if aimed.begins_with("region."):
+        var at:=int(aimed.get_slice(".",1))
+        if at!=zone:
+            meter=Board.REGIONS[at]
+            complete=false
+            glyph="flag" if player.open(at) else "lock"
+    if not host.ui.toast:
+        var width:=clampf(measure(meter,23)+73.,226.,480.)
+        badge(home+Vector2(0.,251.),meter,glyph,width,PINE if complete else TARMAC,IVORY,23)
+    _district_picker(home+Vector2(0.,350.),zone)
+
+func _order_photo(job:Dictionary,index:int,center:Vector2,hue:Color,open:bool,special:bool) -> void:
+    var player:Profile=host.profile
+    var can:=player.available(job)
+    var key:=int(job.key)
+    var tag:="job."+str(key)
+    var size:=Vector2(250.,199.)
+    var lit:=register(tag,Rect2(center-size*.5,size))
+    var current:=int(host.order_id)==key
+    var rise:=3. if down==tag else (-4. if lit else 0.)
+    var angle:=.0 if lit else sin(1.11+index*13.75)*.026
+    turn(center+Vector2(0.,rise),angle,1.027 if lit else 1.)
+    var photo:=Rect2(-size*.5,size)
+    if lit or (current and not via_keys and not hover):selected(photo,14.)
+    board(photo,14.,FOAM if can else Color("e5cfac"),NUT,3.)
+    var mount:=Rect2(-113.,-88.,226.,111.)
+    inset(mount,8.,hue.lightened(.786) if can else Color("cbb799"))
+    stamp(job.cargo,Vector2(0.,-33.),Vector2(162.,111.),Color.WHITE if can else Color(.47,.38,.32,.62))
+    soft(Rect2(-107.,-81.,44.,32.),8.,hue if can else UMBER)
+    text_at("%02d"%(index+1),Vector2(-85.,-66.),21,IVORY)
+    text_at(job.title,Vector2(0.,45.),26,TARMAC,.5,218.)
+    var wins:=player.medals(key)
+    if not can:
+        dot(Vector2(0.,-31.),26.,TARMAC)
+        symbol("lock",Vector2(0.,-31.),17.,FOAM,TARMAC)
+        text_at("Finish 4 here" if open else "District locked",Vector2(0.,77.),21,COCOA,.5,216.,true)
+    elif wins:stars(Vector2(0.,76.),wins,15.,5.)
+    else:
+        coin(Vector2(-34.,76.),14.)
+        text_at(str(job.pay)+"+",Vector2(-11.,76.),23,COCOA,.0,89.)
+    if index==7 and not special:print_tile(Tile.WON,Vector2(89.,-57.),19.)
+    button_pin(Vector2(79.,-95.),11.,[RED,BLUE,LEAF,GOLD][index%4])
+    begin_print()
+
+func _district_picker(p:Vector2,zone:int) -> void:
+    # Give every district its own thumb target and keep both other
+    # ways to dispatch a job within reach at the shortest aspect ratio.
+    var step:=clampf((w-540.)/8.,100.,114.)
+    var wing:=step*4.+127.
+    line(p-Vector2(step*3.5,0.),p+Vector2(step*3.5,0.),TARMAC,13.,true)
+    dash(p-Vector2(step*3.5,0.),p+Vector2(step*3.5,0.),IVORY,2.4,7.)
+    for i in 8:
+        var center:=p+Vector2((i-3.5)*step,0.)
+        var open:bool=host.profile.open(i)
+        var selected_zone:=i==zone
+        var icon:="lock" if not open else ("star" if i==Board.SPECIAL_PAGE else "")
+        round_button("region."+str(i),center,icon,"",35. if selected_zone else 32.,
+            BUTTER if selected_zone else FOAM,TARMAC)
+        if not icon:text_at(str(i+1),center,28,TARMAC)
+    chip("freight",p+Vector2(wing,0.),Vector2(242.,69.),"Freight board","cube",PINE,IVORY,26)
+    chip("random",p-Vector2(wing,0.),Vector2(242.,69.),"Surprise me","star",FOAM,COCOA,26)
 
 func _tag_line(job:Dictionary) -> String:
     var hour:=2 if job.night else 0

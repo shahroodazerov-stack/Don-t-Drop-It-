@@ -39,8 +39,8 @@ const BLACK := Color("22283a")
 const TURN := PI*.5
 const NOVIS := Color.TRANSPARENT
 const SKY := Color("80c3d1")
-const SWATCHES := [Color("c68442"),Color("4b7f63"),Color("4a8d9e"),Color("6585a6"),
-    Color("bf5f47"),Color("86669a"),Color("41557f"),Color("a8493a")]
+const SWATCHES := [Color("99521e"),Color("36674f"),Color("276a7c"),Color("4a6788"),
+    Color("a83f2d"),Color("775582"),Color("394875"),Color("943d2f")]
 ## Phones and browsers have no quit button and no folder to open.
 var own_window:=not(OS.has_feature("mobile") or OS.has_feature("web"))
 var regular:FontVariation

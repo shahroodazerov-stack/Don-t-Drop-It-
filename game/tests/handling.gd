@@ -288,6 +288,17 @@ func assistance() -> void:
     t.goose=start
     t._eggs(DT)
     var normal:=t.goose-start
+    d.v=19.
+    t.goose=start
+    t._eggs(DT)
+    var sprint:=t.goose-start
+    expect(normal<sprint and sprint<normal+(d.v-16.)*DT,"the chase speeds up but going faster still helps")
+    t.boost=1.
+    t.goose=start
+    t._eggs(DT)
+    expect(is_equal_approx(normal,t.goose-start),"a boost leaves the chase behind")
+    t.boost=0.
+    d.v=0.
     d.steering_assist=Drive.TRAINING
     t.goose=start
     t._eggs(DT)

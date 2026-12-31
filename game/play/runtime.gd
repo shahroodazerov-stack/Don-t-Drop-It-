@@ -38,7 +38,9 @@ var view:="splash"
 var qa:=false
 var touch_mode:=false
 var phone_upright:=false
-var boot_progress:=.0
+# The browser page has already brought the truck four fifths of the way.
+var boot_start:=.8 if OS.has_feature("web") else .0
+var boot_progress:=boot_start
 var boot_stage:=0
 var card_since:=0
 var original_3d_disabled:=false
@@ -172,7 +174,7 @@ func _boot() -> void:
             screen("opening","start")
             ui.veil=.72
     boot_stage+=1
-    boot_progress=minf(1.,boot_stage/4.)
+    boot_progress=lerpf(boot_start,1.,minf(1.,boot_stage/4.))
 
 func _resized() -> void:
     if OS.has_feature("web"):

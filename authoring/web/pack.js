@@ -146,15 +146,7 @@ const Pack = {
 				console.warn(error);
 			}
 		}
-		const note = document.createElement('div');
-		note.setAttribute('role', 'alert');
-		note.style.cssText = 'position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#23585c;color:#fff;font:20px sans-serif;text-align:center';
-		note.textContent = 'The connection dropped. Reconnect to continue.';
-		const retry = document.createElement('button');
-		retry.textContent = 'Reload game';
-		retry.onclick = () => location.reload();
-		note.appendChild(retry);
-		document.body.append(note);
+		Opening.showError('The connection dropped. Reconnect, then reload the game.');
 		throw new Error(`Could not download game part ${i}`);
 	},
 };

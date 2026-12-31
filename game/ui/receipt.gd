@@ -59,7 +59,7 @@ func _crash() -> void:
     text_at(advice,p-Vector2(0.,94.),33,IVORY,.5,831.,false,7,TARMAC)
     if help:
         chip("guidance",p-Vector2(171.,0.),Vector2(306.,78.),"Try Training","shield",FOAM,COCOA,31,
-            "Steadier cargo and slower turns for this run")
+            "Lower speed and steering help this run")
         p.x+=160.
     chip("again",p,Vector2(305.,84.),"Go again","again",BUTTER,COCOA,37)
     if not host.touch():
@@ -140,6 +140,29 @@ func _next_goal(p:Vector2) -> void:
     text_at(goals[goal][1],p+Vector2(19.,4.),24,TARMAC,.0,333.)
     bar(Rect2(p+Vector2(19.,27.),Vector2(334.,12.)),most,PINE,BISCUIT,CRUST)
 
+# Keep the rocket and the launchpad clear until the astronaut returns.
+# The same clock drives the three pings, the animation and this sign.
+func _countdown() -> bool:
+    var j:Journey=host.journey
+    if not j.launch:return false
+    var t:=j.seconds-FlightPad.IGNITION
+    if j.seconds>=FlightPad.RETURN:return false
+    if t>=1.67:return true
+    var at:=Vector2(w-158.,h-87.)
+    var size:=Vector2(242.,86.)
+    pill(at,size,30.,TARMAC)
+    if t<.0:
+        var n:=mini(6,ceili(-t))
+        var pop:=(1.-smoothstep(.0,.21,t+n))*float(host.profile.prefs.shake) if n<=3 else .0
+        var p:=at+Vector2(76.,0.)
+        dot(p,32.+4.*pop,BUTTER if n<=3 else IVORY)
+        text_at(str(n),p,roundi(43.+4.*pop),TARMAC)
+        text_at("Launch in",at-Vector2(33.,0.),32,IVORY,.5,141.)
+    else:
+        symbol("up",at-Vector2(81.,0.),25.,BUTTER,TARMAC)
+        text_at("Liftoff!",at+Vector2(20.,0.),43,BUTTER,.5,157.)
+    return true
+
 func _extras(purse:Dictionary) -> void:
     var p:=Vector2(w-406.,h-85.)
     if purse.prizes:_prize_case(purse.prizes)
@@ -186,8 +209,7 @@ func _payment() -> void:
     text_at(j.job.title,p+Vector2(0.,95.),25,UMBER,.5,382.)
     _receipt_stars(t,result.stars,p+Vector2(0.,167.),motion)
     var line1:="“"+str(result.line)+"”"
-    var y:=309. if measure(line1,23,true)<=390. else 296.
-    paragraph(line1,p+Vector2(0.,y),390.,23,COCOA,.5)
+    paragraph(line1,p+Vector2(0.,309.),390.,23,COCOA,.5,1.17,true,true)
     dash(p+Vector2(-199.,350.),p+Vector2(199.,350.),CRUST,2.8,7.)
     line(p+Vector2(0.,373.),p+Vector2(0.,458.),BISCUIT,2.)
     var old:=int(purse.old_tip)
@@ -207,4 +229,4 @@ func _payment() -> void:
     chip("retry",p+Vector2(-119.,608.),Vector2(166.,75.),"Again","again",FOAM,COCOA,29)
     chip("next",p+Vector2(96.,608.),Vector2(213.,75.),label,"right",BUTTER,COCOA,30)
     _after_drive()
-    _extras(purse)
+    if not _countdown():_extras(purse)

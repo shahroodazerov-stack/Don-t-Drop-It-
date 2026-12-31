@@ -180,7 +180,11 @@ func _toast() -> void:
         var right:=w-345.
         at=Vector2((left+right)*.5,65.)
         available=right-left
-    at.y-=18.*(1.-smoothstep(.0,.27,ttl))
+    if view=="jobs":
+        # A locked route replaces the usual district progress line.
+        at=home+Vector2(0.,251.)
+        available=856.
+    else:at.y-=18.*(1.-smoothstep(.0,.27,ttl))
     var width:=clampf(measure(toast,22,true)+48.,163.,available)
     var wrapped:=measure(toast,22,true)>width-31.
     var size:=Vector2(width,72. if wrapped else 48.)

@@ -12,7 +12,7 @@ const PLAY:=[
     [["wall",[830,822],.62],["lane",[733],1.2],["wall",[822,804],.7],["grid",[734],.6]],
     [["wall",[826,829,827],.72],["lane",[840],1.15],["wall",[822,827],.8],["rows",[843,842],1.],["wall",[811,827,826],.8]],
     [],
-    [["wall",[810,822],.8],["grid",[1000],1.5],["lane",[735],1.1],["wall",[811,810],1.1],["grid",[1003],1.2],["rows",[846,844],1.1]],
+    [["wall",[810,822],.8],["grid",[1000],1.5],["lane",[735],1.1],["wall",[810,810,811,810,804,810,803],1.07],["grid",[1003],1.2],["rows",[846,844],1.1]],
 ]
 const LENGTH:=46.
 const REST:=9.
@@ -52,29 +52,43 @@ func _wall(ids:Array,size:float,s:float,till:float,side:float) -> void:
         var id:int=ids[n%ids.size()]
         var ext:=Library.vector(town.db.assets[id].size)
         var f:float=size*town.rng.randf_range(.88,1.12)
-        # Broad side to the road.
+        # Face the broad side toward the road. Give the basalt a broken
+        # profile of low ledges and occasional tilted slate fins.
         var turned:=ext.z>ext.x
         var wide:=(ext.z if turned else ext.x)*f
         var deep:=(ext.x if turned else ext.z)*f
+        var stone:=id in [810,811]
+        var lean:=.0
+        var scale_by:=Vector3.ONE*f
+        if stone:
+            var fan:=1.54 if id==811 else 1.1
+            wide*=fan
+            if turned:scale_by.z*=fan
+            else:scale_by.x*=fan
+            scale_by.y*=(.59 if id==811 else .84)+.21*sin(s*.17+side)
+            lean=(.29 if id==811 else .12)*sin(s*.34+side)
         var at:=s+wide*.5
-        s+=wide*.86
+        s+=wide*(.69 if stone else .86)
         n+=1
         # Never hide the inside of a bend.
         if not _open(at) or _bend(at)*side>.09:continue
         var x:float=side*(3.4*town.span+1.6+deep*.5+(1.7 if n%3==0 else 0.))
         var p:Vector3=town.valley.ground(at,x)
         if p.y<town.r.at(at).y-2.6 or p.y<town.valley.lake_height+.2:continue
-        var dir:Basis=town._face(at,(PI*.5 if turned else 0.)+(PI if n%2 else 0.)+town.rng.randf_range(-.12,.12))
-        var along:Basis=town._face(at,PI*.5)
-        if not town.fits(p,along,Vector3(deep*.5,ext.y*f*.5,wide*.5)*.92,1.2):continue
-        var offset:=(Library.vector(town.db.assets[id].minimum)+.5*ext)*f
-        offset.y=float(town.db.assets[id].minimum[1])*f
+        var along:Basis=town._face(at)
+        var yaw:float=(.0 if turned else PI*.5)+(PI if n%2 else .0)+town.rng.randf_range(-.12,.12)
+        var dir:=Basis(along.x,lean)*along*Basis(Vector3.UP,yaw)
+        var height:=ext.y*scale_by.y
+        var half:=Vector3(deep*.5,height*.5,wide*.5+absf(sin(lean))*height)
+        if not town.fits(p,along,half*.92,1.2):continue
+        var offset:=(Library.vector(town.db.assets[id].minimum)+.5*ext)*scale_by
+        offset.y=float(town.db.assets[id].minimum[1])*scale_by.y
         var low:float=p.y
         for u:float in [-.4,.4]:
             for v:float in [-.4,.4]:low=minf(low,town.valley.elevation(p+along*Vector3(u*deep,0.,v*wide)))
-        p.y=maxf(low,p.y-ext.y*f*.3)-.25
-        town._stamp(id,Transform3D(dir.scaled_local(Vector3.ONE*f),p-dir*offset),170.)
-        claims.append([p,along,Vector3(deep*.5,0.,wide*.5)])
+        p.y=maxf(low,p.y-height*.3)-maxf(.25,height*.095)
+        town._stamp(id,Transform3D(dir.scaled_local(scale_by),p-dir*offset),170.)
+        claims.append([p,along,half])
     # Neighbours in one wall may touch, so the ground is claimed at the end.
     for c in claims:town.claim(c[0],c[1],c[2])
 

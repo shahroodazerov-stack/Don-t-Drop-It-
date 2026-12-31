@@ -674,6 +674,9 @@ func _eggs(dt:float) -> void:
     # Match Training's speed limiter without rewarding a slow driver.
     # Use the original top speed so Rush still gets harder on every lap.
     if d.steering_assist==d.TRAINING:pace*=clampf(d.assisted_speed()/top,.84,1.)
+    # At top speed the animal sprints too. Keep the gain below
+    # one so accelerating still helps. Boost leaves it behind.
+    if boost<=0.:pace+=clampf(.95*(d.v-16.),0.,3.4)
     if full>0.:pace=5.
     if fright>0.:pace=5.
     goose+=pace*dt

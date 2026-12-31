@@ -8,16 +8,21 @@ its blank line make the garage and load before the game starts. The rest of the
 career follows and downloads ahead of the player. Everything else downloads when
 the game first reads it. A stale list only makes loading slower. To renew it:
 
-    godot --headless --verbose --path game --fixed-fps 30 \\
+    godot --verbose --path game -s res://tests/startup.gd -- --qa - trace > title.log
+    XDG_DATA_HOME="$(mktemp -d)" godot --headless --verbose --path game --fixed-fps 30 \\
         -s res://tests/playthrough.gd -- sharp 420 > one.log
     godot --headless --verbose --path game \\
         -s res://tests/game.gd -- --qa - career fast > two.log
-    python authoring/web.py trace one.log two.log
+    python authoring/web.py trace title.log one.log two.log
+
+The first log uses a real renderer (Xvfb also works). Without one, omit it.
+In that case we load all of the material maps up front to be safe.
 """
 import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import struct
 import sys
 
@@ -39,16 +44,24 @@ def original(name):
 
 def trace(*logs):
     """List what Godot loaded in its --verbose logs, in order. A gap follows the garage."""
-    # Headless Godot skips the material pictures, but every model wears one.
-    names = dict.fromkeys(sorted(path.name for path in (HERE.parents[1] / "game/materials").rglob("*.png")), True)
+    names = {}
+    materials = dict.fromkeys(sorted(path.name for path in (HERE.parents[1] / "game/materials").rglob("*.png")), True)
     garage = None
     for log in logs:
-        for line in Path(log).read_text(errors="replace").splitlines():
+        lines = Path(log).read_text(errors="replace").splitlines()
+        if any(line.startswith(("ERROR:", "SCRIPT ERROR:", "handle_crash:", "ISSUE ")) for line in lines):
+            raise SystemExit(f"Refusing to rebuild the loading order from a failed run in {log}")
+        for line in lines:
             if match := re.match(r"Loading resource: res://(" + re.escape(IMPORTED) + r"\S+)", line):
                 names[original(match[1])] = True
-            elif garage is None and re.match(r"[\d.]+ opening", line):
+            elif garage is None and (line == "Title ready" or re.match(r"[\d.]+ opening", line)):
+                # Headless Godot omits the detail maps. Once we have seen
+                # the real title, put the remaining ones on the first road.
+                if line != "Title ready":
+                    names.update(materials)
                 garage = len(names)
-    require(garage, "The first log should be from tests/playthrough.gd")
+                names.update(materials)
+    require(garage, "Start with tests/startup.gd in trace mode or tests/playthrough.gd")
     names = list(names)
     (HERE / "first.txt").write_text("\n".join(names[:garage] + [""] + names[garage:]) + "\n")
 
@@ -107,6 +120,23 @@ def patch(path, *changes):
     path.write_text(text)
 
 
+def opening(site, index):
+    """Keep the engine's real settings. Draw the road through both loading stages."""
+    page = site / "index.html"
+    exported = page.read_text()
+    config = re.search(r"const GODOT_CONFIG = (\{[^\n]+\});", exported)
+    require(config and "const GODOT_THREADS_ENABLED = false;" in exported, "Expected a single-threaded Web export")
+    files = json.loads(config[1])["fileSizes"]
+    total = files["index.wasm"] + min(index["size"], index["first"] * index["bytes"])
+    template = (HERE / "opening.html").read_text()
+    page.write_text(template.replace("$GODOT_CONFIG", config[1]).replace("$OPENING_BYTES", str(total)))
+    game = HERE.parents[1] / "game"
+    for asset in ("ui/wordmark.svg", "lettering/Grandstander.ttf", "lettering/Grandstander-OFL.txt", "branding/Bluebell.png"):
+        shutil.copyfile(game / asset, site / Path(asset).name)
+    for name in ("opening.css", "opening.js"):
+        shutil.copyfile(HERE / name, site / name)
+
+
 def build(site):
     garage, career = [part.split() for part in (HERE / "first.txt").read_text().split("\n\n")]
     source = site / "index.pck"
@@ -127,9 +157,11 @@ def build(site):
     patch(site / "index.js",
           ('Module["copyToFS"]=GodotFS.copy_to_fs;', 'Module["copyToFS"]=GodotFS.copy_to_fs;Module["FS"]=FS;'),
           ("this.preloadFile(pack, pack),", "Pack.open(preloader),"),
+          # Propagate an interrupted stream to the preloader's retry handler.
+          ("controller.close();\n\t\t\t\t});", "controller.close();\n\t\t\t\t}, error => controller.error(error));"),
           ("for (const file of preloader.preloadedFiles) {",
            "Pack.mount(me.rtenv['FS'], me.config.mainPack || `${me.config.executable}.pck`);\n\t\t\t\t\t\tfor (const file of preloader.preloadedFiles) {"))
-    patch(site / "index.html", ('<script src="index.js"></script>', '<script src="shaders.js"></script>\n\t\t<script src="pack.js"></script>\n\t\t<script src="index.js"></script>'))
+    opening(site, index)
     print(f"{len(parts)} parts, {len(data) / 1e6:.0f} MB in all, {ends['first'] * BYTES / 1e6:.0f} MB before the game starts")
 
 

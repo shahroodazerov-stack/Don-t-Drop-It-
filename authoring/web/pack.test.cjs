@@ -104,3 +104,25 @@ test('a jump does not prefetch the file it just read', async () => {
 	assert.deepEqual(received, ['pack/3.bin']);
 	assert.deepEqual(requests.map(([url]) => url), ['pack/1.bin', 'pack/2.bin']);
 });
+
+test('damaged index stops before requests start', async () => {
+	const { start, context, requests } = game();
+	context.fetch = async () => ({
+		ok: true, json: () => ({ first: 2, bytes: 4, size: 8, career: 1, parts: ['a', 'b'] }),
+	});
+	await assert.rejects(start(), /read the delivery routes/);
+	assert.equal(requests.length, 0);
+});
+
+test('repeated short foreground reads stop and offer a reload', async () => {
+	const { start, pack, context, received } = game();
+	context.document.hidden = true;
+	let warning = '';
+	context.Opening = { showError: (message) => { warning = message; } };
+	await start();
+	// The fake server returns four bytes even for the two-byte final part.
+	assert.throws(() => pack.part(6), /Could not download game part 6/);
+	assert.equal(received.length, 4);
+	assert.match(warning, /reload/);
+	assert.equal(pack.parts.has(6), false);
+});

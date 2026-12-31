@@ -12,7 +12,7 @@ const Books:=["Vehicles","Garage parts","Cargo","Workshop","Buildings","Roads & 
     "Trees & plants","Street props","Animals","People & outfits","Traffic","Machinery",
     "Landmarks","Keepsakes","Damage & debris","Loading bays"]
 const Chapters:=["The hilltop wedding","The sleeping forest","The harbour run","The high passes",
-    "The salvage route","Friday in the city","A piece of the sky","One idea each. Three things to keep."]
+    "The salvage route","Friday in the city","A piece of the sky","Keep all three for a perfect run"]
 ## The landscape page is 820 units tall. A 320-point phone still gets
 ## a 44-point hit area wherever its neighbours leave room.
 const MIN_TARGET:=114.

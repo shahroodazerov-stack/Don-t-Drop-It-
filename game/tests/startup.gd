@@ -18,6 +18,15 @@ func run() -> void:
         if game.boot_stage==0:await draw()
     expect(game.view=="opening" and root.disable_3d==before,"The first tap has a live picture")
     expect(game.licenses.is_empty(),"No typesetting legal pages at launch")
+    if "trace" in OS.get_cmdline_user_args():
+        # authoring/web.py needs one launch with a real renderer to find
+        # materials the headless tests never use.
+        expect(DisplayServer.get_name()!="headless","Use a rendering driver for the title trace")
+        if not errors:print("Title ready")
+        game.free()
+        for t in 4:await process_frame
+        quit(int(errors>0))
+        return
     game.command("start")
     expect(game.view=="packing","The first tap packs the cake")
     for tick in 20:
