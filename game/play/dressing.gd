@@ -118,7 +118,7 @@ func install(floor_field:Valley) -> void:
     woods=Nature.new(db)
     sky=RangeView.new()
     add_child(sky)
-    sky.setup(zone,job.night,rng.seed,r.at(r.start))
+    sky.setup(zone,rng.seed,scenery,valley.sky.soil,valley.plan(),valley.brink,valley.lake_height)
     _reserve()
     _post()
     _falls()
@@ -788,7 +788,6 @@ func _moving(m:MeshInstance3D,pose:Transform3D,id:int) -> ArrayMesh:
     return flexible
 
 func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
-    sky.follow(origin)
     for spring in springs:spring.tick(seconds)
     var gusts := Vector3(.24+gust*.24,seconds*2.3,.17)
     for material in breeze: material.set_shader_parameter("wind",gusts)

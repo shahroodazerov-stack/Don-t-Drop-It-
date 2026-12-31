@@ -27,13 +27,13 @@ func install(library:Library,weather:Weather) -> void:
     db=library
     sky=weather
     rng.seed=9922
-    add_child(horizon)
-    horizon.setup(0,false,71551,Vector3.ZERO)
     fields=Node3D.new()
     fields.name="Outdoors"
     add_child(fields)
     _hill()
     var scenery:=preload("res://play/scenery.gd").new(db,sky.quality)
+    add_child(horizon)
+    horizon.setup(0,71551,scenery,sky.soil,Rect2(-8.,-58.,16.,60.),brink,-9.)
     for h in HOMES:
         var home:=MeshInstance3D.new()
         home.mesh=scenery.get_shape(h[2])
@@ -79,6 +79,10 @@ func height(x:float,s:float) -> float:
     var base:=maxf(.0,smoothstep(6.1,50.,s)*1.66+smoothstep(38.,79.,s)*4.21)
     var side:=smoothstep(3.48,16.,absf(x-bend(s)))
     return base+side*(1.79+.85*sin(x*.125+s*.19)+cos(s*.21-x*.34)*.73)*smoothstep(4.,12.,absf(x))-.021
+
+func brink(p:Vector3) -> Array:
+    var d:=Vector2(p.x-clampf(p.x,-8.,8.),p.z-clampf(p.z,-58.,2.)).length()
+    return [d,height(clampf(p.x,-60.,60.),clampf(-p.z,-13.,117.)),1.]
 
 func _point(s:float,off:float) -> Vector3:
     var x:=bend(s)+off

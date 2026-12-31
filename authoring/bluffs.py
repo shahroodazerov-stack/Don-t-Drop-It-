@@ -949,83 +949,79 @@ def serac_wall():
         chips(p, (0.46, 0.374, 0.371), vary("9dd4e6"), (0.092, -0.231, i))
 
 
-def peak(p, w, d, h, lean, c, snowline):
+def drape(p, w, d, h, lean, c, snowline, folds):
+    """A felt sheet dropped over a pole. The folds fall as ridges, the snow is a second sheet."""
+    turn = spread(0, T)
+    drop = [spread(0.80, 1.18) for _ in range(folds)]
+
+    def fold(a):
+        t = ((a + turn) / T * folds) % folds
+        i = int(t)
+        f = t - i
+        crest = abs(2 * f - 1) ** 1.1  # sharp on the ridge, round in the gully
+        long = drop[i] if f < 0.5 else drop[(i + 1) % folds]
+        return crest, long
+
+    def point(a, u, out=0.0):
+        crest, long = fold(a)
+        s = max(0, 1 - u)
+        # Shoulders: the sheet hangs in steps, steep then slack.
+        q = s ** 0.93 * (0.52 + 0.50 * crest * long) + 0.020 * s
+        q *= 1 + 0.10 * sin(13 * u + 3 * long + 2 * cos(a)) * s ** 0.5
+        q *= 1 + 0.16 * crest * cos(3 * folds * a + 5 * u) * s
+        q += out
+        return q * cos(a) + lean * u, q * sin(a) + 0.09 * sin(3.1 * u), u - 0.05 * (1 - u) * (1 - crest) + out * 0.6
+
     with at(p, scale=(w, d, h)):
-        n = 29
-        rings = []
-        colors = []
-        ridges = [
-            0.823
-            + 0.214 * sin(i * 1.487)
-            + 0.147 * cos(i * 2.893)
-            + spread(-0.116, 0.212)
-            for i in range(n)
-        ]
-        for k, u in enumerate(
-            [-0.039, 0.139, 0.366, 0.495, 0.657, 0.679, 0.861, 0.941, 0.995]
-        ):
-            row = []
-            for i in range(n):
-                a = T * i / n
-                r = ridges[i]
-                z = u
-                if k in (4, 5):
-                    z = (
-                        snowline
-                        + 0.084 * sin(i * 2.68)
-                        + 0.049 * sin(i * 1.259)
-                        + 0.016 * (k - 4)
-                    )
-                elif k > 0 and k < 8:
-                    z += spread(-0.026, 0.024)
-                # Catch snow in the cooler gullies below the crest.
-                depth = 0.072 * sin(3 * a + u * 1.434)
-                radius = (1.031 - z) ** 0.838 * (
-                    0.977 + (r - 1) * 0.731 + 0.031 * sin(i * 3.153 + 2 * k)
-                )
-                if k == 1:
-                    radius *= 0.836
-                x = radius * cos(a) + lean * z
-                y = radius * sin(a) + sin(z * 3.4) * 0.163
-                row.append((x, y, z))
-                base = mix(c, "9a9398", max(0, min(1, u + 0.04 * sin(4.127 * i))))
-                if k >= 5:
-                    base = mix("a5c8df", "f4fbff", min(1, u**1.218))
-                colors.append(tone(base, 1 + depth + 0.197 * (r - 0.876)))
-            rings.append(row)
+        n = folds * 8
+        angles = [T * (i / n) - turn for i in range(n)]
+        levels = [-0.05, 0.08, 0.20, 0.33, 0.46, 0.59, 0.72, 0.84, 0.94, 1.0]
         first = len(source.model.active.v)
-        skin(rings, "Q" + c, flat=True)
-        ids = []
-        for j in range(1, len(rings)):
-            for i in range(n):
-                a = (j - 1) * n + i
-                b = (j - 1) * n + (i + 1) % n
-                ids.extend([a, b, b + n, a + n])
-        ids += list(reversed(range(n))) + list(
-            range((len(rings) - 1) * n, len(rings) * n)
-        )
-        local_tint([colors[i] for i in ids], first)
-        # Base and crown follow the major ridges. This set piece is intended for
-        # distant silhouettes, so the fine rock fluting remains visual only.
-        collision([p for j in (0, 1, 3, 6, 8) for p in rings[j][::3]])
+        rings = [[point(a, u) for a in angles] for u in levels]
+        skin(rings, "f" + c, cap=False)
+        low, mid, high = tone(c, 0.70), c, mix(c, "d8cfd2", 0.24)
+        inks = []
+        for u in levels:
+            for a in angles:
+                base = mix(low, mid, min(1, max(0, u / 0.33))) if u < 0.33 else mix(mid, high, (u - 0.33) / 0.67)
+                inks.append(tone(base, 0.72 + 0.40 * fold(a)[0]))
+        local_tint(inks, first)
+        collision([q for j in (0, 3, 6, 9) for q in rings[j][::4]])
+        if not snowline:
+            return
+        # Snow: cut with pinking shears, long in the gullies and short on the ridges.
+        first = len(source.model.active.v)
+        m = n * 2
+        rows = []
+        shades = []
+        for k, v in enumerate((0.0, 0.03, 0.30, 0.62, 0.86, 1.0)):
+            line = []
+            for i in range(m):
+                a = T * i / m - turn
+                edge = snowline - 0.17 * (1 - fold(a)[0]) + (0.030 if i % 2 else -0.018)
+                u = edge + (1.004 - edge) * v
+                line.append(point(a, u, 0.004 if k == 0 else 0.030 * (1 - 0.55 * v)))
+                shades.append(tone("e4ebef", (0.70, 1.0, 1.0, 1.0, 1.02, 1.03)[k] * (0.86 + 0.15 * fold(a)[0])))
+            rows.append(line)
+        skin(rows, "fe4ebef", cap=False)
+        local_tint(shades, first)
+        # Tacked down with one thread of fat cream yarn.
+        tacks = folds * 4
+        for i in range(tacks):
+            a = T * (i + 0.5) / tacks - turn
+            edge = snowline - 0.15 * (1 - fold(a)[0])
+            stick(point(a, edge - 0.045, 0.012), point(a, edge + 0.050, 0.036), 0.0105, "w" + "d9b27c", n=4)
 
 
 def high_peak():
     edit(
-        "Raised an entire skyline of jagged ridges with a summit leaning into the valley. Sculpted tapering gullies, an uneven snow line, dark shoulders and lower spurs that hide the feet of the distant mountains."
+        "Made the mountains out of cloth. Each peak is a heavy felt sheet dropped over a pole, so its ridges are folds. The snow is a second sheet cut with pinking shears and tacked down with one fat thread. Four peaks lean on one another over a row of beanbag foothills."
     )
-    peak((0, 2.421, 0), 13.037, 10.646, 28.469, -0.316, "6d6b79", 0.699)
-    peak((-11.113, 2.103, 0), 8.306, 7.793, 19.423, 0.166, "6e6472", 0.667)
-    peak((10.421, 4.664, 0), 10.961, 7.586, 22.346, 0.33, "756976", 0.696)
-    peak((3.436, -3.311, 0), 7.713, 6.423, 14.173, -0.396, "635e69", 0.663)
-    for j, x in enumerate(row(8, 4.478)):
-        h = spread(3.341, 9.467)
-        crag(
-            (x, -3.844, 0.331 * h),
-            (3.984, 3.259, 0.687 * h),
-            vary("635c65"),
-            (0.068, -0.214, -0.243),
-            n=6,
-            cap=0.631,
-            apex=(-0.086, 0.141),
-        )
+    drape((0, 2.421, 0), 13.6, 11.0, 28.6, -0.17, "746f86", 0.56, 7)
+    drape((-11.4, 1.6, 0), 9.0, 8.4, 19.4, 0.15, "80748a", 0.60, 6)
+    drape((10.8, 3.9, 0), 11.2, 8.6, 22.6, 0.20, "6a7189", 0.58, 7)
+    drape((3.6, -4.2, 0), 8.2, 7.0, 13.6, -0.20, "8a7c86", 0.62, 6)
+    # Foothills are the same cloth, thrown lower.
+    drape((-14.0, -5.0, 0), 8.0, 6.2, 8.6, 0.1, "8d8590", None, 5)
+    drape((-5.0, -6.6, 0), 6.8, 5.2, 6.8, -0.1, "978e97", None, 6)
+    drape((13.0, -5.0, 0), 8.4, 6.4, 9.4, 0.1, "857f8c", None, 5)
