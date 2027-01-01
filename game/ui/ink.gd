@@ -376,3 +376,24 @@ func timer(value:float,ms:=false) -> String:
 func race_time(seconds:float) -> String:
     var ticks:=roundi(maxf(.0,seconds)*100.)
     return "%d:%02d.%02d"%[floori(ticks/6000.),floori(ticks/100.)%60,ticks%100]
+
+## The camera and stamp book share one printing plate. The atlas is twice
+## the artwork's design size so the tiny panes survive a close-up.
+const LANDMARKS:=preload("res://ui/landmarks.svg")
+const PLACE_NAMES:=["Mill Lane","Overnight watch","The breakwater","First car up","Last fare","Fairground pier","The last flight"]
+const DISTRICT_LABELS:=preload("res://play/dispatch.gd").REGIONS
+
+func district_ink(id:int) -> void:
+    var border:=Rect2(-63.,-66.,126.,132.)
+    draw_rect(Rect2(border.position+Vector2(3.,4.),border.size),SHADE)
+    draw_rect(border,IVORY)
+    for side in [-1.,1.]:
+        for i in 12:
+            dot(Vector2(63.*side,(i-5.5)*11.),4.4,IVORY)
+            dot(Vector2((i-5.5)*10.5,66.*side),4.4,IVORY)
+    var color:Color=SWATCHES[id]
+    draw_rect(border.grow(-5.),color)
+    var source:=Rect2(Vector2(id%4*320.,id/4*256.),Vector2(320.,256.)).grow(-1.)
+    draw_texture_rect_region(LANDMARKS,Rect2(-54.,-57.,108.,86.4),source)
+    draw_rect(Rect2(-54.,32.,108.,2.),IVORY)
+    text_at(DISTRICT_LABELS[id].to_upper(),Vector2(.0,46.),17,IVORY,.5,103.)

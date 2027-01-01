@@ -12,11 +12,13 @@ const FOOT:=78.
 
 var district:int
 var subject:int
+var choice:=-1
 var date:String
 
 func compose(game,creature:int) -> void:
     setup(game)
     name="Postcard"
+    choice=game.profile.postage
     district=game.journey.job.zone
     subject=creature if creature else game.journey.job.cargo
     var today:=Time.get_date_dict_from_system()
@@ -67,6 +69,9 @@ func _stripes(at:Vector2,count:int) -> void:
 
 func _postage(at:Vector2) -> void:
     turn(at,.092)
+    if choice>=0:
+        district_ink(choice)
+        return
     var edge:=Rect2(-64.,-68.,128.,136.)
     draw_rect(Rect2(edge.position+Vector2(3.,5.),edge.size),SHADE)
     draw_rect(edge,IVORY)
