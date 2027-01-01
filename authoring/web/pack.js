@@ -12,7 +12,7 @@ const Pack = {
 	reached: 0,
 	asked: 0,
 	routeEnd: 0,
-	lastPoll: 0,
+	watching: false,
 	idle: 0,
 	pending: new Set(),
 
@@ -88,18 +88,21 @@ const Pack = {
 				cake - first > Pack.keep || Pack.asked >= cake + Pack.keep) return 1;
 		if (!Pack.routeEnd) {
 			Pack.routeEnd = cake;
-			Pack.lastPoll = Date.now();
 			Pack.follow();
 		}
-		// Rendering can hold up completed fetch callbacks for dozens of
-		// frames. Count at most 50 ms per visible poll, so a fallback needs
-		// both 12 seconds without progress and 240 chances to run callbacks.
-		const now = Date.now();
-		if (!document.hidden) Pack.idle += Math.max(0, Math.min(now - Pack.lastPoll, 50));
-		Pack.lastPoll = now;
-		if (Pack.idle >= 12000) return 1;
 		let remaining = Math.max(0, cake - Pack.asked);
 		for (const i of Pack.pending) if (i < cake) remaining++;
+		if (!remaining || Pack.idle >= 120) return 1;
+		// WebGL can keep drawing while starving both networking and timer
+		// callbacks. Give the browser 120 turns of at least 100 ms each
+		// before abandoning the async path. Keep no timer loop on a menu.
+		if (!Pack.watching && !document.hidden) {
+			Pack.watching = true;
+			setTimeout(() => {
+				Pack.watching = false;
+				if (!document.hidden) Pack.idle++;
+			}, 100);
+		}
 		return 1 - remaining / (cake - first);
 	},
 

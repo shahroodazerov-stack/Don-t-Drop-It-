@@ -144,19 +144,30 @@ test('a later read cannot release a route with outstanding requests', async () =
 	assert.equal(requests.filter(([url]) => url === 'pack/5.bin').length, 0);
 });
 
+// Run scheduled browser tasks independently of frames submitted by the game.
+function browserTurn(context) {
+	const tasks = [];
+	context.setTimeout = (callback, duration) => {
+		assert.equal(duration, 100);
+		tasks.push(callback);
+	};
+	return () => {
+		assert.equal(tasks.length, 1);
+		tasks.shift()();
+	};
+}
+
 test('a damaged part can retry on demand and a stalled transfer cannot trap the player', async () => {
-	const { pack, start, requests, received } = game();
+	const { pack, context, start, requests, received } = game();
 	await start();
+	const turn = browserTurn(context);
 	pack.index.cake = 3;
 	assert.equal(pack.cakeProgress(), 0);
 	requests[0][1]([1]);
 	await new Promise(setImmediate);
-	assert.equal(pack.cakeProgress(), .5);
-	pack.lastPoll -= 13000;
-	assert.equal(pack.cakeProgress(), .5, 'one long frame cannot trigger a retry');
-	for (let i = 0; i < 240; i++) {
-		pack.lastPoll -= 50;
-		pack.cakeProgress();
+	for (let i = 0; i < 120; i++) {
+		assert.equal(pack.cakeProgress(), .5);
+		turn();
 	}
 	assert.equal(pack.cakeProgress(), 1);
 	pack.part(1);
@@ -166,19 +177,20 @@ test('a damaged part can retry on demand and a stalled transfer cannot trap the 
 test('background tabs and slow draws do not turn pending downloads into synchronous reads', async () => {
 	const { pack, start, context, requests, received } = game();
 	await start();
+	const turn = browserTurn(context);
 	pack.index.cake = 5;
 	assert.equal(pack.cakeProgress(), 0);
 	context.document.hidden = true;
-	for (let i = 0; i < 300; i++) {
-		pack.lastPoll -= 1000;
-		assert.equal(pack.cakeProgress(), 0);
-	}
+	turn();
+	assert.equal(pack.idle, 0);
+	for (let i = 0; i < 300; i++) assert.equal(pack.cakeProgress(), 0);
 	context.document.hidden = false;
-	// Software rendering can defer callbacks for about 20 s at 3 fps.
 	for (let part = 0; part < 4; part++) {
-		for (let frame = 0; frame < 60; frame++) {
-			pack.lastPoll -= 333;
+		// The renderer ran over 240 frames before a fetch callback in Chromium.
+		for (let frame = 0; frame < 600; frame++) assert.equal(pack.cakeProgress(), part / 4);
+		for (let i = 0; i < 100; i++) {
 			assert.equal(pack.cakeProgress(), part / 4);
+			turn();
 		}
 		requests[part][1]([5, 6, 7, 8]);
 		await new Promise(setImmediate);
