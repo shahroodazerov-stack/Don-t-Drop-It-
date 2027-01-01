@@ -24,6 +24,23 @@ var waiting:=.0
 var presenting:=false
 var changed:=false
 
+# Test Shop counts are per launch. Keep drawing free of file writes.
+var counts:={"deliveries":0,"adOffers":0,"adFirstTaps":0,"rallyPreviews":0,"coastPreviews":0}
+var seen:=false
+var tapped:=false
+var dirty:=false
+
+func previewed(id:int) -> void:
+    if not active or allows(id) or not pack(id):return
+    counts[pack(id)+"Previews"]+=1
+    dirty=true
+
+func displayed_offer() -> void:
+    if not offered or seen:return
+    seen=true
+    counts.adOffers+=1
+    dirty=true
+
 static func pack(id:int) -> String:
     if id<FREE or id>=COUNT:return ""
     return PACKS[(id-FREE)/3]
@@ -51,7 +68,12 @@ func send(action:String,id:=-1) -> bool:
         return false
     busy=action
     waiting=.0
-    if action=="ad":offered=false
+    if action=="ad":
+        if seen and not tapped:
+            tapped=true
+            counts.adFirstTaps+=1
+            dirty=true
+        offered=false
     return true
 
 func _publish(key:String,value:String) -> bool:
@@ -63,6 +85,11 @@ func _publish(key:String,value:String) -> bool:
     return ok and DirAccess.rename_absolute(path+".tmp",path)==OK
 
 func delivered(now:float) -> void:
+    seen=false
+    tapped=false
+    if active:
+        counts.deliveries+=1
+        dirty=true
     offered=active and ads and now>=wait_until and not busy
 
 func cancel_ad() -> void:
@@ -74,6 +101,10 @@ func cancel_ad() -> void:
 
 func poll(dt:float,player,now:float) -> void:
     if directory.is_empty():return
+    if dirty:
+        # On a full disk, retry with the next event instead of every frame.
+        dirty=false
+        _publish("views",JSON.stringify(counts))
     if busy=="ad" and not presenting:waiting+=dt
     delay-=dt
     if delay>.0:return

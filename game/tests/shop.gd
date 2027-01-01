@@ -43,6 +43,7 @@ func run() -> void:
     advance(1.)
     await draw()
     expect(game.barn.vehicle.tint==14 and game.profile.build.paint==0,"preview without spending")
+    expect(shop.counts.rallyPreviews==1 and shop.counts.coastPreviews==0,"locked rally preview")
     await capture("preview")
     game.command("fit")
     expect(shop.serial==0,"generic fit cannot order")
@@ -82,10 +83,13 @@ func run() -> void:
             expect("ad_tip" not in game.ui.buttons,"keep prize and promotion clear")
             game.home()
             continue
+        await draw()
+        expect(shop.counts.deliveries==3 and shop.counts.adOffers==1,"only count a visible offer once")
         await capture("pay")
         var paid:=game.profile.coins
         tap("ad_tip")
         await draw()
+        expect(shop.counts.adFirstTaps==1,"offer taken")
         expect(shop.busy=="ad" and game.mix.paused,"audio pauses while presenting")
         await capture("wait")
         tap("skip_ad")

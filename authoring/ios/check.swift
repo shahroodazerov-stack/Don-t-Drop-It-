@@ -73,7 +73,8 @@ if let godot = ProcessInfo.processInfo.environment["GODOT"] {
     client.waitUntilExit()
     precondition(client.terminationStatus == 0 && end.state.reward.isEmpty)
     precondition(actions == ["buy","restore","ad"])
-    for counter in ["buyVerified,1", "restoreCompleted,1", "adRequested,1", "adImpression,0", "adEarned,1"] {
+    for counter in ["deliveries,1", "adOffers,1", "adFirstTaps,1", "rallyPreviews,1", "coastPreviews,0",
+                    "buyVerified,1", "restoreCompleted,1", "adRequested,1", "adImpression,0", "adEarned,1"] {
         precondition(reportText().contains(counter + "\n"))
     }
     print("Swift received all orders and the matching acknowledgement. Session counts match.")

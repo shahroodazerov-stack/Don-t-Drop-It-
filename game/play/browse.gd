@@ -183,7 +183,9 @@ func preview(id:int) -> void:
         return
     pack=draft
     part_id=id
-    if view=="shop":barn.service.watch(barn.vehicle,part,id)
+    if view=="shop":
+        if part=="paint":profile.counter.previewed(id)
+        barn.service.watch(barn.vehicle,part,id)
     ui.wants="fit"
     if ui.via_keys:ui.focus_item("fit")
     mix.varied(&"latch",-14.)

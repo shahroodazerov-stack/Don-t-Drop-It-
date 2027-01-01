@@ -41,6 +41,12 @@ python authoring/package.py --verify --test-shop --out build/shop Linux iOS
 
 The consent and sample ad flow needs network access. It requests non-personalised ads only after the player taps the offer. Google’s sample app and rewarded unit never pay revenue. The local catalog has no production products. The adapter keeps a pending reward under Application Support until the game acknowledges the same token after saving.
 
+### Read a test run
+
+Compare `adFirstTaps` with `adOffers` to see how often someone chose the video. Toggling the pay slip or retrying an unavailable video cannot add a second offer to the same delivery. Divide `adOffers` by `deliveries` to see how often the button appeared. A promotion, prize or cooldown can keep it off the receipt. A denominator of zero means there was no opportunity to measure that action.
+
+`adRequested` includes retry attempts that reached the native adapter. Compare those with `adImpression` to spot loading and consent issues. `rallyPreviews` and `coastPreviews` count selections of locked paints, including repeated selections. One tester can make several purchases after resetting the local store. These numbers describe test actions. Measuring retention or sales requires separate evidence.
+
 Before any commercial release, verify the build on hardware, set up real products and consent messaging, review age eligibility, SDK data handling and App Store disclosures, and validate transactions and ad callbacks in the appropriate sandboxes. The archive checks and Linux tests cannot exercise Apple’s payment sheet or Google’s iOS SDK.
 
 ## Test on hardware

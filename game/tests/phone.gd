@@ -32,12 +32,16 @@ func _process(dt:float) -> bool:
     if shop.busy or not shop.active:return false
     match stage:
         0:
+            shop.previewed(12)
+            shop.previewed(3)
             if shop.prices.get("rally")!="€2,99" or not shop.send("buy",12):return fail()
         1:
             if not wallet.purchase("paint",13) or not shop.send("restore"):return fail()
         2:
             if wallet.build.paint!=0 or wallet.coins!=balance:return fail()
             shop.delivered(1.)
+            shop.displayed_offer()
+            shop.displayed_offer()
             if not shop.send("ad"):return fail()
         3:
             if not shop.ads:return false

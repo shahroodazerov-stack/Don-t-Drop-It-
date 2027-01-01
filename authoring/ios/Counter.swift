@@ -25,6 +25,7 @@ struct DisplayState: Codable {
 // from a request, transaction or ad network as a cell in the report.
 final class SessionReport {
     enum Event: String, CaseIterable {
+        case deliveries, adOffers, adFirstTaps, rallyPreviews, coastPreviews
         case buyRequested, buyVerified, buyPending, buyCancelled, buyFailed
         case restoreRequested, restoreCompleted, restoreFailed
         case adRequested, adImpression, adEarned, adSkipped, adUnavailable, adCancelled
@@ -39,6 +40,16 @@ final class SessionReport {
 
     func record(_ event: Event) {
         counts[event, default: 0] += 1
+        write()
+    }
+
+    func readViews(_ bytes: Data) {
+        guard let values = try? JSONDecoder().decode([String:Int].self, from: bytes) else { return }
+        for event: Event in [.deliveries, .adOffers, .adFirstTaps, .rallyPreviews, .coastPreviews] {
+            if let total = values[event.rawValue], total > counts[event, default: 0] {
+                counts[event] = total
+            }
+        }
         write()
     }
 
@@ -62,7 +73,7 @@ final class CounterFiles {
         self.root = root
         self.report = report
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        for name in ["order", "state", "cancel"] where fm.fileExists(atPath: file(name).path) {
+        for name in ["order", "state", "cancel", "views", "reading"] where fm.fileExists(atPath: file(name).path) {
             try fm.removeItem(at: file(name))
         }
         state.reward = (try? String(contentsOf: file("earned"), encoding: .utf8)) ?? ""
@@ -112,6 +123,15 @@ final class CounterFiles {
 
     func poll() -> Order? {
         flush()
+        // Claim one complete snapshot. A newer one may arrive as we read.
+        if let report, fm.fileExists(atPath: file("views").path) {
+            let reading = file("reading")
+            do {
+                try fm.moveItem(at: file("views"), to: reading)
+                defer { try? fm.removeItem(at: reading) }
+                report.readViews(try Data(contentsOf: reading))
+            } catch { /* Reporting is optional. */ }
+        }
         if !state.reward.isEmpty {
             if !fm.fileExists(atPath: file("earned").path) { persist() }
             if (try? String(contentsOf: file("ack"), encoding: .utf8)) == state.reward {

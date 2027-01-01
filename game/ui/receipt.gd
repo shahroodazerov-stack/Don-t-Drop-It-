@@ -297,6 +297,7 @@ func _payment() -> void:
             district_ink(souvenir)
             begin_print()
         elif not itemized and shop.offered and not purse.daily and shop.ads and not shop.busy and clear and not purse.prizes and not purse.rank_bonus:
+            shop.displayed_offer()
             chip("ad_tip",slot,Vector2(330.,78.),"Watch ad   +75 coins","coin",FOAM,COCOA,27)
         elif j.race_link and (itemized or clear):
             chip("copy_race",slot,Vector2(330.,78.),"Copy race link","mail",FOAM,COCOA,29)
