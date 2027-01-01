@@ -154,13 +154,38 @@ test('a damaged part can retry on demand and a stalled transfer cannot trap the 
 	assert.equal(pack.cakeProgress(), .5);
 	pack.lastPoll -= 13000;
 	assert.equal(pack.cakeProgress(), .5, 'one long frame cannot trigger a retry');
-	for (let i = 0; i < 48; i++) {
-		pack.lastPoll -= 250;
+	for (let i = 0; i < 240; i++) {
+		pack.lastPoll -= 50;
 		pack.cakeProgress();
 	}
 	assert.equal(pack.cakeProgress(), 1);
 	pack.part(1);
 	assert.deepEqual(received, ['pack/1.bin']);
+});
+
+test('background tabs and slow draws do not turn pending downloads into synchronous reads', async () => {
+	const { pack, start, context, requests, received } = game();
+	await start();
+	pack.index.cake = 5;
+	assert.equal(pack.cakeProgress(), 0);
+	context.document.hidden = true;
+	for (let i = 0; i < 300; i++) {
+		pack.lastPoll -= 1000;
+		assert.equal(pack.cakeProgress(), 0);
+	}
+	context.document.hidden = false;
+	// Software rendering can defer callbacks for about 20 s at 3 fps.
+	for (let part = 0; part < 4; part++) {
+		for (let frame = 0; frame < 60; frame++) {
+			pack.lastPoll -= 333;
+			assert.equal(pack.cakeProgress(), part / 4);
+		}
+		requests[part][1]([5, 6, 7, 8]);
+		await new Promise(setImmediate);
+	}
+	assert.equal(pack.cakeProgress(), 1);
+	for (let part = 1; part <= 4; part++) pack.part(part);
+	assert.deepEqual(received, []);
 });
 
 test('old manifests and a route larger than memory fall back to ordinary reads', async () => {

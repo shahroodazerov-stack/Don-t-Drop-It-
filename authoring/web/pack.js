@@ -91,10 +91,11 @@ const Pack = {
 			Pack.lastPoll = Date.now();
 			Pack.follow();
 		}
-		// A slow first draw or a suspended tab can block the main thread
-		// for seconds. Give completed fetches a chance to run their callbacks.
+		// Rendering can hold up completed fetch callbacks for dozens of
+		// frames. Count at most 50 ms per visible poll, so a fallback needs
+		// both 12 seconds without progress and 240 chances to run callbacks.
 		const now = Date.now();
-		Pack.idle += Math.max(0, Math.min(now - Pack.lastPoll, 250));
+		if (!document.hidden) Pack.idle += Math.max(0, Math.min(now - Pack.lastPoll, 50));
 		Pack.lastPoll = now;
 		if (Pack.idle >= 12000) return 1;
 		let remaining = Math.max(0, cake - Pack.asked);

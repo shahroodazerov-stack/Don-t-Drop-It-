@@ -79,7 +79,7 @@ def split_opening(garage, cake, rest):
         rest.remove("flop.ogg")
         cake.append("flop.ogg")
     # Opening the pause menu and resuming should never seek across the pack.
-    menu = {"page.ogg", "press.ogg", "write.ogg", "back.ogg", "confirm.ogg"}
+    menu = {"page.ogg", "tick.ogg", "press.ogg", "write.ogg", "back.ogg", "confirm.ogg"}
     early = stamps | menu
     return (garage + [n for n in cake if n in early] + [n for n in rest if n in menu],
             [n for n in cake if n not in early], [n for n in rest if n not in menu])

@@ -81,6 +81,7 @@ page_19.png
 page_00.png
 page.ogg
 press.ogg
+tick.ogg
 write.ogg
 back.ogg
 confirm.ogg
@@ -442,7 +443,6 @@ brine.ogg
 harbour.ogg
 bubbles.ogg
 surf_air.ogg
-tick.ogg
 unlock.ogg
 1021_sleeping_bear.glb
 1021_sleeping_bear_Print_1021.png
