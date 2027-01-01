@@ -1,0 +1,297 @@
+// The Godot export starts this adapter only in the local StoreKit scheme.
+// Orders expire with the process. Earned rewards survive until Godot has
+// committed the coin balance and its matching token to the same save.
+import Foundation
+
+struct Order: Codable {
+    let id: Int
+    let action: String
+    let pack: String
+}
+
+struct DisplayState: Codable {
+    var sequence = 0
+    var prices: [String:String] = [:]
+    var owned: [String] = []
+    var done = 0
+    var presenting = 0
+    var result = ""
+    var reward = ""
+    var privacy = false
+    var ads = true
+}
+
+final class CounterFiles {
+    let root: URL
+    var state = DisplayState()
+    private var last = 0
+    private var dirty = true
+    private let fm = FileManager.default
+
+    init(root: URL) throws {
+        self.root = root
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        for name in ["order", "state", "cancel"] where fm.fileExists(atPath: file(name).path) {
+            try fm.removeItem(at: file(name))
+        }
+        state.reward = (try? String(contentsOf: file("earned"), encoding: .utf8)) ?? ""
+        state.ads = state.reward.isEmpty
+        flush()
+    }
+
+    private func file(_ name: String) -> URL { root.appendingPathComponent(name) }
+
+    func publish() {
+        state.sequence += 1
+        dirty = true
+        flush()
+    }
+
+    private func flush() {
+        guard dirty else { return }
+        do {
+            try JSONEncoder().encode(state).write(to: file("state"), options: .atomic)
+            dirty = false
+        } catch { /* Retry on the next poll. */ }
+    }
+
+    func cancelled(_ order: Order) -> Bool {
+        guard let raw = try? String(contentsOf: file("cancel"), encoding: .utf8),
+              let id = Int(raw) else { return false }
+        return order.id <= id
+    }
+
+    func presenting(_ order: Order?) {
+        state.presenting = order?.id ?? 0
+        publish()
+    }
+
+    func grant() {
+        guard state.reward.isEmpty else { return }
+        state.reward = UUID().uuidString
+        state.ads = false
+        persist()
+        publish()
+    }
+
+    private func persist() {
+        try? state.reward.write(to: file("earned"), atomically: true, encoding: .utf8)
+    }
+
+    func poll() -> Order? {
+        flush()
+        if !state.reward.isEmpty {
+            if !fm.fileExists(atPath: file("earned").path) { persist() }
+            if (try? String(contentsOf: file("ack"), encoding: .utf8)) == state.reward {
+                if fm.fileExists(atPath: file("earned").path) {
+                    do { try fm.removeItem(at: file("earned")) } catch { return nil }
+                }
+                try? fm.removeItem(at: file("ack"))
+                state.reward = ""
+                state.ads = true
+                publish()
+            }
+        }
+        guard last == state.done, fm.fileExists(atPath: file("order").path),
+              let bytes = try? Data(contentsOf: file("order")),
+              let order = try? JSONDecoder().decode(Order.self, from: bytes),
+              order.id > last else { return nil }
+        try? fm.removeItem(at: file("order"))
+        last = order.id
+        return order
+    }
+
+    func finish(_ order: Order, _ result: String) {
+        guard last == order.id, state.done < last else { return }
+        state.presenting = 0
+        state.done = last
+        state.result = result
+        publish()
+    }
+}
+
+#if os(iOS)
+import UIKit
+import StoreKit
+import GoogleMobileAds
+import UserMessagingPlatform
+
+@_cdecl("ddi_start_test_counter")
+public func ddiStartTestCounter() {
+    guard ProcessInfo.processInfo.environment["DDI_LOCAL_STORE"] == "1",
+          let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+          let files = try? CounterFiles(root: support.appendingPathComponent("TestCounter")) else { return }
+    setenv("DDI_TEST_COUNTER", files.root.path, 1)
+    Task { @MainActor in
+        Shop.current = Shop(files: files)
+        Shop.current?.start()
+    }
+}
+
+@MainActor
+private final class Shop: NSObject, FullScreenContentDelegate {
+    static var current: Shop?
+    let files: CounterFiles
+    let ids = ["rally":"local.dontdropit.rally", "coast":"local.dontdropit.coast"]
+    private var products: [String:Product] = [:]
+    private var showing: RewardedAd?
+    private var video: Order?
+    private var earned = false
+    private var initialised = false
+
+    init(files: CounterFiles) { self.files = files }
+
+    func start() {
+        Task {
+            for await update in Transaction.updates {
+                if case .verified(let transaction) = update, ids.values.contains(transaction.productID) {
+                    await refresh()
+                    await transaction.finish()
+                }
+            }
+        }
+        Task {
+            await refresh()
+            await catalog()
+        }
+        Task {
+            while !Task.isCancelled {
+                if let order = files.poll() { await handle(order) }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+        }
+    }
+
+    private func catalog() async {
+        guard let list = try? await Product.products(for: Array(ids.values)) else { return }
+        for product in list where product.type == .nonConsumable {
+            if let key = ids.first(where: { $0.value == product.id })?.key {
+                products[key] = product
+                files.state.prices[key] = product.displayPrice
+            }
+        }
+        files.publish()
+    }
+
+    private func refresh() async {
+        var keys = Set<String>()
+        for await value in Transaction.currentEntitlements {
+            guard case .verified(let item) = value, item.revocationDate == nil,
+                  let key = ids.first(where: { $0.value == item.productID })?.key else { continue }
+            keys.insert(key)
+        }
+        files.state.owned = keys.sorted()
+        files.publish()
+    }
+
+    private func handle(_ order: Order) async {
+        do {
+            switch order.action {
+            case "restore":
+                try await AppStore.sync()
+                await refresh()
+                await catalog()
+                files.finish(order, "restored")
+            case "buy":
+                guard let product = products[order.pack], !files.state.owned.contains(order.pack) else {
+                    files.finish(order, "failed")
+                    return
+                }
+                switch try await product.purchase() {
+                case .success(.verified(let item)) where item.productID == product.id && item.revocationDate == nil:
+                    await refresh()
+                    await item.finish()
+                    files.finish(order, files.state.owned.contains(order.pack) ? "owned" : "pending")
+                case .pending: files.finish(order, "pending")
+                case .userCancelled: files.finish(order, "cancelled")
+                default: files.finish(order, "failed")
+                }
+            case "ad":
+                try await advertise(order)
+            case "privacy":
+                try await ConsentForm.presentPrivacyOptionsForm(from: nil)
+                updatePrivacy()
+                files.finish(order, "closed")
+            default: files.finish(order, "failed")
+            }
+        } catch {
+            files.finish(order, order.action == "ad" ? "unavailable" : "failed")
+        }
+    }
+
+    private func updatePrivacy() {
+        files.state.privacy = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        files.publish()
+    }
+
+    private func withdrawn(_ order: Order) -> Bool {
+        if !files.cancelled(order) { return false }
+        files.finish(order, "cancelled")
+        return true
+    }
+
+    private func advertise(_ order: Order) async throws {
+        if withdrawn(order) { return }
+        guard video == nil, files.state.ads, UIApplication.shared.applicationState == .active else {
+            files.finish(order, "unavailable")
+            return
+        }
+        // Defer all ad network work until someone asks for the bonus.
+        let info = ConsentInformation.shared
+        let updated = await withCheckedContinuation { (continuation: CheckedContinuation<Bool,Never>) in
+            info.requestConsentInfoUpdate(with: RequestParameters()) { error in
+                continuation.resume(returning: error == nil)
+            }
+        }
+        updatePrivacy()
+        if withdrawn(order) { return }
+        guard updated else { files.finish(order, "unavailable"); return }
+        files.presenting(order)
+        try await ConsentForm.loadAndPresentIfRequired(from: nil)
+        files.presenting(nil)
+        updatePrivacy()
+        if withdrawn(order) { return }
+        guard info.canRequestAds else { files.finish(order, "unavailable"); return }
+        if !initialised {
+            MobileAds.shared.requestConfiguration.maxAdContentRating = .general
+            _ = await MobileAds.shared.start()
+            initialised = true
+        }
+        if withdrawn(order) { return }
+        let request = Request()
+        let extras = Extras()
+        extras.additionalParameters = ["npa":"1"]
+        request.register(extras)
+        let ad = try await RewardedAd.load(with: "ca-app-pub-3940256099942544/1712485313", request: request)
+        if withdrawn(order) { return }
+        guard UIApplication.shared.applicationState == .active else {
+            files.finish(order, "unavailable")
+            return
+        }
+        showing = ad
+        video = order
+        earned = false
+        ad.fullScreenContentDelegate = self
+        files.presenting(order)
+        ad.present(from: nil) { [weak self] in
+            guard let self, self.video?.id == order.id, !self.earned else { return }
+            self.earned = true
+            self.files.grant()
+        }
+    }
+
+    func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
+        endVideo(earned ? "earned" : "skipped")
+    }
+
+    func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) {
+        endVideo("unavailable")
+    }
+
+    private func endVideo(_ result: String) {
+        if let order = video { files.finish(order, result) }
+        showing = nil
+        video = nil
+    }
+}
+#endif

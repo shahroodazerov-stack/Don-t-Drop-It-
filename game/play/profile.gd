@@ -16,6 +16,14 @@ const VERSION := 1
 const BONUS := [1380,1381,1382,1383,1384,1385,1386,1387,1389]
 const NEEDED := [3,8,14,23,36,50,72,96,140]
 
+var counter:=preload("res://play/counter.gd").new()
+var last_reward:=""
+var preferred:=0
+
+func apply_rights() -> void:
+    if counter.allows(preferred):build.paint=preferred
+    elif not counter.allows(build.paint):build.paint=0
+
 var prefs := DEFAULTS.duplicate()
 var build := Garage.Factory.duplicate()
 var coins := 560
@@ -180,7 +188,9 @@ func _load(location: String, pending:=false) -> bool:
         if (id == 0 or id in owned or id in prizes) and id in depot.choices(build.truck,slot):
             build[slot] = id
     var paint=cfg.get_value("garage","paint",0)
-    build.paint = clampi(paint,0,7) if paint is int else 0
+    last_reward=str(cfg.get_value("valley","last_reward",""))
+    preferred=paint if paint is int and paint>=0 and paint<counter.COUNT else 0
+    apply_rights()
     if build.rim and build.trailer: build.rim=0
     return true
 
@@ -188,12 +198,14 @@ func save() -> bool:
     if path.is_empty(): return true
     var cfg := ConfigFile.new()
     var revision:=1 if _revision>=2147483647 else _revision+1
-    var saved := {"version":VERSION,"revision":revision,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
+    var saved := {"version":VERSION,"revision":revision,"last_reward":last_reward,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
         "km":km,"scores":scores,"pace":pace,"photos":photos,"wildlife":safari.seen,"podium":podium,"chain":best_chain,
         "missions":missions.saved(),"daily":daily,"rush":rush}
     for key in saved: cfg.set_value("valley",key,saved[key])
     for key in prefs: cfg.set_value("options",key,prefs[key])
     for key in build: cfg.set_value("garage",key,build[key])
+    if preferred>=counter.FREE and not counter.allows(preferred):
+        cfg.set_value("garage","paint",preferred)
     cfg.set_value("options","keys",keys)
     cfg.set_value("end","revision",revision)
     var tmp := path+".write"
@@ -325,7 +337,8 @@ func purchase(slot: String, id: int) -> bool:
     if slot == "truck":
         if id not in Board.STOCK: return false
     elif slot == "paint":
-        if id < 0 or id>7: return false
+        if not counter.allows(id):return false
+        preferred=id
         build[slot] = id
         save()
         return true
