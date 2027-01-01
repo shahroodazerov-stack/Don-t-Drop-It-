@@ -511,6 +511,8 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
         PARK:
             if seconds>=ROLLOUT: _park()
         PAID:
+            if rig.id==381 and mixer and last<Dock.CHIME_AT and seconds>=Dock.CHIME_AT:
+                mixer.play(&"chapel",-20.+end.joy*4.)
             if seconds>=1.73 and last<1.73 and mixer and (earnings.opened>=0 or earnings.ending):
                 mixer.play(&"unlock",-7.)
             if launch and mixer:

@@ -224,6 +224,12 @@ func _landmark(stage: Vector3) -> void:
     # The conservatory's sealed glazed section is reached from the arcade.
     var entry_point := Vector3.ZERO if site_id==1315 else p
     var room := maxf(_edge,(_rig.width+_size.length())*.5+.97)
+    # The posts and drifts on these road pieces extend past the lane.
+    # Leave a strip of level ground for the two people at the opening.
+    if _drive.route.base==630:
+        room=maxf(room,4.89*_drive.route.span+.46)
+    elif _drive.route.base==629:
+        room=maxf(room,3.86*_drive.route.span+.54)
     _frontage(opening,room,entry_point,_slice_z(stage))
     _aisle = room
     var dest := model.transform*p
@@ -494,12 +500,54 @@ func complete() -> void:
     if greeters and not inbound: greeters.leave()
     if final_pad: final_pad.arm_stage(item)
 
+func platform_robot() -> bool:
+    return site_id==1311 and _kind=="fitted" and _rig.id==352
+
+# Turn on the spot to see the van below. Keep the feet on the platform
+# and sample from rest so skipping the delivery gives the same salute.
+func _wave(time:float) -> void:
+    var turn:=smoothstep(.12,.87,time)
+    var pose:=_unloaded.basis*Basis(Vector3.UP,-1.28*turn)
+    item.transform=Transform3D(pose,_unloaded*_base-pose*_base)
+    var glance:=smoothstep(.0,.47,time)
+    var wave:=smoothstep(.64,1.01,time)*(1.-smoothstep(3.04,3.57,time))
+    Motion.pose(item,_rig.item,"Head",-49.*glance+32.*turn+4.*sin(2.7*time)*wave)
+    Motion.pose(item,_rig.item,"Arm_R",(-46.-17.*cos(8.62*(time-1.01)))*wave if joy==3 else -15.*wave)
+
+# The drive-in gives each rider eight seconds. The motor slows before
+# reversing and parks the bull looking out at the next rider.
+func _rodeo(time:float) -> void:
+    var t:=clampf(time,.0,8.)
+    var strength:=joy/3.
+    var start:=smoothstep(.0,1.28,t)
+    var running:=smoothstep(.0,.66,t)*(1.-smoothstep(6.97,8.,t))
+    var sweep:=smoothstep(1.61,3.38,t)-smoothstep(3.72,6.6,t)
+    var buck:=sin(5.3*t+.19*t*t)+.22*sin(10.6*t+.38*t*t)
+    Motion.pose(item,_rig.item,"Turntable",201.*start-186.*strength*sweep+12.*running*sin(3.1*t))
+    Motion.pose(item,_rig.item,"Bull",17.*strength*running*buck)
+
+# The chime recording has a short lead-in before the hammer strikes.
+const CHIME_AT:=.34
+func _ring(time:float) -> void:
+    var t:=minf(time,6.)
+    var strength:=(joy+1.)*.25*smoothstep(.0,.43,t)*(1.-smoothstep(4.,6.,t))
+    var strike:=t-(CHIME_AT+.16)
+    var swing:=strength*exp(-.72*maxf(.0,strike))
+    Motion.pose(item,_rig.item,"Bell",20.*swing*cos(3.1*strike))
+    Motion.pose(item,_rig.item,"Clapper",-24.*swing*cos(4.14*strike))
+
 func settled(time:float,comfort:float) ->void:
     if not _complete or not inbound:return
     if porter: porter.settle(time,joy)
     if toss: toss.settle(time,joy)
     else: _greet(1.,time)
-    if reception:
+    if platform_robot():
+        _wave(time)
+    elif _rig.id==376:
+        _rodeo(time)
+    elif _rig.id==381:
+        _ring(time)
+    elif reception:
         reception.pose(1.,time,comfort)
     elif _rig.id==1021:
         _rig.wildlife.sleep_cycle(item,.684+time*.245)
