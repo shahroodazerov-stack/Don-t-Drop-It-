@@ -1,5 +1,7 @@
 # Working on Don't Drop It!
 
+[Read the development handoff for PR #25](HANDOFF.md) for verification results, known issues and device checks.
+
 For the unsigned phone build, see [Run on iPhone](IPHONE.md). For the browser, see [Publish the browser version](#publish-the-browser-version).
 
 The game lives in [game](../game). Import [project.godot](../game/project.godot) in **Godot 4.8 stable** and run the project with F5. The standard editor is enough. It will extract embedded textures, make import sidecars and populate `.godot` on the first launch. Allow the import to finish. The game uses the OpenGL Compatibility renderer. It has no network service.
