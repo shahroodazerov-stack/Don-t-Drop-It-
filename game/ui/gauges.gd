@@ -418,6 +418,7 @@ func _photo() -> void:
     var y:=h-67.
     chip("hide",Vector2(161.,y),Vector2(263.,68.),"Preview","eye",FOAM,TARMAC,28,"Press anywhere to return")
     _frame_switch(Vector2(mid,y),framed)
+    if framed:chip("stamps",Vector2(159.,y-104.),Vector2(259.,68.),"Stamps   %d / 7"%host.profile.collected,"mail",FOAM,TARMAC,27)
     var label:="Save postcard" if framed else "Save photo"
     chip("snap",Vector2(w-198.,y),Vector2(335.,73.),label,"photo",BUTTER,TARMAC,31)
 

@@ -86,7 +86,7 @@ func go_back() -> void:
         "settings":
             profile.save()
             pop()
-        "help","licenses","confirm":pop()
+        "help","licenses","confirm","stamps":pop()
         "credits":
             mix.music(radio_last)
             pop()
@@ -419,6 +419,23 @@ func command(tag:String) -> void:
             if qa:return
             if DirAccess.make_dir_recursive_absolute(folder)!=OK or OS.shell_show_in_file_manager(folder,false)!=OK:
                 ui.notice("Saved in "+folder,Paper.SEA,6.)
+        "stamps":
+            if view in ["photo","album"]:
+                popup("stamps","postage."+str(profile.postage) if profile.postage>=0 else "postage.auto")
+                mix.varied(&"page",-9.)
+        "postage":
+            if view=="stamps" and profile.choose_stamp(-1 if value=="auto" else id):
+                pop()
+                if view=="photo":framed_print=true
+                ui.wants="stamps"
+                mix.varied(&"card",-8.)
+        "stamp_photo":
+            if view=="paid" and journey.earnings.get("district_stamp",-1)==id and profile.choose_stamp(id):
+                framed_print=true
+                toggle_photo()
+                if view=="photo":
+                    hide_ui=true
+                    Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
         "frame_photo":
             if view=="photo":
                 framed_print=not framed_print

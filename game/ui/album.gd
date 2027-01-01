@@ -24,7 +24,8 @@ func _album() -> void:
     shade(.67,TARMAC)
     section("Postcard album",caption)
     back("Garage")
-    if own_window:chip("folder",Vector2(w-165.,61.),Vector2(272.,65.),"Open folder","mail",FOAM,TARMAC,27)
+    if own_window:chip("folder",Vector2(w-92.,61.),Vector2(131.,66.),"Folder","",FOAM,TARMAC,25,"Open folder")
+    chip("stamps",Vector2(w-(297. if own_window else 155.),61.),Vector2(227.,66.),"Stamps   %d / 7"%host.profile.collected,"mail",FOAM,TARMAC,25)
     if not count:
         _blank_postcard()
         return
@@ -284,3 +285,56 @@ func _enlargement() -> void:
     if card.known:
         var title:="See toy" if card.model else "View delivery"
         chip("subject",Vector2(w-184.,h-64.),Vector2(301.,67.),title,"cube" if card.model else "road",BUTTER,TARMAC,27)
+
+## Paper hinges leave a space for each future delivery. Uncollected
+## districts can be seen in pencil but cannot be used on a print.
+func _stamp_book() -> void:
+    var profile:Profile=host.profile
+    shade(.74)
+    section("District stamps","One stamp per daily delivery    •    %d of 7"%profile.collected)
+    back()
+    var center:=home-Vector2(0.,1.)
+    var binding:=Color("78433a")
+    board(Rect2(center-Vector2(602.,288.),Vector2(1204.,576.)),25.,binding,Color("4d302b"),9.)
+    for side in [-1.,1.]:
+        var sheet:=center+Vector2(290.*side,.0)
+        board(Rect2(sheet-Vector2(288.,273.),Vector2(576.,546.)),12.,FOAM,BISCUIT,6.)
+        line(sheet-Vector2(260.,.0),sheet+Vector2(260.,.0),BISCUIT,2.)
+    for y in [-218.,-156.,156.,218.]:
+        var hole:=center+Vector2(.0,y)
+        for side in [-1.,1.]:dot(hole+Vector2(28.*side,.0),9.,binding)
+        pill(hole,Vector2(68.,11.),5.,GOLD)
+        pill(hole-Vector2(.0,2.),Vector2(64.,4.),2.,BUTTER)
+    for i in range(-1,7):
+        var n:=i+1
+        var at:=center+Vector2((n%4-1.5)*275.,(n/4-.5)*264.)
+        var cell:=Rect2(at-Vector2(117.,117.),Vector2(234.,234.))
+        var chosen:=profile.postage==i
+        var valid:=i<profile.collected
+        var lit:=valid and register("postage."+str(i) if i>=0 else "postage.auto",cell)
+        if lit or chosen:soft(cell,16.,BUTTER if lit else Color("c4debf"))
+        var title:String="Auto stamp" if i<0 else PLACE_NAMES[i]
+        var art:=at-Vector2(.0,19.)
+        if i<0:
+            turn(art,-.065)
+            board(Rect2(-77.,-82.,154.,164.),2.,IVORY,CRUST,5.)
+            soft(Rect2(-70.,-75.,140.,150.),2.,Color("c9e0d9"))
+            stamp(1,Vector2.ZERO,Vector2(132.,106.))
+            symbol("photo",Vector2(41.,46.),22.,SEA,IVORY)
+        elif valid:
+            turn(art,[.031,-.046,.069,-.057,.04,-.036,.062][i],1.22)
+            district_ink(i)
+        else:
+            soft(Rect2(art-Vector2(78.,82.),Vector2(156.,164.)),5.,Color("e8d9bd"))
+            symbol("lock",art-Vector2(.0,22.),26.,NUT,FOAM)
+            text_at("No. %d"%(i+1),art+Vector2(0.,34.),24,NUT,.5,130.,true)
+            title=Board.REGIONS[i]
+        begin_print()
+        text_at(title,at+Vector2(.0,86.),27,TARMAC if valid else NUT,.5,217.)
+        if chosen:
+            dot(at+Vector2(78.,-82.),23.,PINE)
+            symbol("check",at+Vector2(78.,-82.),14.,IVORY,PINE)
+    var hint:="Choose a stamp for your postcards."
+    if not profile.collected:hint="Finish a daily delivery to collect your first stamp."
+    elif profile.collected<7:hint="Choose a stamp. Your collection stays with you if you miss a day."
+    hint_line(hint,Vector2(mid,h-59.),1145.)

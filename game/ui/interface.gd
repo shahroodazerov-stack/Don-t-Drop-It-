@@ -147,6 +147,7 @@ func _draw() -> void:
         "collection":_catalog()
         "studio":_studio()
         "album":_album()
+        "stamps":_stamp_book()
         "wildlife":_safari()
         "print":_enlargement()
         "settings":_options()

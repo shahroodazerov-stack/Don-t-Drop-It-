@@ -289,7 +289,14 @@ func _payment() -> void:
         var slot:=Vector2(w-202.,165.)
         if not itemized or not j.race_link:_extras(purse)
         var clear:bool=purse.opened<0 and not (purse.rank_bonus and purse.prizes)
-        if not itemized and shop.offered and shop.ads and not shop.busy and clear and not purse.prizes and not purse.rank_bonus:
+        var souvenir:int=purse.get("district_stamp",-1)
+        if not itemized and souvenir>=0 and clear:
+            var at:=slot-Vector2(28.,.0)
+            chip("stamp_photo."+str(souvenir),at,Vector2(383.,86.),"Use stamp","photo",BUTTER,TARMAC,29)
+            turn(at+Vector2(156.,.0),.12,.61)
+            district_ink(souvenir)
+            begin_print()
+        elif not itemized and shop.offered and not purse.daily and shop.ads and not shop.busy and clear and not purse.prizes and not purse.rank_bonus:
             chip("ad_tip",slot,Vector2(330.,78.),"Watch ad   +75 coins","coin",FOAM,COCOA,27)
         elif j.race_link and (itemized or clear):
             chip("copy_race",slot,Vector2(330.,78.),"Copy race link","mail",FOAM,COCOA,29)

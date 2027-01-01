@@ -201,7 +201,12 @@ func _ticket() -> void:
         stamp(job.reward,p+Vector2(477.,606.),Vector2(92.,79.))
         text_at("Earned" if medals else "Prize",p+Vector2(416.,607.),25,UMBER,1.,104.)
     elif daily:
-        badge(p+Vector2(420.,608.),"Daily +%d"%player.daily_bonus(),"",191.,PINE,IVORY,27)
+        if player.collected<Profile.DISTRICTS:
+            badge(p+Vector2(348.,608.),"Daily +%d"%player.daily_bonus(),"",165.,PINE,IVORY,25)
+            turn(p+Vector2(485.,607.),.083,.56)
+            district_ink(player.collected)
+            begin_print()
+        else:badge(p+Vector2(420.,608.),"Daily +%d"%player.daily_bonus(),"",191.,PINE,IVORY,27)
     else:
         var record:=int(player.scores.get(key,{}).get("tip",0))
         if record:text_at("Best tip %d"%record,p+Vector2(509.,608.),25,PINE,1.,207.)
