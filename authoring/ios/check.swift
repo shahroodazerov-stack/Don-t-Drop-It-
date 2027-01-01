@@ -3,7 +3,10 @@
 let fm = FileManager.default
 let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? fm.removeItem(at: folder) }
-let files = try CounterFiles(root: folder)
+try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+let reportURL = folder.appendingPathComponent("Test Shop.csv")
+func reportText() -> String { (try? String(contentsOf: reportURL, encoding: .utf8)) ?? "" }
+let files = try CounterFiles(root: folder, report: SessionReport(file: reportURL))
 func request(_ id: Int) throws {
     let order = Order(id: id, action: "ad", pack: "")
     try JSONEncoder().encode(order).write(to: folder.appendingPathComponent("order"), options: .atomic)
@@ -22,14 +25,17 @@ precondition(!token.isEmpty && files.state.reward == token && !files.state.ads)
 files.finish(first, "earned")
 files.finish(first, "failed")
 precondition(files.state.result == "earned" && files.state.presenting == 0)
-let restarted = try CounterFiles(root: folder)
+precondition(reportText().contains("adEarned,1\n") && reportText().contains("adRequested,1\n"))
+precondition(!reportText().contains(token) && reportText().contains("adUnavailable,0\n"))
+let restarted = try CounterFiles(root: folder, report: SessionReport(file: reportURL))
+precondition(reportText().contains("adEarned,0\n"))
 precondition(restarted.poll() == nil && restarted.state.reward == token)
 let ack = folder.appendingPathComponent("ack")
 try "old".write(to: ack, atomically: true, encoding: .utf8)
 precondition(restarted.poll() == nil && !restarted.state.ads)
 try token.write(to: ack, atomically: true, encoding: .utf8)
 precondition(restarted.poll() == nil && restarted.state.ads)
-let end = try CounterFiles(root: folder)
+let end = try CounterFiles(root: folder, report: SessionReport(file: reportURL))
 precondition(end.state.reward.isEmpty)
 print("Reward recovered once. Stale orders and acknowledgements ignored.")
 
@@ -67,5 +73,8 @@ if let godot = ProcessInfo.processInfo.environment["GODOT"] {
     client.waitUntilExit()
     precondition(client.terminationStatus == 0 && end.state.reward.isEmpty)
     precondition(actions == ["buy","restore","ad"])
-    print("Swift received all orders and the matching acknowledgement.")
+    for counter in ["buyVerified,1", "restoreCompleted,1", "adRequested,1", "adImpression,0", "adEarned,1"] {
+        precondition(reportText().contains(counter + "\n"))
+    }
+    print("Swift received all orders and the matching acknowledgement. Session counts match.")
 }

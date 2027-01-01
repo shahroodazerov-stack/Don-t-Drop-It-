@@ -21,15 +21,46 @@ struct DisplayState: Codable {
     var ads = true
 }
 
+// A test operator can inspect this run in Files. Never accept a string
+// from a request, transaction or ad network as a cell in the report.
+final class SessionReport {
+    enum Event: String, CaseIterable {
+        case buyRequested, buyVerified, buyPending, buyCancelled, buyFailed
+        case restoreRequested, restoreCompleted, restoreFailed
+        case adRequested, adImpression, adEarned, adSkipped, adUnavailable, adCancelled
+    }
+    private let file: URL
+    private var counts: [Event:Int] = [:]
+
+    init(file: URL) {
+        self.file = file
+        write()
+    }
+
+    func record(_ event: Event) {
+        counts[event, default: 0] += 1
+        write()
+    }
+
+    private func write() {
+        let lines = Event.allCases.map { "\($0.rawValue),\(counts[$0, default: 0])" }
+        let csv = "Test event,This launch\n" + lines.joined(separator: "\n") + "\n"
+        // A failed report must never hold up a purchase or an earned tip.
+        try? csv.write(to: file, atomically: true, encoding: .utf8)
+    }
+}
+
 final class CounterFiles {
     let root: URL
+    let report: SessionReport?
     var state = DisplayState()
     private var last = 0
     private var dirty = true
     private let fm = FileManager.default
 
-    init(root: URL) throws {
+    init(root: URL, report: SessionReport? = nil) throws {
         self.root = root
+        self.report = report
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         for name in ["order", "state", "cancel"] where fm.fileExists(atPath: file(name).path) {
             try fm.removeItem(at: file(name))
@@ -69,6 +100,7 @@ final class CounterFiles {
     func grant() {
         guard state.reward.isEmpty else { return }
         state.reward = UUID().uuidString
+        report?.record(.adEarned)
         state.ads = false
         persist()
         publish()
@@ -98,6 +130,12 @@ final class CounterFiles {
               order.id > last else { return nil }
         try? fm.removeItem(at: file("order"))
         last = order.id
+        switch order.action {
+        case "buy": report?.record(.buyRequested)
+        case "restore": report?.record(.restoreRequested)
+        case "ad": report?.record(.adRequested)
+        default: break
+        }
         return order
     }
 
@@ -107,6 +145,18 @@ final class CounterFiles {
         state.done = last
         state.result = result
         publish()
+        switch (order.action, result) {
+        case ("buy", "owned"): report?.record(.buyVerified)
+        case ("buy", "cancelled"): report?.record(.buyCancelled)
+        case ("buy", "pending"): report?.record(.buyPending)
+        case ("buy", _): report?.record(.buyFailed)
+        case ("restore", "restored"): report?.record(.restoreCompleted)
+        case ("restore", _): report?.record(.restoreFailed)
+        case ("ad", "skipped"): report?.record(.adSkipped)
+        case ("ad", "cancelled"): report?.record(.adCancelled)
+        case ("ad", "unavailable"), ("ad", "failed"): report?.record(.adUnavailable)
+        default: break
+        }
     }
 }
 
@@ -119,8 +169,11 @@ import UserMessagingPlatform
 @_cdecl("ddi_start_test_counter")
 public func ddiStartTestCounter() {
     guard ProcessInfo.processInfo.environment["DDI_LOCAL_STORE"] == "1",
-          let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
-          let files = try? CounterFiles(root: support.appendingPathComponent("TestCounter")) else { return }
+          let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+    let report = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first.map {
+        SessionReport(file: $0.appendingPathComponent("Test Shop.csv"))
+    }
+    guard let files = try? CounterFiles(root: support.appendingPathComponent("TestCounter"), report: report) else { return }
     setenv("DDI_TEST_COUNTER", files.root.path, 1)
     Task { @MainActor in
         Shop.current = Shop(files: files)
@@ -137,6 +190,7 @@ private final class Shop: NSObject, FullScreenContentDelegate {
     private var showing: RewardedAd?
     private var video: Order?
     private var earned = false
+    private var countedImpression = false
     private var initialised = false
 
     init(files: CounterFiles) { self.files = files }
@@ -271,12 +325,20 @@ private final class Shop: NSObject, FullScreenContentDelegate {
         showing = ad
         video = order
         earned = false
+        countedImpression = false
         ad.fullScreenContentDelegate = self
         files.presenting(order)
         ad.present(from: nil) { [weak self] in
             guard let self, self.video?.id == order.id, !self.earned else { return }
             self.earned = true
             self.files.grant()
+        }
+    }
+
+    func adDidRecordImpression(_ ad: FullScreenPresentingAd) {
+        if video != nil && !countedImpression {
+            countedImpression = true
+            files.report?.record(.adImpression)
         }
     }
 

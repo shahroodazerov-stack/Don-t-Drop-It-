@@ -69,6 +69,12 @@ def install(root: Path):
     native = once(cpp.read_text(), init, 'extern "C" void ddi_start_test_counter();\n' +
                   init + '\n    ddi_start_test_counter();')
     text = add_package(pbx.read_text())
+    # Keep local test coins, photos and sample purchases in a separate app.
+    key = "PRODUCT_BUNDLE_IDENTIFIER = io.github.shahroodazerov-stack.dontdropit"
+    if text.count(key + ";") != 2:
+        raise ValueError("Unexpected test bundle identifier")
+    text = text.replace(key + ";", key + ".testshop;")
+    settings["CFBundleDisplayName"] = "DDI Test Shop"
     cpp.write_text(native)
     swift.write_text(swift.read_text() + "\n" + (HERE / "Counter.swift").read_text())
     pbx.write_text(text)
@@ -82,6 +88,7 @@ def install(root: Path):
         "Under Run > Options, confirm Paint.storekit before playing.\n"
         "Open Workshop > Paint, page 3. Test Buy and Restore purchases.\n"
         "After a delivery without a promotion or prize, try Watch ad.\n"
+        "Open Test Shop.csv in the app folder in Files before relaunching. Counts reset at launch.\n"
         "Use only Google's test ads. See docs/IPHONE.md for device checks.\n")
 
 
@@ -92,6 +99,8 @@ def verify(zf):
     regular = ET.fromstring(zf.read(f"{SCHEME}/DontDropIt.xcscheme"))
     swift = zf.read("DontDropIt/dummy.swift")
     if (info.get("GADApplicationIdentifier") != TEST_APP or not info.get("GADDelayAppMeasurementInit")
+            or pbx.count(".dontdropit.testshop;") != 2 or info.get("CFBundleDisplayName") != "DDI Test Shop"
+            or b"Test Shop.csv" not in swift
             or SDK not in pbx or "12.14.0" not in pbx
             or [pbx.count(key) for key in (LINK, PRODUCT, PACKAGE)] != [2, 3, 3]
             or b"ca-app-pub-3940256099942544/1712485313" not in swift
