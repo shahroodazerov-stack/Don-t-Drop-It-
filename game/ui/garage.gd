@@ -2,6 +2,7 @@
 ## camera pans. The two lower panels leave room for the pickup.
 extends "res://ui/paper.gd"
 const Station:=preload("res://play/barn.gd")
+var ledger_open:=false
 
 # Give the truck and its driver more room between the job cards on
 # tablets, keeping the same minimum touch area as the phone.
@@ -31,39 +32,73 @@ func _garage_pin(tag:String,label:String,glyph:String,anchor:String,offset:Vecto
     var bob:=1.9*sin(cycle)*motion
     var angle:=.011*cos(cycle)*motion
     var rise:=5. if down==tag else (-3. if lit else 0.)
-    var hue:=BUTTER if primary else Color("284858")
-    if lit:hue=hue.lightened(.12)
-    var side:=Color("d56323") if primary else Color("132e3e")
+    var face:=Color("ffcb40") if primary else (Color("1e645f") if tag=="shop" else Color("993f35"))
+    if lit:face=face.lightened(.21)
+    var trim0:=Color("a55226") if primary else Color("f6c678")
     var ink:=TARMAC if primary else IVORY
     var top:=p.y-size.y*.5
-    var mount:=size.x*.5-20.
-    for s in [-1.,1.]:
-        var hook:=Vector2(p.x+(mount-3.)*s,top-21.)
-        var screw:=Vector2(p.x+mount*s,top+16.)
-        line(hook,screw,TARMAC,7.,true)
+    if tag=="jobs" and host.profile.all_letters():
+        room.roost(to_screen(Vector2(p.x,top+rise+bob)),minf(44.,(top-13.)*.37)*ui_scale,lit)
+    var mount:=size.x*.5-33.
+    for s:float in [-1.,1.]:
+        var hook:=Vector2(p.x+mount*s,top-33.)
+        var screw:=Vector2(p.x+mount*s,top+12.+rise+bob)
+        line(hook,screw,TARMAC,8.,true)
         line(hook-Vector2.RIGHT,screw-Vector2.RIGHT,CRUST,3.,true)
         dot(hook,7.,TARMAC)
-        dot(hook,4.,EDGE)
-    p.y+=rise+bob
-    turn(p,angle)
-    zone.position=-zone.size*.5
-    enamel(zone,16.,hue,side,7.-rise,4.,lit)
-    symbol(glyph,Vector2(53.-size.x*.5,0.),24. if primary else 22.,ink,hue)
-    text_at(label,Vector2(22.,0.),37 if primary else 30,ink,.5,size.x-111.)
-    for s in [-1.,1.]:
-        var screw:=Vector2(mount*s,-size.y*.5+17.)
-        dot(screw,6.,side)
-        dot(screw-Vector2(0.,1.5),4.,CRUST if primary else BISCUIT)
+        dot(hook,3.,EDGE)
+    turn(p+Vector2(.0,rise+bob),angle+.016*(1. if primary else -1.))
+    var sx:=size.x*.5
+    var sy:=size.y*.5
+    var edge:=PackedVector2Array([Vector2(14.-sx,-sy),Vector2(sx-14.,-sy),
+        Vector2(sx,14.-sy),Vector2(sx,sy-14.),Vector2(sx-14.,sy),Vector2(14.-sx,sy),
+        Vector2(-sx,sy-14.),Vector2(-sx,14.-sy)])
+    if primary:
+        edge[1].x-=22.
+        edge[4].x-=22.
+        edge[2]=Vector2(sx,-5.)
+        edge[3]=Vector2(sx,5.)
+    poly(edge,face)
+    edge.append(edge[0])
+    draw_polyline(edge,Color("121e29"),7.,true)
+    for i in edge.size():edge[i]*=Vector2(.945,.83)
+    draw_polyline(edge,trim0,2.6,true)
+    var badge0:=Vector2(48.-sx,.0)
+    dot(badge0,24.,RED if primary else FOAM)
+    symbol(glyph,badge0,16. if primary else 17.,IVORY if primary else face,face if primary else FOAM)
+    text_at(label,Vector2(18. if primary else 26.,.0),36 if primary else 30,ink,.5,size.x-105.)
+    for s:float in [-1.,1.]:
+        var screw:=Vector2(mount*s,-sy+8.)
+        dot(screw,5.,TARMAC)
+        dot(screw-Vector2(.0,1.),3.,BISCUIT)
     begin_print()
 
 func _wallet(player:Profile) -> void:
     var start:=Vector2(28.,24.)
-    soft(Rect2(start,Vector2(315.,66.)),24.,TARMAC)
-    coin(start+Vector2(34.,33.),26.)
+    var slot:=Rect2(start,Vector2(315.,68.))
+    soft(slot.grow(3.),11.,Color("653724"))
+    soft(slot,9.,Color("c88f49"))
+    soft(slot.grow(-4.),7.,TARMAC)
+    coin(start+Vector2(36.,34.),24.)
     text_at(number(player.coins),start+Vector2(114.,32.),32,IVORY,.5,108.)
-    line(start+Vector2(181.,13.),start+Vector2(181.,53.),STEEL,2.)
-    print_tile(Tile.WON,start+Vector2(215.,33.),24.)
+    line(start+Vector2(181.,13.),start+Vector2(181.,53.),CRUST,2.)
+    print_tile(Tile.WON,start+Vector2(215.,33.),23.)
     text_at(str(player.stars()),start+Vector2(270.,32.),32,IVORY,.5,63.)
+
+func _outbox(p:Vector2)->void:
+    var area:=Rect2(p-Vector2(110.,36.),Vector2(220.,72.))
+    var active:=register("letters",area)
+    turn(p,-.054 if active else -.016)
+    var note:=Rect2(-110.,-36.,220.,72.)
+    shadow(note,4.)
+    soft(note,5.,BUTTER if active else FOAM)
+    for i in 9:
+        var x:=-101.+23.*i
+        for s:float in [-1.,1.]:
+            line(Vector2(x,s*30.),Vector2(x+12.,s*30.),RED if i%2 else SEA,5.)
+    symbol("mail",Vector2(-77.,0.),20.,RED)
+    text_at("Nell’s post",Vector2(24.,.0),26,INK,.5,141.)
+    begin_print()
 
 func _garage_truck() -> void:
     if host.barn.appear<=.2:return
@@ -97,22 +132,27 @@ func _garage() -> void:
     _garage_pin("jobs","Job board","mail","board",Vector2(-33.,-23.))
     _garage_pin("go","Drive now","play","road",Vector2(-21.,-45.))
     _wallet(player)
+    _outbox(Vector2(492.,59.))
     round_button("help",Vector2(w-182.,62.),"help","Driving school",33.)
     round_button("settings",Vector2(w-64.,62.),"config","Options",35.)
     var y:=h-82.
-    board(Rect2(23.,y-57.,478.,115.),24.,TARMAC,STEEL,5.)
+    var rail:=Rect2(26.,y-55.,472.,110.)
+    shadow(rail,9.)
+    soft(rail.grow(6.),13.,Color("683926"))
+    soft(rail.grow(3.),10.,Color("b77a45"))
+    soft(rail,7.,TARMAC)
     for i in 3:
         var x0:=143.+i*120.
-        line(Vector2(x0,y-33.),Vector2(x0,y+33.),STEEL,2.)
+        line(Vector2(x0,y-33.),Vector2(x0,y+33.),NUT,2.)
     _drawer(Vector2(82.,y),"fleet","truck","Fleet")
     _drawer(Vector2(202.,y),"collection","cube","Toy box")
     _drawer(Vector2(322.,y),"shelf","cup","Prizes")
     _drawer(Vector2(442.,y),"album","photo","Album")
     var x:=w-444.
     if player.medals(0)>0:
-        _garage_goals(Vector2(25.,h-408.))
-        _order_card("rush",Vector2(x,h-388.),host.board.all[Profile.rush_order()])
-        _order_card("daily",Vector2(x,h-260.),host.board.all[Profile.daily_order()])
+        _garage_goals(Vector2(27.,h-402.))
+        _order_card("rush",Vector2(x,h-360.),host.board.all[Profile.rush_order()])
+        _order_card("daily",Vector2(x,h-246.),host.board.all[Profile.daily_order()])
     _order_card("ticket",Vector2(x,h-132.),host.board.all[host.order_id])
     if host.is_pad() and not hover:
         hint_line("D-pad   Choose     A   Select",Vector2(mid+24.,h-55.))
@@ -132,7 +172,16 @@ func _order_card(tag:String,pos:Vector2,job:Dictionary) -> void:
     var subhead:=BUTTER if rush else (IVORY if daily else UMBER)
     box.position.y+=rise
     pos.y+=rise
-    enamel(box,23.,face,face.darkened(.4) if rush or daily else CRUST,6.-rise,3.5,lit)
+    var stripe:=GOLD if not (daily or rush) else BISCUIT
+    shadow(box,4.)
+    soft(box.grow(3.),7.,TARMAC)
+    felt(box,5.,face.lightened(.18) if lit else face)
+    if lit:draw_rect(box.grow(3.),BUTTER,false,5.)
+    for edge:float in [6.,96.]:
+        line(pos+Vector2(4.,edge),pos+Vector2(410.,edge),trim(stripe,.82),2.)
+    dash(pos+Vector2(328.,10.),pos+Vector2(328.,92.),stripe,2.,6.)
+    dot(pos+Vector2(328.,.0),8.,TARMAC)
+    dot(pos+Vector2(328.,102.),8.,TARMAC)
     var title:=str(job.title)
     var header:="Next job" if player.medals(job.key)==0 else "Deliver again"
     var clock:=pos+Vector2(370.,51.)
@@ -158,21 +207,36 @@ func _order_card(tag:String,pos:Vector2,job:Dictionary) -> void:
 
 func _garage_goals(pos:Vector2) -> void:
     var m=host.profile.missions
-    var width:=473.
-    board(Rect2(pos,Vector2(width,246.)),24.,FOAM,CRUST)
-    text_at("Courier rank %d"%(m.rank+1),pos+Vector2(23.,32.),30,TARMAC,.0,width-174.)
-    text_at("Tips x%.1f"%m.multiplier(),pos+Vector2(width-23.,32.),24,PINE,1.,131.)
-    dash(pos+Vector2(22.,55.),pos+Vector2(width-22.,55.),CRUST,2.,6.)
+    var width:=470.
     var goals:Array=m.current()
+    if not ledger_open:pos.y+=154.
+    var top:=Rect2(pos,Vector2(width,83.))
+    var active:=register("ledger",top)
+    var pad:=Rect2(pos,Vector2(width,237. if ledger_open else 83.))
+    shadow(pad,6.)
+    soft(pad.grow(4.),9.,Color("612f26"))
+    felt(pad,6.,Color("fff1cb") if active else Color("f5dfb0"))
+    draw_rect(Rect2(pos+Vector2(21.,.0),Vector2(3.,pad.size.y)),Color("c88465"))
+    text_at("Courier rank %d"%(m.rank+1),pos+Vector2(40.,26.),30,TARMAC,.0,225.)
+    text_at("Tips x%.1f"%m.multiplier(),pos+Vector2(386.,26.),24,PINE,1.,130.)
+    text_at("Goals",pos+Vector2(40.,58.),22,UMBER,.0,99.,true)
     for i in 3:
-        var at:=pos+Vector2(23.,80.+53.*i)
+        var x:=pos+Vector2(149.+82.*i,58.)
+        var mark:bool=m.got[i]>=goals[i][2]
+        soft(Rect2(x-Vector2(36.,6.),Vector2(73.,12.)),3.,PINE if mark else Color("d9b987"))
+    line(pos+Vector2(400.,12.),pos+Vector2(400.,71.),CRUST,2.)
+    symbol("down" if ledger_open else "up",pos+Vector2(435.,41.),20.,INK)
+    if not ledger_open:return
+    dash(pos+Vector2(35.,83.),pos+Vector2(width-18.,83.),CRUST,2.,6.)
+    for i in 3:
+        var at:=pos+Vector2(41.,106.+49.*i)
         var have:int=m.got[i]
         var target:int=goals[i][2]
         var finished:=have>=target
-        text_at(goals[i][1],at,24,PINE if finished else TARMAC,.0,width-139.)
-        if finished:symbol("check",at+Vector2(width-65.,0.),15.,PINE,FOAM)
-        else:text_at("%d/%d"%[have,target],at+Vector2(width-46.,0.),23,UMBER,1.,84.)
-        bar(Rect2(at+Vector2(0.,18.),Vector2(width-46.,11.)),float(have)/target,PINE if finished else BUTTER,BISCUIT,CRUST)
+        text_at(goals[i][1],at,24,PINE if finished else TARMAC,.0,width-156.)
+        if finished:symbol("check",at+Vector2(width-87.,0.),15.,PINE,FOAM)
+        else:text_at("%d/%d"%[have,target],at+Vector2(width-64.,0.),23,UMBER,1.,84.)
+        bar(Rect2(at+Vector2(0.,17.),Vector2(width-64.,8.)),float(have)/target,PINE if finished else BUTTER,BISCUIT,CRUST)
 
 func _forever(p:Vector2) -> void:
     var loop:=PackedVector2Array()

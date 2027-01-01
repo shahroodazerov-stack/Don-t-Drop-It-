@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="-256 -256 512 512">
+<!-- A gilt theatre sun. One brass cheek faces the valley. -->
+<defs>
+  <g id="ray">
+    <path d="M-23 -129 Q-7 -161 -2 -244 Q13 -204 21 -130Z" fill="#ff9530" stroke="#ffeac1" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-17 -134 Q-4 -170 -2 -228 L4 -134Z" fill="#fff29a"/>
+    <path d="M23 -139 Q56 -185 37 -206 Q75 -184 55 -122Z" fill="#ffcc49" stroke="#fff6bb" stroke-width="5"/>
+    <path d="M46 -125 Q60 -165 48 -192 Q65 -162 54 -128Z" fill="#e96232"/>
+  </g>
+  <g id="fan"><use xlink:href="#ray"/><use xlink:href="#ray" transform="rotate(30)"/><use xlink:href="#ray" transform="rotate(60)"/></g>
+  <g id="freckle" fill="#ffe29a"><circle cx="-107" cy="36" r="5"/><circle cx="-89" cy="44" r="4"/><circle cx="-95" cy="28" r="3.5"/></g>
+</defs>
+<use xlink:href="#fan"/><use xlink:href="#fan" transform="rotate(90)"/><use xlink:href="#fan" transform="rotate(180)"/><use xlink:href="#fan" transform="rotate(270)"/>
+<circle r="151" fill="#db542c" stroke="#fff6bd" stroke-width="6"/>
+<circle r="141" fill="none" stroke="#ffd973" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 13.76"/>
+<circle r="131" fill="#ffaa31" stroke="#ffeb9d" stroke-width="4"/>
+<path d="M-126 14C-144 -154 93 -181 120 -46C131 49 49 126 -28 113Q-105 91 -126 14" fill="#ffdf67"/>
+<path fill="#fff6bb" d="M-114 -42Q-65 -143 39 -113Q-42 -124 -96 -46Q-108 -31 -114 -42"/>
+<circle cx="-94" cy="35" r="27" fill="#fa7940"/><circle cx="94" cy="35" r="27" fill="#fa7940"/>
+<use xlink:href="#freckle"/><use xlink:href="#freckle" transform="scale(-1 1)"/>
+<g fill="#97372c">
+  <path d="M-87 -27 Q-60 -55 -29 -34 Q-64 -40 -87 -27 M31 -35Q68 -53 90 -29 Q63 -40 31 -35"/>
+  <path d="M-96 -14 Q-63 17 -28 -6 Q-40 23 -79 8 L-89 12 L-85 1Z M98 -14 Q61 17 29 -6 Q40 24 80 8 L91 11 L86 1Z"/>
+  <path d="M-13 -39 Q12 -43 9 -17 L9 19 Q25 29 5 38 L-12 33 Q20 30 -1 23 L0 -16 Q1 -36 -13 -39"/>
+  <path d="M-45 50 Q-4 80 48 49 Q4 97 -45 50"/>
+  <path d="M-48 57 Q-51 43 -37 45Z M42 44Q54 44 53 55Z"/>
+</g>
+<path fill="#fff5bd" d="M-2 -109Q2 -78 22 -77 Q3 -72 -2 -52 Q-6 -72 -26 -77 Q-7 -80 -2 -109"/>
+</svg>

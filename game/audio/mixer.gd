@@ -8,6 +8,7 @@ const MIN_DB := -67.0
 const SILENCE := 0.0005
 const VOICES := 24
 const SPATIAL := 12
+const TOYS := [&"teacup", &"cuckoo", &"skipper", &"hatbox", &"barrel", &"reel", &"planetarium"]
 const MAX_LOOPS := 18
 const SURFACES := [&"blacktop", &"cobbles", &"gravel", &"ice", &"planks"]
 const BEDS := [&"uplands", &"garage", &"pines", &"ridge", &"market", &"canyon", &"dusk", &"harbour", &"stream", &"hangar", &"rain"]
@@ -135,6 +136,15 @@ func spatial(key: StringName, location: Vector3, db := -3.0, pitch := 1.0, gap :
         source.pitch_scale = pitch
         source.play()
         return
+
+## The same mechanism is near enough to touch in the workshop.
+func windup(zone: int, where := Vector3.INF) -> void:
+    if zone < 0 or zone >= TOYS.size(): return
+    var key: StringName = TOYS[zone]
+    if where.is_finite():
+        spatial(key, where, -.5, 1., .86)
+    else:
+        play(key, -8., 1.045, .68)
 
 func release(key: StringName, rate := 6.0) -> void:
     if active.has(key):

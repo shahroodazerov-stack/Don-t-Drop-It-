@@ -86,7 +86,7 @@ func go_back() -> void:
         "settings":
             profile.save()
             pop()
-        "help","licenses","confirm","stamps":pop()
+        "help","licenses","confirm","stamps","letters":pop()
         "credits":
             mix.music(radio_last)
             pop()
@@ -419,6 +419,30 @@ func command(tag:String) -> void:
             if qa:return
             if DirAccess.make_dir_recursive_absolute(folder)!=OK or OS.shell_show_in_file_manager(folder,false)!=OK:
                 ui.notice("Saved in "+folder,Paper.SEA,6.)
+        "ledger":
+            if view=="garage" and profile.medals(0)>0:
+                ui.ledger_open=not ui.ledger_open
+                mix.varied(&"page",-9.)
+        "letters":
+            if view in ["paid","garage","album"]:
+                if view=="paid":letter_id=journey.earnings.get("letter",-1)
+                if not profile.has_letter(letter_id):
+                    letter_id=clampi(int(board.all[order_id].zone),0,6)
+                    for i in 7:
+                        if profile.has_letter(i) and not profile.has_letter(letter_id):letter_id=i
+                popup("letters","wind")
+                mix.varied(&"page",-8.)
+        "show_letter":
+            if view=="letters" and id>=0 and id<7:
+                letter_id=id
+                ui.theatre.show_letter(id,profile.has_letter(id))
+                mix.varied(&"card",-8.)
+        "wind":
+            if view=="letters":
+                ui.theatre.wind()
+                mix.varied(&"tick",-7.)
+                if ui.theatre.opened:mix.windup(ui.theatre.district)
+                else:mix.varied(&"bird",-8.)
         "stamps":
             if view in ["photo","album"]:
                 popup("stamps","postage."+str(profile.postage) if profile.postage>=0 else "postage.auto")
@@ -436,6 +460,10 @@ func command(tag:String) -> void:
                 if view=="photo":
                     hide_ui=true
                     Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
+        "invite":
+            if view=="photo" and profile.all_letters():
+                journey.invite(framed_print)
+                mix.varied(&"bird" if journey.picture_side==1 else &"card",-11.)
         "frame_photo":
             if view=="photo":
                 framed_print=not framed_print

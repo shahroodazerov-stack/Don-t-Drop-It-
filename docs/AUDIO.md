@@ -4,7 +4,11 @@
 
 Every cut used here starts with original audio generated with Sound for this project. The source folder contains 98 lossless FLAC files. Editors can change the cuts, layers, instrument balance between cues, crossfades and pitch without re-recording. The score is mixed stereo material. Separate instrument tracks are unavailable.
 
-The 131 runtime files use 48 kHz Ogg Vorbis with import settings stored beside each file. Godot loops 40 of them. The other 91 play once per trigger. The installer and game only need the files under `game`.
+The 138 runtime files use 48 kHz Ogg Vorbis with import settings stored beside each file. Godot loops 40 of them. The other 98 play once per trigger. The installer and game only need the files under `game`.
+
+## Roadside shows
+
+The seven mechanical replies share their recordings with the rest of the town. The cuckoo borrows a wooden gate and a latch. A gull, two cloth snaps and a pair of wooden knocks give the pelican his laugh. [The edit list](../authoring/audio/midway.py) specifies every cut. Each mix is mono. On the road, the reply comes from the side of the show after the horn or letter handoff. Turning the brass key in the garage plays a close version on the Effects bus.
 
 ## Instrumental score
 
@@ -55,7 +59,7 @@ Use Python 3 with NumPy, SciPy, soundfile and pyloudnorm. Install FFmpeg with li
 ```sh
 set -e
 export OPENBLAS_NUM_THREADS=1
-for script in master score-mix audiofx ambience cargofx worldfx passing uifx voices
+for script in master score-mix audiofx ambience cargofx worldfx passing uifx midway voices
 do
     python "authoring/audio/$script.py"
 done

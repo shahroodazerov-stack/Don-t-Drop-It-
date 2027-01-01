@@ -154,9 +154,12 @@ func _porter(camera: Lens, stop: Dock, t: float, time: float, aspect: float, swa
         var drift:=sin(time*.317)*sway if t>=1. else .0
         var tent:=stop.model.global_transform
         var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75,4.8)
-        var couple:=tent*Vector3(.3*present,lerpf(2.36,1.78,set_down),-1.79)
+        # Widen for a tablet as the courier steps to the right of
+        # the couple. Dolly only inside the tent, clear of the posts.
+        var narrow:=(1.-smoothstep(1.33,1.88,aspect))*present
+        var couple:=tent*Vector3(.3*present+.145*narrow,lerpf(2.36,1.78,set_down),-1.79)
         var offset:=lerpf(.08,.407,present)
-        var lens:=lerpf(56.,54.5,step)
+        var lens:=lerpf(56.,54.5,step)+10.*narrow
         var axes:=_axes(eye-couple,lens,aspect,offset)
         # _place measures distance along the lens axis.
         _place(camera,axes,couple,axes.z.dot(eye-couple),lens,aspect,offset)

@@ -6,7 +6,7 @@ var scenery:Scenery
 const GroundShade:=preload("res://play/ground_shade.gd")
 var ground_shade:GroundShade
 const Skyline:=preload("res://play/high_line.gd")
-var overhead:=Skyline.new()
+var overhead:Skyline
 const Cascade:=preload("res://play/cascade.gd")
 var springs:Array[Cascade]=[]
 var acts:=preload("res://play/acts.gd").new()
@@ -97,6 +97,10 @@ var sentry := false
 var bridges := []
 var banner: Node3D ## over the finish line
 var verges := []
+const Fair:=preload("res://play/fair.gd")
+var fair:Fair
+const Bank:=preload("res://play/bank.gd")
+var bank:Bank
 var near_batch := {}
 var templates := {}
 var limits := {}
@@ -134,16 +138,21 @@ func install(floor_field:Valley) -> void:
         var field:=r.at(r.finish,-62.)
         sky.glade=Vector2(field.x,field.z)
     sky.setup(zone,rng.seed,scenery,valley.sky.soil,plan,valley.brink,valley.lake_height,int(job.key))
+    overhead=Skyline.new()
+    add_child(overhead)
     _reserve()
     _post()
     _falls()
-    add_child(overhead)
     overhead.build(valley,self)
     valley.turnout.install(self)
     valley.corners.install(self)
+    fair=Fair.new()
+    add_child(fair)
+    fair.install(self)
     _town()
     _encounters()
     shore.install(self)
+    preload("res://play/promenade.gd").new().install(self,fair)
     _wildlife()
     if zone in [2,4]:_cables()
     _markers()
@@ -151,6 +160,9 @@ func install(floor_field:Valley) -> void:
     acts.build(self)
     _forest()
     _grass()
+    bank=Bank.new()
+    add_child(bank)
+    bank.install(self)
     _peaks()
     if job.key==0:_orchard()
     if zone==5:acts.forecourt()
@@ -236,6 +248,7 @@ func space(point:Vector3,radius:float,buffer:float=.0) -> bool:
 func _stamp(id:int,t:Transform3D,far_at:=108.,block:=0.) -> void:
     if t.origin.y< -40.: return
     if block>0.: used(t.origin,block)
+    if id>=730 and id<800 and valley.submerged(t.origin):return
     var chunk := Vector2i(floori(t.origin.x/34.),floori(t.origin.z/34.))
     var key := Vector3i(chunk.x,id,chunk.y)
     if not pots.has(key): pots[key]=[]
@@ -403,7 +416,7 @@ func lot(id:int,s:float,side:float,size:float) -> bool:
     var half:=Library.vector(db.assets[id].size)*size*.5
     var center:=valley.ground(s,side*(3.4*span+2.7+half.z))
     var dir:=_face(s,-side*PI*.5)
-    if not fits(center,dir,half,2.1): return false
+    if fair.obscured(center,half.length()*.64) or not fits(center,dir,half,2.1): return false
     if not _raise(id,center,dir,size,half.x+half.z): return false
     claim(center,dir,half)
     return true
@@ -424,6 +437,7 @@ func _house(id:int,s:float,x:float,size:float,constrained:=true) -> bool:
         if center.y<valley.lake_height+.28 or not space(center,radius,.22):return false
         if building_gap(center,dir,half)<1.:return false
     if overhead.flight_id==1202 and overhead.corridor(center,Vector2(half.x,half.z).length()):return false
+    if fair.obscured(center,radius):return false
     if not _raise(id,center,dir,size,radius*(.67 if constrained else .91)): return false
     used(center,radius+.54)
     return true
@@ -835,7 +849,7 @@ func _forest() -> void:
                 if band==0 and zone in [5,2]: scale_factor*=.81
                 if band==2: scale_factor*=1.41
                 var radius := clampf(float(db.assets[id].size[0])*.22*scale_factor,.57,2.38)
-                if not space(p, radius): continue
+                if fair.obscured(p,radius*1.74) or not space(p,radius): continue
                 # The camera rides low behind the truck, so leaves may not reach over the lane.
                 if valley.from_path(p)<float(db.assets[id].size[0])*.5*scale_factor+3.6*span: continue
                 var posture := Basis(Vector3.UP,rng.randf()*TAU)

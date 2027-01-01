@@ -383,6 +383,43 @@ const LANDMARKS:=preload("res://ui/landmarks.svg")
 const PLACE_NAMES:=["Mill Lane","Overnight watch","The breakwater","First car up","Last fare","Fairground pier","The last flight"]
 const DISTRICT_LABELS:=preload("res://play/dispatch.gd").REGIONS
 
+# Ticket stock is torn from a roll. The two little notches mark
+# where the driver tears off the customer's half.
+func waybill(box:Rect2,split:float,ink:Color)->void:
+    var a:=box.position
+    var b:=box.end
+    var points:=PackedVector2Array([a+Vector2(11.,.0),Vector2(b.x-11.,a.y),Vector2(b.x,a.y+11.)])
+    for i in 9:
+        var u:=i*PI/8.
+        points.append(Vector2(b.x-13.*sin(u),a.y+split-13.*cos(u)))
+    var count:=roundi(box.size.x/21.)
+    for i in count*2+1:
+        points.append(Vector2(b.x-box.size.x*i/(2.*count),b.y-6.*(i%2)))
+    for i in 9:
+        var u:=i*PI/8.
+        points.append(Vector2(a.x+13.*sin(u),a.y+split+13.*cos(u)))
+    points.append(a+Vector2(.0,11.))
+    var uv:=PackedVector2Array()
+    var lift:=PackedVector2Array()
+    for point in points:
+        uv.append((point-a)/380.)
+        lift.append(point+Vector2(2.,7.))
+    draw_colored_polygon(lift,SHADE)
+    draw_colored_polygon(points,FOAM)
+    draw_polygon(points,PackedColorArray([trim(FOAM,.77)]),uv,FELT)
+    points.append(points[0])
+    draw_polyline(points,Color("794528"),2.2,true)
+    for sign0:float in [-1.,1.]:
+        var x:=box.get_center().x+sign0*(box.size.x*.5-9.)
+        for i in 3:
+            var y:=a.y+split-31.-i*18.
+            line(Vector2(x,y),Vector2(x,y-11.),ink if i!=1 else CRUST,5.)
+    dash(a+Vector2(21.,split),Vector2(b.x-21.,a.y+split),CRUST,2.,8.)
+
+func vignette(id:int,box:Rect2)->void:
+    var source:=Rect2(Vector2(id%4*320.,id/4*256.),Vector2(320.,256.)).grow(-1.)
+    draw_texture_rect_region(LANDMARKS,box,source)
+
 func district_ink(id:int) -> void:
     var border:=Rect2(-63.,-66.,126.,132.)
     draw_rect(Rect2(border.position+Vector2(3.,4.),border.size),SHADE)
@@ -393,7 +430,6 @@ func district_ink(id:int) -> void:
             dot(Vector2((i-5.5)*10.5,66.*side),4.4,IVORY)
     var color:Color=SWATCHES[id]
     draw_rect(border.grow(-5.),color)
-    var source:=Rect2(Vector2(id%4*320.,id/4*256.),Vector2(320.,256.)).grow(-1.)
-    draw_texture_rect_region(LANDMARKS,Rect2(-54.,-57.,108.,86.4),source)
+    vignette(id,Rect2(-54.,-57.,108.,86.4))
     draw_rect(Rect2(-54.,32.,108.,2.),IVORY)
     text_at(DISTRICT_LABELS[id].to_upper(),Vector2(.0,46.),17,IVORY,.5,103.)

@@ -1,13 +1,16 @@
-// The air behind everything: a deep gradient, the sun or a round moon, and stars.
-// The clouds are models. See clouds.gdshader.
+// Lithographed backdrop behind the three moving layers of card and wool.
+// The lamp is mounted on the backcloth. Sunlight on the toys comes from above.
 shader_type sky;
-
-uniform vec3 zenith : source_color = vec3(.11,.42,.99);
-uniform vec3 horizon : source_color = vec3(.85,.95,1.);
-uniform vec3 silver : source_color = vec3(1.);
-uniform vec3 sun = vec3(-.52,.49,.7);
+uniform vec3 zenith : source_color;
+uniform vec3 horizon : source_color;
+uniform vec3 silver : source_color;
+uniform vec3 sun;
 uniform float crystal = 0.;
 uniform float hours = 0.;
+uniform vec3 lamp;
+uniform float size = .098;
+uniform float storm = 0.;
+uniform sampler2D face : source_color, filter_linear_mipmap, repeat_disable;
 
 float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
@@ -23,44 +26,36 @@ float puff(vec2 p) {
 
 void sky() {
     vec3 d = EYEDIR;
-    float height = max(d.y,0.);
-    float a = pow(min(1.,height*1.77),.65);
-    vec3 base = mix(horizon,zenith,a);
-    // Broad brush marks in the paint.
-    base *= .985+.03*puff(vec2(atan(d.z,d.x)*5.+d.y*3.,d.y*46.));
-    // The moon rides lower than its light, where the windscreen can see it.
-    vec3 orb = crystal>.1 ? normalize(vec3(sun.x,.36,sun.z)) : sun;
-    float arc = max(0.,dot(orb,d));
-    base += silver*(pow(arc,18.)*.30+pow(arc,188.)*.55)*mix(1.,.45,crystal);
     vec2 sphere = vec2(atan(d.z,d.x)/TAU,asin(clamp(d.y,-1.,1.)));
+    float height = max(d.y,0.);
+    float a = pow(clamp((height-.04)*2.95,0.,1.),.67);
+    vec3 base = mix(horizon,zenith,a);
+    float ink = puff(vec2(sphere.x*73.+d.y*4.,d.y*79.));
+    base *= .972+.052*ink;
+    float arc = max(0.,dot(lamp,d));
     if (crystal>.1) {
-        vec2 g = sphere*vec2(641.,102.);
-        float pixel = 1.-smoothstep(.0,.164,length(fract(g)-.5));
-        float star=step(.949,hash(floor(g)));
-        base += crystal * pixel*star*(.91+.09*sin(hours*2.+g.x))*smoothstep(0.,.15,d.y);
+        vec2 g = sphere*vec2(277.,44.);
+        vec2 id = floor(g);
+        vec2 p = abs(fract(g)-.3-.4*vec2(hash(id+1.),hash(id+2.)));
+        float dash = min(p.x*3.+p.y,p.y*3.+p.x);
+        float star = 1.-smoothstep(.065,.165,dash);
+        float pulse = .74+.26*sin(hours*1.7+id.x*43.);
+        base += vec3(1.,.89,.68)*star*step(.732,hash(id))*pulse*smoothstep(.065,.2,d.y);
     }
-    // The sun is a soft ball. The moon is a felt one, lit from the side, with pressed craters.
-    float wide = mix(.052,.088,step(.1,crystal));
-    if (arc>.99) {
-        vec3 right = normalize(cross(vec3(0.,1.,0.),orb)), top = cross(orb,right);
-        vec2 p = vec2(dot(d,right),dot(d,top))/wide;
-        float r = dot(p,p);
-        float disc = 1.-smoothstep(.94,1.,r);
-        vec3 n = vec3(p,sqrt(max(0.,1.-r)));
-        if (crystal>.1) {
-            float dent = 1.;
-            for (int i=0;i<6;i++) {
-                vec2 c = vec2(hash(vec2(float(i),3.)),hash(vec2(float(i),9.)))*1.5-.75;
-                float size = .13+.17*hash(vec2(float(i),5.));
-                float e = length((p-c)/vec2(1.,.94))/size;
-                dent *= mix(.80,1.,smoothstep(.72,1.,e));
-                dent += .10*(1.-smoothstep(.0,.16,abs(e-1.06)))*step(0.,dot(p-c,vec2(.6,-.5)));
-            }
-            float lit = smoothstep(-.25,.75,dot(n,normalize(vec3(-.55,.45,.70))));
-            base = mix(base,mix(vec3(.36,.36,.66),vec3(1.05,1.,.88),lit)*dent*(.97+.05*puff(p*24.)),disc);
-        } else {
-            base = mix(base,silver*(1.02+.10*n.z),disc);
-        }
+    if (arc>.79 && storm<1.) {
+        vec3 right = normalize(cross(lamp,vec3(0.,1.,0.)));
+        vec2 p = vec2(dot(d,right),dot(d,cross(right,lamp)))/size;
+        float r = length(p);
+        float angle = atan(p.y,p.x);
+        float halo = 1.-smoothstep(0.,4.1,r);
+        float beam = smoothstep(.16,.78,cos(24.*angle));
+        float curl = abs(r-1.055);
+        float glint = 1.-smoothstep(.003,.021,curl);
+        vec3 glow = mix(vec3(1.,.76,.34),vec3(.49,.72,1.),crystal);
+        base += glow*(halo*halo*(.19+.12*beam)+glint*.26)*(1.-storm);
+        vec4 print_ink = texture(face,vec2(.5)+vec2(.5,-.5)*p);
+        float clip = 1.-step(1.,max(abs(p.x),abs(p.y)));
+        base = mix(base,print_ink.rgb*1.10,print_ink.a*clip*(1.-storm));
     }
     COLOR = base;
 }

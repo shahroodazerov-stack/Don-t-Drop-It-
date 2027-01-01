@@ -113,6 +113,7 @@ func _lane(ids:Array,size:float,s:float,till:float,side:float) -> void:
         var p:Vector3=town.verge(id,at,x,dir,2.07)
         var radius:=clampf(crown*.8,.64,2.15)
         if p.y<town.r.at(at).y-2.6 or p.y<town.valley.lake_height+.2 or not town.space(p,radius):continue
+        if town.fair.obscured(p,crown):continue
         town._stamp(id,Transform3D(dir,p-Vector3.UP*.12),154.,radius)
 
 func _rows(ids:Array,size:float,s:float,till:float,side:float) -> void:
@@ -180,6 +181,7 @@ func _grid(ids:Array,size:float,s:float,till:float,side:float) -> void:
             var x:float=side*(3.5*town.span+radius+1.6+row*gap*.94)
             var p:Vector3=town.valley.ground(at,x)
             if p.y<town.r.at(at).y-4. or p.y<town.valley.lake_height+.2 or not town.space(p,radius):continue
+            if town.fair.obscured(p,radius):continue
             var dir:Basis=town._face(at,-side*.6) if id>=860 else Basis(Vector3.UP,town.rng.randf()*TAU)
             town._stamp(id,Transform3D(dir.scaled_local(Vector3.ONE*size),p-Vector3.UP*.08),150.,radius)
 

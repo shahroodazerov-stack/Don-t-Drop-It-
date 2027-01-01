@@ -125,6 +125,7 @@ func gauges(dt:float) -> void:
     # A mission can finish under another notice. Give each earned goal
     # its own turn on screen, including after a trip to the camera.
     if goal_time>=GOAL_TIME or host.ui.toast or brief_time<BRIEF_TIME or clear_road>.0:return
+    if _mail_due(host.journey):return
     goal_time+=dt
     if goal_time>=GOAL_TIME and next_goals:
         goal_note=next_goals.pop_front()
@@ -173,8 +174,8 @@ func _driving() -> void:
     _pile(t)
     _road_line(d,t)
     _speedometer(d,t.boost>.0)
-    round_button("view",Vector2(w-176.,57.),"eye","Change view",33.)
-    round_button("pause",Vector2(w-60.,57.),"pause","Pause",35.)
+    _dash_switch("view",Vector2(w-176.,57.),"eye","Change view")
+    _dash_switch("pause",Vector2(w-60.,57.),"pause","Pause")
     _wild_shot(j,d)
     if camera_time>.0:
         var label:String=["Chase camera","High camera","Cargo camera"][j.camera.mode]
@@ -183,7 +184,11 @@ func _driving() -> void:
     _booster(t)
     _nudge(d,t)
     # Training and save notices get the same space as the job prompt.
-    if host.ui.toast or clear_road>.0:return
+    if host.ui.toast:return
+    if _mail_due(j):
+        _flying_post(j)
+        return
+    if clear_road>.0:return
     if brief_time<BRIEF_TIME:_briefing(t,brief_time)
     elif goal_time<GOAL_TIME:_goal_card()
     elif t.rush:_laps(t)
@@ -194,6 +199,31 @@ func _driving() -> void:
         if even:gap="Dead even"
         badge(Vector2(mid,126.),gap,"clock",216.,STEEL if even else (PINE if ahead else RUST),IVORY,24)
 
+# Brass rim, painted steel and black rubber throughout the cab.
+const METAL:=Color("da9a56")
+const LIP:=Color("ffe2a3")
+const SHAFT:=Color("0d2030")
+const PANEL:=Color("183443")
+
+func _dial_case(box:Rect2,face:=PANEL,warning:=false)->void:
+    var edge:=Color("f46242") if warning else METAL
+    soft(box.grow(3.),16.,SHAFT)
+    soft(box,13.,edge)
+    soft(box.grow(-3.),10.,face)
+    var inset:=box.position+Vector2(13.,1.5)
+    line(inset,inset+Vector2(box.size.x-26.,.0),LIP,2.)
+
+func _dash_switch(tag:String,p:Vector2,icon:String,tip:String)->void:
+    var active:=register(tag,Rect2(p-Vector2.ONE*41.,Vector2.ONE*82.),tip)
+    draw_circle(p,39.,SHAFT)
+    draw_circle(p,36.,METAL)
+    draw_circle(p,32.,SHAFT)
+    p.y+=2. if down==tag else -2.
+    var face:=BUTTER if active else FOAM
+    draw_circle(p,29.,face)
+    arc(p,27.,PI,TAU,IVORY,2.)
+    symbol(icon,p,19.,SHAFT,face)
+
 func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
     var cargo:=Rect2(24.,22.,187.,70.)
     var used:=-1.
@@ -201,9 +231,7 @@ func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
         "bear":used=d.load_state.heat
         "ice":used=fposmod(t.melt*Rules.FULL,1.)
         "fuse":used=minf(t.melt,1.)
-    if lost_time<.7 or fear>.0:
-        soft(cargo.grow(4.),25.,Color("ff6745"))
-    soft(cargo,21.,TARMAC)
+    _dial_case(cargo,PANEL,lost_time<.7 or fear>.0)
     _things(t,Vector2(61.,57. if used<.0 else 50.),23. if used<.0 else 19.,56.,t.left)
     if used>=.0:
         var space:=Rect2(44.,75.,147.,8.)
@@ -212,21 +240,61 @@ func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
         soft(space,4.,SKY if used<.6 else FLAME)
     var purse:=Rect2(223.,22.,154.,70.)
     var motion:=1.+float(host.profile.prefs.shake)*coin_time
-    soft(purse,21.,TARMAC)
+    _dial_case(purse)
     coin(Vector2(257.,57.),24.*motion)
     text_at(number(roundi(tip_shown)),Vector2(324.,56.),35,BUTTER if coin_time>.0 else IVORY,.5,86.)
+
+# Share the centre notice with the goal ticker, leaving the same space
+# on the right for captions and the wildlife shutter throughout the drive.
+func _mail_due(j:Journey)->bool:
+    if not j or not j.courier:return false
+    var f:=j.courier
+    return f.flying() and f.elapsed>=.31 and (f.released<.0 or f.caught)
+
+func _flying_post(j:Journey)->void:
+    var f:=j.courier
+    var p:=Vector2(mid,143.)
+    var label:="Let go for mail" if host.touch() else "Coast for mail"
+    if f.caught:label="Letter aboard!"
+    elif j.d.v<=1.:label="Keep rolling"
+    elif f.braking:label="Ease off the brake"
+    elif f.together>.125:label="Keep coasting"
+    var paper:=Rect2(p-Vector2(171.,34.),Vector2(342.,68.))
+    soft(paper.grow(4.),11.,TARMAC)
+    soft(paper,8.,FOAM)
+    var left:=minf((f.DEADLINE-f.elapsed)/(f.DEADLINE-.31),
+            (f.station-j.d.s-f.EXIT)/(f.APPROACH-f.EXIT))
+    for i in 12:
+        var a:=paper.position+Vector2(8.+i*28.,7.)
+        var dye:=RED if i%2 else BLUE
+        if not f.caught and i>=ceili(12.*left):dye=BISCUIT
+        line(a,a+Vector2(14.,.0),dye,6.)
+    symbol("mail",p-Vector2(140.,.0),19.,SEA if f.caught else INK)
+    text_at(label,p+Vector2(22.,.0),30,PINE if f.caught else INK,.5,274.)
+    var amount:=clampf(f.together/f.HOLD,.0,1.)
+    var a:=paper.position+Vector2(9.,59.)
+    line(a,a+Vector2(324.,.0),BISCUIT,7.)
+    if amount>.0:line(a,a+Vector2(324.*amount,.0),PINE,8.)
 
 func _speedometer(d:Drive,boosting:bool) -> void:
     var mph:bool=host.profile.prefs.unit==1
     var speed:=roundi(absf(d.v)*(2.23694 if mph else 3.6))
     var p:=Vector2(w-303.,57.)
-    var tone:=BUTTER if boosting else TARMAC
-    var ink:=TARMAC if boosting else IVORY
-    pill(p,Vector2(155.,66.),22.,tone)
+    var face:=Color("ffd447") if boosting else FOAM
+    var bottom:=p+Vector2(.0,19.)
+    _dial_case(Rect2(p-Vector2(79.,38.),Vector2(158.,76.)),face)
+    var roll:=clampf(absf(d.v)*3.6/95.,.0,1.)
+    for n in 13:
+        var u:=float(n)/12.
+        var q:=Vector2(p.x-60.+u*120.,p.y-25.+11.*pow(2.*u-1.,2.))
+        var len0:=9. if n%3==0 else 5.
+        line(q,q+Vector2((.5-u)*len0*.73,len0),RED if n>9 else SHAFT,3.)
+    var pointer:=Vector2(p.x-60.+roll*120.,p.y-28.+11.*pow(2.*roll-1.,2.))
+    poly(PackedVector2Array([pointer+Vector2(-6.,.0),pointer+Vector2(6.,.0),pointer+Vector2(.0,13.)]),RED)
     var unit:="mph" if mph else "km/h"
-    var offset:=(measure(str(speed),36)-measure(unit,24))*.5
-    text_at(str(speed),p+Vector2(offset-3.,-1.),36,ink,1.,68.)
-    text_at(unit,p+Vector2(offset+3.,3.),24,ink,.0,60.)
+    var offset:=(measure(str(speed),34)-measure(unit,22))*.5
+    text_at(str(speed),bottom+Vector2(offset-3.,-9.),34,SHAFT,1.,68.)
+    text_at(unit,bottom+Vector2(offset+3.,-5.),22,SHAFT,.0,60.)
 
 ## The first row is money already in the tip. This row is a live combo
 ## until a bank or spill. A score never crosses the road sightline.
@@ -235,7 +303,7 @@ func _pile(t:Rules) -> void:
     if note_time<1.5 and (note_time<.6 or not note_safe or not t.chain):
         var u:=1.-smoothstep(1.22,1.5,note_time)
         var p:=zone.get_center()-Vector2(15.*(1.-u)*float(host.profile.prefs.shake),0.)
-        pill(p,zone.size,18.,trim(PINE if note_safe else RUST,u))
+        soft(Rect2(p-zone.size*.5,zone.size),8.,trim(PINE if note_safe else RUST,u))
         text_at(note_text,p,27,trim(IVORY,u),.5,zone.size.x-25.)
         if note_safe and note_time<.5 and host.profile.prefs.shake>.0:
             var flight:=smoothstep(.0,.5,note_time)
@@ -247,7 +315,7 @@ func _pile(t:Rules) -> void:
     var width:=zone.size.x-24.
     var tint:=BUTTER if t.chain<Rules.TOP else Color("ff9249")
     var pop:=smoothstep(1.18,1.5,tip_time)*float(host.profile.prefs.shake)
-    soft(zone,18.,TARMAC)
+    soft(zone,8.,PANEL)
     var p:=zone.position+Vector2(.0,23.)
     text_at("x%d"%t.chain,p+Vector2(37.,0.),roundi(29.+6.*pop),tint,.5,54.)
     text_at(tip_note if tip_time>.0 else "Combo",p+Vector2(151.,0.),26,IVORY,.5,159.)
@@ -257,6 +325,18 @@ func _pile(t:Rules) -> void:
     strip.size.x*=clampf(t.chain_left/Rules.CHAIN_TIME,.0,1.)
     soft(strip,3.,tint)
 
+func _little_truck(p:Vector2)->void:
+    var wheel:=Vector2(12.,13.)
+    soft(Rect2(p-Vector2(23.,7.),Vector2(44.,18.)),4.,GOLD)
+    soft(Rect2(p-Vector2(22.,11.),Vector2(24.,17.)),2.,BUTTER)
+    soft(Rect2(p+Vector2(3.,-17.),Vector2(15.,26.)),4.,BUTTER)
+    soft(Rect2(p+Vector2(6.,-14.),Vector2(11.,11.)),1.,SKY)
+    draw_rect(Rect2(p+Vector2(18.,1.),Vector2(5.,5.)),IVORY)
+    for i in 2:
+        var at:=p+Vector2(wheel.x*(1. if i else -1.),wheel.y)
+        draw_circle(at,7.,SHAFT)
+        draw_circle(at,3.7,IVORY)
+
 ## A gold truck travels the whole route. A blue marker is the best saved
 ## drive at this time. In its absence, a pennant marks the furthest retry.
 func _road_line(d:Drive,t:Rules) -> void:
@@ -265,7 +345,9 @@ func _road_line(d:Drive,t:Rules) -> void:
     var face:=Rect2(mid-width*.5,26.,width,62.)
     var a:=Vector2(face.position.x+33.,57.)
     var b:=Vector2(face.end.x-157.,57.)
-    soft(face,24.,TARMAC)
+    _dial_case(face)
+    for end in [face.position.x+11.,face.end.x-11.]:
+        dot(Vector2(end,57.),4.,METAL)
     var u:=clampf(d.progress(),.0,1.)
     var pos:=a.lerp(b,u)
     soft(Rect2(a-Vector2(0.,6.),Vector2(b.x-a.x,12.)),6.,STEEL)
@@ -283,8 +365,8 @@ func _road_line(d:Drive,t:Rules) -> void:
     if t.goose>-INF:
         var goose:=a.lerp(b,clampf((t.goose-d.route.start)/d.route.distance,.0,1.))
         dot(goose,9.,Color("ff6745"))
-    dot(pos,23.,TARMAC)
-    print_tile(Tile.TRUCK,pos,21.,BUTTER)
+    dot(pos,23.,PANEL)
+    _little_truck(pos)
     if j.rival_progress>=.0:
         var rival:=a.lerp(b,j.rival_progress)
         var nose:=rival+Vector2(18.,14.)
@@ -539,6 +621,7 @@ func _nudge(d:Drive,t:Rules) -> void:
             words="%s to say hi"%host.key_name("horn")
             tone=SEA
             icon="sound"
+        elif host.journey.courier and host.journey.courier.flying():return
         elif t.charged and not t.wanted and t.boosts==0 and charge_age<3.1:
             words="Boost to bank your combo" if touch else "%s to boost and bank"%host.key_name("brace")
             tone=PINE
@@ -583,26 +666,42 @@ func _pedal(tag:String,hue:Color,glyph:String,label:="",cue:=false) -> void:
     var held:bool=host.touch_held(tag)
     var box:Rect2=drive_buttons[tag]
     var size:=box.size
-    var offset:=Vector2(5.,10. if held else 4.)
-    var face:=Rect2(box.position+offset,box.size-Vector2(10.,17.))
+    var travel:=7. if held else .0
+    var face:=Rect2(box.position+Vector2(6.,4.+travel),box.size-Vector2(12.,18.))
     var p:=face.get_center()
-    var brighter:=cue and not held
     var show:bool=held or host.profile.prefs.contrast
-    var fill:=hue.lightened(.15) if held else hue
-    if brighter:soft(box.grow(4.),36.,BUTTER)
-    soft(box,32.,trim(TARMAC,1. if show else .68))
-    soft(face,27.,trim(fill,1. if show else .84))
-    var shine:=trim(IVORY,.41 if held else .24)
-    soft(Rect2(face.position+Vector2(20.,5.),Vector2(face.size.x-40.,4.)),2.,shine)
-    if label:
-        var icon:=p-Vector2(0.,17.)
-        if glyph in ["up","down"]:
-            turn(icon,-TURN if glyph=="up" else TURN)
-            print_tile(Tile.NEXT,Vector2.ZERO,33.,IVORY)
-            begin_print()
-        else:symbol(glyph,icon,23.,IVORY,fill)
-        text_at(label,p+Vector2(0.,21.),27,IVORY,.5,size.x-22.)
-    else:symbol(glyph,p,51.,IVORY,fill)
+    var base:=trim(SHAFT,1. if show else .81)
+    var fill:=hue.lightened(.12) if held else hue
+    var border:=BUTTER if cue and not held else (LIP if held else Color("adb9ae"))
+    var steering:=label.is_empty()
+    if cue and not held:soft(box.grow(4.),27.,BUTTER)
+    soft(box,23.,base)
+    soft(face,18.,border)
+    soft(face.grow(-4.),14.,fill)
+    # Moulded ribs remain visible above and below the thumb.
+    var ridges:=3 if tag=="gas" else 2
+    if tag!="horn":
+        for side:float in [-1.,1.]:
+            for j in ridges:
+                var at:=p+Vector2(.0,side*(face.size.y*.5-15.-j*8.))
+                var run:=Vector2((face.size.x-41.)*.5,.0)
+                line(at-run,at+run,trim(SHAFT,.51),4.,true)
+                line(at-run-Vector2.DOWN*2.,at+run-Vector2.DOWN*2.,trim(IVORY,.38),2.,true)
+    if steering:
+        var s:=1. if tag=="right" else -1.
+        for i in 2:
+            var a:=p+Vector2((22.-21.*i)*s,.0)
+            var weight:=11. if i==0 else 6.
+            for y:float in [-1.,1.]:
+                line(a,a+Vector2(-21.*s,23.*y),IVORY,weight,true)
+        return
+    var icon:=p-Vector2(0.,17.)
+    if glyph in ["up","down"]:
+        turn(icon,-TURN if glyph=="up" else TURN)
+        print_tile(Tile.NEXT,Vector2.ZERO,31.,IVORY)
+        begin_print()
+    else:symbol(glyph,icon,21.,IVORY,fill)
+    text_at(label,p+Vector2(0.,19.),27,IVORY,.5,size.x-22.)
 
 func _pads(t:Rules) -> void:
     layout_pedals()
@@ -693,8 +792,9 @@ func _booster(t:Rules) -> void:
         var glow:=.55+.45*sin(age*6.)
         dot(p,r+8.+4.*glow*motion,IVORY)
     if active and blaze>.0:dot(p,r+8.+14.*blaze*motion,trim(BUTTER,blaze))
-    dot(p,r+6.,TARMAC)
-    dot(p,r,live)
+    draw_circle(p,r+7.,SHAFT)
+    draw_circle(p,r+4.,METAL)
+    draw_circle(p,r,live)
     if not full:
         for i in Rules.CHAIN:
             var a:=-TURN+TAU*(i+.07)/Rules.CHAIN

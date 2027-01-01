@@ -75,6 +75,8 @@ var bench_window:=Rect2(.20,.15,.52,.45)
 var ticket_window:=Rect2(.46,.20,.51,.61)
 var tune:=.0
 var arrival:=.0
+const Swallow:=preload("res://play/swallow.gd")
+var nell:Swallow
 var old_podium:=-1
 var snap:=true
 var lights:=[]
@@ -119,6 +121,12 @@ func install(save:Profile,opening:=false) -> bool:
             var doll:=vehicle.toppers[i]
             doll.position=turn*Vector3(-.165 if i==0 else .165,0.,0.)
             doll.basis=turn.scaled(Vector3.ONE*.34)
+        nell=Swallow.new()
+        add_child(nell)
+        nell.assemble()
+        for part:MeshInstance3D in nell.find_children("*","MeshInstance3D",true,false):
+            part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        nell.hide()
         goto(TITLE,true)
     else:
         if not rebuild(profile.build):return false
@@ -228,6 +236,7 @@ func rebuild(pack:Dictionary,load_id:=0) -> bool:
 func goto(place:int,immediate:=false) -> void:
     service.reset()
     if mode==TITLE and place!=TITLE:
+        if nell:nell.hide()
         hero.turn=Vector2.ZERO
         chore_left=.0
     mode=place
@@ -498,6 +507,44 @@ func _work(dt:float) -> void:
 
 ## A wave, a near miss and a sigh of relief. The three tiers follow at
 ## different times, just as they do on the road. The board stays on the bed.
+## The first letter of the title is a perch. Nell loses her footing
+## when the cake lurches and flaps until the top tier settles again.
+func perch(at:Vector2,em:float)->void:
+    if not nell or mode!=TITLE or not camera.is_inside_tree():return
+    var motion:=float(profile.prefs.shake)
+    var u:=fmod(day,8.)
+    var startled:=smoothstep(1.35,1.61,u)*(1.-smoothstep(2.59,3.26,u))*motion
+    var turn:=smoothstep(4.65,5.15,u)*(1.-smoothstep(6.56,6.91,u))*motion
+    var lift:=1.34*startled+.18*turn
+    var contact_point:=camera.project_position(at,3.8)
+    var unit:=contact_point.distance_to(camera.project_position(at+Vector2(em,0.),3.8))
+    nell.position=contact_point+camera.basis*Vector3(.54*startled+.19*turn,.779+lift,.0)*unit
+    nell.basis=camera.basis*Basis(Vector3.UP,.49+.16*startled-.43*turn)*Basis(Vector3.BACK,-.064+.083*startled)
+    nell.scale=Vector3.ONE*unit
+    nell.pose(day*16.,startled*.81,.09,1.-startled,Vector2(-.27+.47*turn,.095*sin(day*3.)*motion),.34*startled)
+    nell.show()
+
+## The workshop sign has two brass hooks. After the last delivery in
+## the set, Nell helps herself to the space between them.
+func roost(at:Vector2,em:float,hovered:bool)->void:
+    if mode!=HOME or not camera.is_inside_tree() or not profile.all_letters():return
+    if not nell:
+        nell=Swallow.new()
+        add_child(nell)
+        nell.assemble()
+    if not nell.has_node("Rosette"):nell.rosette()
+    var t:=fmod(day,7.)
+    var motion:=float(profile.prefs.shake)
+    var hop:=sin(PI*smoothstep(.0,.48,t-2.11))*motion
+    var lean:=smoothstep(.91,1.57,t)*(1.-smoothstep(4.31,4.87,t))*motion
+    var foot:=camera.project_position(at,3.8)
+    var unit:=foot.distance_to(camera.project_position(at+Vector2.RIGHT*em,3.8))
+    nell.position=foot+camera.basis.y*(.745+.43*hop)*unit
+    nell.basis=camera.basis*Basis(Vector3.UP,-.26+lean*.63)*Basis(Vector3.BACK,-.076*lean)
+    nell.scale=Vector3.ONE*unit
+    nell.pose(day*9.,.36*hop,.0,1.-.49*hop,Vector2(-.29+lean*.62,-.28 if hovered else .09),.47 if hovered else .0)
+    nell.show()
+
 func _welcome(dt:float) -> void:
     var t:=fmod(day,8.)
     var amount:=minf(1.,float(profile.prefs.shake)*1.5)

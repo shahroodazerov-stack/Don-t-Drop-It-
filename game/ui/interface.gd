@@ -1,6 +1,6 @@
 ## The main CanvasLayer. Buttons are authored on their visible surfaces.
 ## No invisible input layer can survive a page change.
-extends "res://ui/receipt.gd"
+extends "res://ui/letters.gd"
 var render_error:=""
 var toast:=""
 var toast_tint:=PINE
@@ -15,7 +15,9 @@ var fx:=[]
 var flash:=.0
 
 func new_sheet(key:String,primary:="") -> void:
-    var resume_cut:=view=="photo" and key in ["paid","crash"]
+    var resume_cut:=view in ["photo","letters"] and key in ["paid","crash"]
+    if theatre:_put_away()
+    if key=="letters":_take_out()
     super(key,primary)
     if key in ["garage","ticket","shop","fleet"]:
         resize_print()
@@ -25,6 +27,7 @@ func new_sheet(key:String,primary:="") -> void:
 
 func tick(dt:float) -> void:
     step_ui(dt)
+    if theatre:theatre.tick(dt)
     # A tray selection can change the open space without changing pages.
     if view=="shop":_room_frame()
     gauges(dt)
@@ -72,29 +75,44 @@ func _splash() -> void:
 
 func _start_button(p:Vector2) -> void:
     var touch:bool=host.touch() and not host.is_pad()
-    var size:=Vector2(350. if touch else 450.,90.)
+    var size:=Vector2(388. if touch else 492.,104.)
     var zone:=Rect2(p-size*.5,size)
     var lit:=register("start",zone.grow(6.))
     var held:=down=="start"
     var rise:=6. if held else (-3. if lit else 0.)
-    var face:=Color("ffda58") if lit else BUTTER
-    var r:=29.
-    zone.position.y+=rise
     p.y+=rise
-    enamel(zone,r,face,Color("df6025"),8.-rise,5.,lit and not held)
+    turn(p,-.029)
+    var half:=size.x*.5
+    var outline:=PackedVector2Array([Vector2(29.-half,-48.),Vector2(half-18.,-48.),
+        Vector2(half,-31.),Vector2(half,30.),Vector2(half-18.,48.),Vector2(29.-half,48.),
+        Vector2(-half,16.),Vector2(-half,-16.)])
+    var shape:=outline.duplicate()
+    shape.append(shape[0])
+    for i in shape.size():shape[i].y+=9.-rise
+    draw_polyline(shape,TARMAC,15.,true)
+    draw_polyline(shape,Color("c34727"),8.,true)
+    var face:=Color("ffe49d") if lit else Color("ffcd40")
+    poly(outline,face)
+    outline.append(outline[0])
+    draw_polyline(outline,TARMAC,7.,true)
+    for s:float in [-1.,1.]:
+        line(Vector2(36.-half,39.*s),Vector2(half-22.,39.*s),Color("c57623"),2.)
+    var x:=56.-half
+    dot(Vector2(x,.0),32.,Color("ba3e32"))
+    arc(Vector2(x,.0),30.,.0,TAU,FOAM,2.)
+    symbol("play",Vector2(x+2.,.0),17.,IVORY,RED)
     var label:="Open garage" if host.profile.scores else "Deliver the cake"
-    var center:=p-Vector2(0. if touch else 49.,0.)
-    var title_width:=minf(265.,measure(label,37))
-    symbol("play",center-Vector2(.5*title_width+11.,0.),22.,TARMAC,face)
-    text_at(label,center+Vector2(18.,0.),37,TARMAC,.5,265.)
+    text_at(label,Vector2(34. if touch else -17.,.0),36,TARMAC,.5,268.)
     if not touch:
-        var key:=p+Vector2(158.,1.)
+        var key:=Vector2(half-64.,.0)
+        dash(key-Vector2(56.,36.),key-Vector2(56.,-36.),Color("b46a25"),2.,5.)
         if host.is_pad():
             dot(key,25.,TARMAC)
             text_at("A",key,31,IVORY)
         else:
-            pill(key,Vector2(96.,47.),13.,TARMAC)
-            text_at("Enter",key,22,IVORY,.5,78.,true)
+            soft(Rect2(key-Vector2(44.,24.),Vector2(88.,48.)),7.,INK)
+            text_at("Enter",key,21,IVORY,.5,78.,true)
+    begin_print()
 
 func _invitation(p:Vector2) -> void:
     var note:Dictionary=host.invitation
@@ -117,7 +135,12 @@ func _opening() -> void:
     var u:=clampf(age/.48,.0,1.)
     var bounce:=sin(u*TAU*1.4)*pow(1.-u,2.)
     var bob:=mood*(2.5*sin(tm*2.25)-51.*(1.-smoothstep(.0,.28,u))+22.*bounce)
-    _title_logo(at+Vector2(0.,bob),width,mood*(-.057*bounce+.006*sin(tm*2.25-.8)))
+    var angle:=mood*(-.057*bounce+.006*sin(tm*2.25-.8))
+    at.y+=bob
+    _title_logo(at,width,angle)
+    if host.barn:
+        var perch:=at+Vector2(-.241,-.165).rotated(angle)*width
+        host.barn.perch(to_screen(perch),width*.079*ui_scale)
     if host.invitation:
         _invitation(at+Vector2(0.,width*.256+79.))
     else:_start_button(at+Vector2(0.,width*.256+71.))
@@ -148,6 +171,7 @@ func _draw() -> void:
         "studio":_studio()
         "album":_album()
         "stamps":_stamp_book()
+        "letters":_letters()
         "wildlife":_safari()
         "print":_enlargement()
         "settings":_options()

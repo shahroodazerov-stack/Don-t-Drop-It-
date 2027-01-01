@@ -81,10 +81,46 @@ func clearance(db:Library,depot:Depot,job:Dictionary) -> void:
     camera.free()
     rig.free()
 
+## The lower beam of the fan is at 5.41 m, sixteen metres onto
+## the deck. Check the moving eye, including its lag behind the truck.
+func cable_fan(db:Library,depot:Depot,job:Dictionary)->void:
+    var spec:=depot.resolve(job,Depot.Factory,true)
+    var road:=Course.new(db,job,spec)
+    var d:=Drive.new(road,depot.tune(job,spec),Drive.CLASSIC)
+    var rig:=Rig.new()
+    rig.rear=-4.725
+    rig.front=4.52
+    rig.height=4.26
+    rig.width=2.63
+    rig.handmade=true
+    var camera:=Camera.new()
+    var seen:=0
+    for bridge in road.bridge_sites:
+        if bridge.id!=659:continue
+        var beam:=road.frame(bridge.a+16.,.0).affine_inverse()
+        for mode in 3:
+            camera.mode=mode
+            d.v=19.
+            var crossings:=0
+            for k in 180:
+                d.s=float(bridge.a)-24.+d.v*k/30.
+                d._pose(1./30.,true)
+                camera.chase(d,rig,1./30.,false,k==0)
+                var eye:=beam*camera.position
+                if absf(eye.z)>1.8:continue
+                crossings+=1
+                expect(eye.y<4.6,"Lens hits cable bridge beam in view %d"%mode)
+            expect(crossings>3,"View crosses the tower")
+        seen+=1
+    expect(seen>0,"Sample a working cable bridge")
+    rig.free()
+    camera.free()
+
 func _init() -> void:
     var db:=Library.new()
     var depot:=Depot.new(db)
     var board:=Board.new(db,depot)
+    cable_fan(db,depot,board.orders[53])
     clearance(db,depot,board.orders[55])
     clearance(db,depot,board.all[1386])
     var job:Dictionary=board.orders[0]

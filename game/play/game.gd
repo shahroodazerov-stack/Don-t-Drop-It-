@@ -176,7 +176,7 @@ func _pointer(p:Vector2,pressed:bool,secondary:=false) -> void:
     var moved:=drag
     var was_orbiting:=rotating
     press_reset()
-    if was_orbiting:return
+    if was_orbiting or (tag=="wind" and moved):return
     if tag.begins_with("slider."):
         slider(tag,p.x,true)
         return
@@ -191,6 +191,9 @@ func _move(p:Vector2) -> void:
     ui.pointer(p)
     if pressed_tag.begins_with("slider."):slider(pressed_tag,p.x)
     if view=="shop" and pressed_tag.begins_with("preview") and (p-ui.press_at).length()>22.:drag=true
+    if pressed_tag=="wind" and view=="letters":
+        if (p-ui.press_at).length_squared()>100.:drag=true
+        if drag:ui.theatre.drag(p.x-pointer_position.x)
     if rotating:
         orbit((p-pointer_position)*.006,.0)
     pointer_position=p
@@ -324,6 +327,7 @@ func _process(dt:float) -> void:
     var up:=int(Input.is_physical_key_pressed(KEY_E))-int(Input.is_physical_key_pressed(KEY_Q))
     var zoom_delta:=bindings.axis(JOY_AXIS_TRIGGER_LEFT)-bindings.axis(JOY_AXIS_TRIGGER_RIGHT)
     if pan or up or zoom_delta:orbit(pan.limit_length()*dt*2.,zoom_delta*dt,up*dt)
+    if journey.picture_side:journey.sitter.sit_for_picture(journey.camera,journey.picture_side,framed_print)
 
 func _exit_tree() -> void:
     get_viewport().disable_3d=original_3d_disabled
