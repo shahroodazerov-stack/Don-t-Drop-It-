@@ -193,11 +193,11 @@ func _race(d:Drive,at:Vector2) -> void:
     line(p+Vector2(72,49),p+Vector2(72.+d.progress()*156.,49),YOLK,4.6,true)
     dot(p+Vector2(72.+d.progress()*156.,49),6.4,COCOA)
     dot(p+Vector2(72.+d.progress()*156.,49),5.2,FOAM)
-    if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2.:
+    if j.showing_rival() and is_finite(j.split) and j.started and d.time>2.:
         var gain:=j.split<.0
-        badge(at+Vector2(121.,96.),("%+.1f s"%j.split)+"  best","clock",196.,PINE if gain else RUST,IVORY,19)
+        badge(at+Vector2(121.,96.),("%+.1f s"%j.split)+("  rival" if j.invitation else "  best"),"clock",196.,PINE if gain else RUST,IVORY,19)
     if d.load_state.health<.995:
-        var next:=at+Vector2(0.,151. if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2. else 81.)
+        var next:=at+Vector2(0.,151. if j.showing_rival() and is_finite(j.split) and j.started and d.time>2. else 81.)
         var life:=d.load_state.health
         var ink:=MINT if life>=.84 else (YOLK if life>.38 else RED)
         var box:=Rect2(next,Vector2(176.,50.))
