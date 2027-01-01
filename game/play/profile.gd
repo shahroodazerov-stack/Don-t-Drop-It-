@@ -16,6 +16,26 @@ const VERSION := 1
 const BONUS := [1380,1381,1382,1383,1384,1385,1386,1387,1389]
 const NEEDED := [3,8,14,23,36,50,72,96,140]
 
+var counter:=preload("res://play/counter.gd").new()
+var last_reward:=""
+## Earn the district set over any seven daily deliveries. -1 keeps the
+## original camera stamp based on the load or animal in the viewfinder.
+const DISTRICTS:=7
+var collected:=0
+var postage:=-1
+
+func choose_stamp(id:int) -> bool:
+    if id< -1 or id>=collected:return false
+    postage=id
+    save()
+    return true
+
+var preferred:=0
+
+func apply_rights() -> void:
+    if counter.allows(preferred):build.paint=preferred
+    elif not counter.allows(build.paint):build.paint=0
+
 var prefs := DEFAULTS.duplicate()
 var build := Garage.Factory.duplicate()
 var coins := 560
@@ -132,6 +152,10 @@ func _load(location: String, pending:=false) -> bool:
     if habit is Dictionary:
         for field in daily:
             if habit.get(field) is int:daily[field]=maxi(0,habit[field])
+    var series=cfg.get_value("valley","district_stamps",daily.streak)
+    collected=clampi(series,0,DISTRICTS) if series is int else 0
+    var favorite=cfg.get_value("valley","postage",-1)
+    postage=favorite if favorite is int and favorite>=0 and favorite<collected else -1
     rush={"day":0,"today":0,"best":0,"tip":0}
     var records=cfg.get_value("valley","rush",{})
     if records is Dictionary:
@@ -180,7 +204,9 @@ func _load(location: String, pending:=false) -> bool:
         if (id == 0 or id in owned or id in prizes) and id in depot.choices(build.truck,slot):
             build[slot] = id
     var paint=cfg.get_value("garage","paint",0)
-    build.paint = clampi(paint,0,7) if paint is int else 0
+    last_reward=str(cfg.get_value("valley","last_reward",""))
+    preferred=paint if paint is int and paint>=0 and paint<counter.COUNT else 0
+    apply_rights()
     if build.rim and build.trailer: build.rim=0
     return true
 
@@ -188,12 +214,15 @@ func save() -> bool:
     if path.is_empty(): return true
     var cfg := ConfigFile.new()
     var revision:=1 if _revision>=2147483647 else _revision+1
-    var saved := {"version":VERSION,"revision":revision,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
+    var saved := {"version":VERSION,"revision":revision,"last_reward":last_reward,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
         "km":km,"scores":scores,"pace":pace,"photos":photos,"wildlife":safari.seen,"podium":podium,"chain":best_chain,
+        "district_stamps":collected,"postage":postage,
         "missions":missions.saved(),"daily":daily,"rush":rush}
     for key in saved: cfg.set_value("valley",key,saved[key])
     for key in prefs: cfg.set_value("options",key,prefs[key])
     for key in build: cfg.set_value("garage",key,build[key])
+    if preferred>=counter.FREE and not counter.allows(preferred):
+        cfg.set_value("garage","paint",preferred)
     cfg.set_value("options","keys",keys)
     cfg.set_value("end","revision",revision)
     var tmp := path+".write"
@@ -325,7 +354,8 @@ func purchase(slot: String, id: int) -> bool:
     if slot == "truck":
         if id not in Board.STOCK: return false
     elif slot == "paint":
-        if id < 0 or id>7: return false
+        if not counter.allows(id):return false
+        preferred=id
         build[slot] = id
         save()
         return true
@@ -361,7 +391,11 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var crew:=int(result.get("greeting",0))
     var reward:=fee+gratuity+stars_pay+crew
     var bonus := 0
+    var stamp_id:=-1
     if key==daily_order() and not daily_done():
+        if collected<DISTRICTS:
+            stamp_id=collected
+            collected+=1
         bonus = daily_bonus()
         reward += bonus
         daily = {"day":today(),"streak":daily_streak()}
@@ -384,7 +418,7 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key==55: finished=true
     if key < 1000 or key >= 3000:
         selected = next_order(key)
-    var pay:={"cash":reward,"old_tip":int(old.get("tip",0)),
+    var pay:={"district_stamp":stamp_id,"cash":reward,"old_tip":int(old.get("tip",0)),
         "fee":fee,"gratuity":gratuity,"rate":rate,"stars_pay":stars_pay,"crew":crew,
         "old_time":float(old.time),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
     return _settle(pay,true,gold==3,int(result.get("tip",0)))

@@ -193,11 +193,11 @@ func _race(d:Drive,at:Vector2) -> void:
     line(p+Vector2(72,49),p+Vector2(72.+d.progress()*156.,49),YOLK,4.6,true)
     dot(p+Vector2(72.+d.progress()*156.,49),6.4,COCOA)
     dot(p+Vector2(72.+d.progress()*156.,49),5.2,FOAM)
-    if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2.:
+    if j.showing_rival() and is_finite(j.split) and j.started and d.time>2.:
         var gain:=j.split<.0
-        badge(at+Vector2(121.,96.),("%+.1f s"%j.split)+"  best","clock",196.,PINE if gain else RUST,IVORY,19)
+        badge(at+Vector2(121.,96.),("%+.1f s"%j.split)+("  rival" if j.invitation else "  best"),"clock",196.,PINE if gain else RUST,IVORY,19)
     if d.load_state.health<.995:
-        var next:=at+Vector2(0.,151. if host.profile.prefs.ghost and is_finite(j.split) and j.started and d.time>2. else 81.)
+        var next:=at+Vector2(0.,151. if j.showing_rival() and is_finite(j.split) and j.started and d.time>2. else 81.)
         var life:=d.load_state.health
         var ink:=MINT if life>=.84 else (YOLK if life>.38 else RED)
         var box:=Rect2(next,Vector2(176.,50.))
@@ -418,6 +418,7 @@ func _photo() -> void:
     var y:=h-67.
     chip("hide",Vector2(161.,y),Vector2(263.,68.),"Preview","eye",FOAM,TARMAC,28,"Press anywhere to return")
     _frame_switch(Vector2(mid,y),framed)
+    if framed:chip("stamps",Vector2(159.,y-104.),Vector2(259.,68.),"Stamps   %d / 7"%host.profile.collected,"mail",FOAM,TARMAC,27)
     var label:="Save postcard" if framed else "Save photo"
     chip("snap",Vector2(w-198.,y),Vector2(335.,73.),label,"photo",BUTTER,TARMAC,31)
 

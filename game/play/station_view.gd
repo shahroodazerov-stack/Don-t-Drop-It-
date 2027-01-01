@@ -112,7 +112,9 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
         aperture = lerpf(aperture,42.,results)
         offset = .407*smoothstep(.618,.983,t)
         radius = lerpf(radius,1.48,results)
-        if stop.greeters and stop.greeters.host:
+        # The platform is seven metres above the pavement. Stay with the
+        # passenger so we can see his eyes through the narrow lift doors.
+        if stop.greeters and stop.greeters.host and not stop.platform_robot():
             var party := stop.global_transform*stop.greeters.box()
             # These buildings swallow the load, so the people make the picture.
             var whole := party if stop.site_id in ALCOVE else bounds.merge(party)
@@ -230,7 +232,12 @@ func get_box(stop: Dock) -> AABB:
 func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
     var side := stop.side()
     var ray := Vector3(side*.839,.519,-.732)
-    if stop._kind=="fitted":
+    if stop.platform_robot():
+        return Vector3(side,.028,side*.025*sway*sin(time*.37))
+    if stop._kind in ["yard","fitted"] and stop._rig.vehicle_id==23:
+        # A view down the walkway clears the high walls of the quarry bed.
+        ray=Vector3(side*.58,.21,-1.)
+    elif stop._kind=="fitted":
         ray = Vector3(side,.344,-.53) if stop.site_id not in ALCOVE else ray
         match stop.site_id:
             1271: ray = Vector3(side,.127,-.029)
@@ -240,7 +247,9 @@ func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
     elif stop.toss and stop.toss.open_corner:
         ray=Vector3(side,.56,-.38)
     elif stop._kind=="pasture":
-        ray = Vector3(side,.331,-.756)
+        # The animals face the barn. See their faces over the near rail
+        # without crossing the far wall, even in the taller tablet frame.
+        ray = Vector3(-side*.73,.48,-1.)
     elif stop._kind=="garage":
         ray = Vector3(side*.8,.347,.816)
     return ray.rotated(Vector3.UP,.051*sway*sin(time*.317))

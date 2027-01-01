@@ -105,6 +105,7 @@ var last_honk := -4.
 var handmade := false
 ## The one rule that makes a handmade job its own game. Null on every other job.
 var twist: Twist
+var quarry_assist := false
 var wheel := 0.
 var steering_assist := CLASSIC:
     set(value):
@@ -141,6 +142,9 @@ func _init(course: Course, stats: Dictionary, ease := CLASSIC, vehicle: Node3D =
     route = course
     job = course.job
     setup = course.config
+    # The fountain and the mechanical bull take the tipper over the
+    # longest twisting freight roads. Keep its other loads at full lock.
+    quarry_assist=setup.truck==23 and job.cargo in [328,376]
     tune = stats
     handmade = job.get("handmade",false)
     steering_assist = ease
@@ -213,6 +217,8 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
         _guidance_s=s
         hint_limit=route.brake_hint(s)
         if handmade: hint_limit*=.88
+        # The quarry bed leaves less room to straighten out after the bend.
+        if quarry_assist and steering_assist==CLASSIC:hint_limit*=.90
     overspeed=v>hint_limit+.72 and v>5.
     var aid := assisted_speed()
     pacer=lerpf(pacer,clampf(.62+(aid-v)*.66,.0,1.),1.-exp(-9.9*dt))
@@ -402,6 +408,13 @@ func _turn(dt:float,grip:bool) -> void:
         max_turn = minf(max_turn,atan(wheelbase*lateral_grip/maxf(9.,speed*speed)))
     if steering_assist == TRAINING:
         max_turn *= .86
+    # At speed, soften the wheel slightly. Apply extra damping only if
+    # the driver is still steering towards the verge as it approaches.
+    if quarry_assist and steering_assist==CLASSIC and not sliding:
+        var outward:=x+sin(yaw)*v*.28
+        var edge:=smoothstep(.35,.92,absf(outward)/maxf(.8,route.width(s)-width*.5))
+        var relief:=.25*edge if outward*input_axis>.0 else .0
+        command*=lerpf(1.,.93*(1.-relief),smoothstep(4.,9.,v))
     var desired := atan(road_turn*wheelbase)*assist + max_turn*command
     if steering_assist!=MANUAL:
         # Hold a gentle line when the steering is released. The input still

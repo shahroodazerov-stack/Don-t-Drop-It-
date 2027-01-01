@@ -20,8 +20,10 @@ import zipfile
 
 if __package__:
     from . import iphone
+    from .ios import shop
 else:
     import iphone
+    from ios import shop
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
@@ -192,6 +194,8 @@ def verify(filename, target):
             pack = mac_members(zf)
         elif target == "iOS":
             pack = iphone.verify(zf)
+            if "TEST SHOP.txt" in names:
+                shop.verify(zf)
         else:
             exe = TARGETS[target][1]
             pack = "DontDropIt.pck"
@@ -257,7 +261,10 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / "build" / "dist")
     parser.add_argument("--build", type=Path, default=ROOT / "build" / "export")
     parser.add_argument("--verify", action="store_true", help="Only check the existing zips")
+    parser.add_argument("--test-shop", action="store_true", help="Include local StoreKit and AdMob sample IDs in iOS")
     args = parser.parse_args()
+    if args.test_shop and "iOS" not in args.targets:
+        parser.error("--test-shop needs the iOS target")
     targets = args.targets or ["Linux", "Windows", "macOS", "Godot"]
     for target in targets:
         if target not in TARGETS and target != "Godot":
@@ -266,7 +273,11 @@ def main():
     if args.verify:
         for target in targets:
             suffix = TARGETS[target][2] if target in TARGETS else target
-            verify(output / f"Dont-Drop-It-{suffix}.zip", target)
+            path = output / f"Dont-Drop-It-{suffix}.zip"
+            verify(path, target)
+            if args.test_shop and target == "iOS":
+                with zipfile.ZipFile(path) as zf:
+                    shop.verify(zf)
         return
     build = args.build.resolve()
     build.mkdir(parents=True, exist_ok=True)
@@ -297,6 +308,8 @@ def main():
                     folder.mkdir()
                     run_godot(args.godot, project, build / "iOS.log",
                               "--export-release", preset, folder / path)
+                    if args.test_shop:
+                        shop.install(folder)
                     iphone.archive(folder, exe)
                     continue
                 if target in ("Linux", "Windows"):

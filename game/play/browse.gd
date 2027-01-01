@@ -148,7 +148,7 @@ func bench(fleet:=false,key:="") -> void:
         parts=Board.STOCK
     else:
         saved_slot=key
-        parts=range(Rig.PAINTS.size()) if key=="paint" else depot.choices(truck,key)
+        parts=range(Rig.PAINTS.size() if profile.counter.active else profile.counter.FREE) if key=="paint" else depot.choices(truck,key)
     part_id=profile.build[part]
     part_page=floori(maxi(0,parts.find(part_id))/(9. if fleet else 6.))
     pack=profile.build.duplicate()
@@ -183,7 +183,9 @@ func preview(id:int) -> void:
         return
     pack=draft
     part_id=id
-    if view=="shop":barn.service.watch(barn.vehicle,part,id)
+    if view=="shop":
+        if part=="paint":profile.counter.previewed(id)
+        barn.service.watch(barn.vehicle,part,id)
     ui.wants="fit"
     if ui.via_keys:ui.focus_item("fit")
     mix.varied(&"latch",-14.)
@@ -208,7 +210,12 @@ func item_label(key:String,id:int) -> String:
 
 func part_tip() -> String:
     if part=="charm" and part_id and part_id not in profile.prizes:return prize_hint(part_id)
-    if part=="paint":return "Respray as often as you like. Paint is free."
+    if part=="paint":
+        var shop:=profile.counter
+        if part_id<shop.FREE:return "Free paint. Change it any time."
+        var label:String=shop.LABELS[(part_id-shop.FREE)/3]
+        if shop.allows(part_id):return label+" pack   •   Owned"
+        return label+" pack   •   3 designs, one purchase"
     if part=="truck":
         if part_id==140:return "Choose a deck, motor and tyres in the workshop."
         if part_id==1:return "Add a trailer, roof gear or dashboard charm."
@@ -221,6 +228,9 @@ func part_tip() -> String:
         "rim":"Uses the factory hitch with no trailer.","bed":"Sets the size of the loading deck."}.get(part,"Drag onto the blue dot to fit.")
 
 func fit() -> void:
+    if part=="paint" and not profile.counter.allows(part_id):
+        ui.notice("Use the price button to buy this pack.")
+        return
     if profile.build[part]==part_id:
         close_bench()
         return

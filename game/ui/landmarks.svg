@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="512" viewBox="0 0 640 256">
+  <!-- Buttercup Valley / Mill Lane -->
+  <g transform="translate(0 0)">
+    <path fill="#75bcbd" d="M0 0h160v128H0Z"/>
+    <circle cx="119.00" cy="42.00" r="26" fill="#ffe080"/>
+    <path fill="#fff4ce" d="M0 33h13a15 15 0 0 1 26 0h10l5 4H0zm100 26h18a10 10 0 0 1 18-4h15l9 5h-60z"/>
+    <path fill="#74964e" d="M0 92Q25 69 67 85Q118 58 160 74V128H0Z"/>
+    <path fill="#346855" d="M0 82Q68 86 160 120v8H0Z"/>
+    <path fill="#ffbe36" d="M0 119Q63 78 160 83v21Q64 96 12 128H0Z"/>
+    <path fill="#b96b37" d="M47 91l6-46h29l6 46Z"/>
+    <path fill="#fff4ce" d="M47 91l6-46h19l2 46Z"/>
+    <path fill="#a7372b" d="M44 51q4-18 23-23 16 5 22 23z"/>
+    <path fill="#224e4a" d="M58 91V80a5 5 0 0 1 10 0v11zm3-30h5v7h-5z"/>
+    <g transform="translate(65 48) rotate(33)"><path fill="#1e5054" d="M-2 0v-50h13v36H2V0Z"/><path fill="#fff4ce" d="M2-47h6v13H2zm0 16h6v13H2z"/></g>
+    <g transform="translate(65 48) rotate(123)"><path fill="#1e5054" d="M-2 0v-50h13v36H2V0Z"/><path fill="#fff4ce" d="M2-47h6v13H2zm0 16h6v13H2z"/></g>
+    <g transform="translate(65 48) rotate(213)"><path fill="#1e5054" d="M-2 0v-50h13v36H2V0Z"/><path fill="#fff4ce" d="M2-47h6v13H2zm0 16h6v13H2z"/></g>
+    <g transform="translate(65 48) rotate(303)"><path fill="#1e5054" d="M-2 0v-50h13v36H2V0Z"/><path fill="#fff4ce" d="M2-47h6v13H2zm0 16h6v13H2z"/></g>
+    <circle cx="65.00" cy="48.00" r="6" fill="#ffe076"/>
+    <circle cx="96.00" cy="108.00" r="4" fill="#ffcd45"/><circle cx="107.00" cy="116.00" r="3" fill="#ffcd45"/><circle cx="130.00" cy="110.00" r="5" fill="#ffcd45"/><circle cx="85.00" cy="114.00" r="3" fill="#ffcd45"/><circle cx="146.00" cy="117.00" r="2" fill="#ffcd45"/><circle cx="52.00" cy="122.00" r="4" fill="#ffcd45"/>
+  </g>
+  <!-- Pinewood / Overnight watch -->
+  <g transform="translate(160 0)">
+    <path fill="#ecc177" d="M0 0h160v128H0Z"/>
+    <circle cx="55.00" cy="45.00" r="29" fill="#fff4ce"/>
+    <path fill="#be6450" d="M0 70l26-31 16 19 19-24 39 35 35-39 25 22v76H0z"/>
+    <path fill="#50716b" d="M0 90l49-25 24 12 34-26 53 33v44H0Z"/>
+    <path fill="#204c4c" d="M0 86l59 20 40-4 61-29v55H0Z"/>
+    <path stroke="#273846" stroke-width="4" fill="none" d="M69 110l8-56h31l8 57m-43-25 39-28m-39 0 42 41m-43-14h39M62 56h61M92 31V10"/>
+    <path fill="#b03e30" d="M68 36L92 20l26 16v18H68Z"/>
+    <path fill="#203947" d="M59 37l33-21 34 21zM72 51V39h40v12z"/>
+    <path fill="#fff4ce" d="M74 41h9v8h-9zm13 0h9v8h-9zm13 0h9v8h-9z"/>
+    <path fill="#103c3e" transform="translate(17 115) scale(0.79)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#103c3e" transform="translate(33 127) scale(0.57)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#103c3e" transform="translate(51 113) scale(0.37)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#103c3e" transform="translate(137 124) scale(0.65)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#103c3e" transform="translate(123 121) scale(0.43)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+  </g>
+  <!-- Port Limone / The breakwater -->
+  <g transform="translate(320 0)">
+    <path fill="#58a1ab" d="M0 0h160v128H0Z"/>
+    <circle cx="111.00" cy="46.00" r="29" fill="#fed571"/>
+    <path fill="#fff4ce" d="M0 41h17l11-7h16l6 4h24l13 6H0Zm97 25h23l9-9h11l9 7h11v5H97Z"/>
+    <path fill="#185671" d="M0 79h160v49H0z"/>
+    <path fill="#fff4ce" d="M35 99L43 43h20l9 56zm69-6 20-24v24zm23 0V74l11 19z"/>
+    <path fill="#ce4630" d="M39 72l2-13h24l2 13zM37 90l1-11h30l2 11zM36 27l17-13 17 13zM100 96h42l-9 7h-26z"/>
+    <path fill="#153545" d="M0 104l27-16 24 7 18-4 25 19-94 9zm39-62V27h28v15h5v5H34v-5zm10 47V78h6v11zM95 27q8-4 13 2 5-5 14-4-9 2-14 9z"/>
+    <path fill="#ffc948" d="M44 30h6v10h-6zm11 0h6v10h-6z"/>
+    <path fill="none" stroke="#77d7c3" stroke-width="4" d="M0 119l19-4 32 2 17-2m5-14h32m-12 12h35m-6 8h38m-20-29h20"/>
+  </g>
+  <!-- Frostcap / First car up -->
+  <g transform="translate(480 0)">
+    <path fill="#5493b3" d="M0 0h160v128H0Z"/>
+    <circle cx="37.00" cy="40.00" r="23" fill="#fce6b9"/>
+    <path fill="#d3e9e8" d="M0 82l43-38 25 14 34-27 58 35v62H0z"/>
+    <path fill="#537198" d="M0 108l42-56-4 23 9-4 16 17 35-36 62 43v33H0z"/>
+    <path fill="#fff4df" d="M0 108l40-15 42 9 78-36v62H0Z"/>
+    <path fill="none" stroke="#1f4358" stroke-width="4" d="M0 43l160-34M91 23v19M76 22l30-6"/>
+    <rect x="64" y="39" width="54" height="46" rx="10" fill="#d34232"/>
+    <path fill="#21364f" d="M69 46h20v18H69zm24 0h19v18H93z"/>
+    <path fill="#fff4ce" d="M64 70h54v4H64zm9-22h11L72 59z"/>
+    <path fill="#1c4557" transform="translate(139 121) scale(0.64)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#1c4557" transform="translate(124 128) scale(0.41)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#1c4557" transform="translate(19 118) scale(0.54)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+    <path fill="#1c4557" transform="translate(37 124) scale(0.32)" d="M-5 0v-16h-27l15-20h-10l16-25h-9L0-100l20 39h-9l16 25h-10l15 20H5V0Z"/>
+  </g>
+  <!-- Red Mesa / The 5.15 -->
+  <g transform="translate(0 128)">
+    <path fill="#f89558" d="M0 0h160v128H0Z"/>
+    <circle cx="104.00" cy="48.00" r="30" fill="#ffdf81"/>
+    <path fill="#c05536" d="M0 48l24-4 5-19h17l6 37 22 5 5 18 14-9 18 2 6-19 14-2 5-15 24-2v88H0Z"/>
+    <path fill="#853138" d="M0 60l32-7 3-24h5l-3 42 30 9 11 15 44-14 3-20h7v26l28-11v52H0z"/>
+    <path fill="#45263c" d="M0 98l34-10 35 11 41-7 50 12v24H0Z"/>
+    <path fill="#142f37" d="M31 113V57q5-8 10 0v28h7V71q5-8 9 0v17l-5 6H41v19zm-3-32-9-3-4-6V62q5-6 9 0v8l7 3v9z"/>
+    <path fill="#fff4ce" d="M52 92h20l17-13h24l15 13 12 2 6 9H50Z"/>
+    <path fill="#1e3746" d="M79 92l11-10h9v10zm24 0V82h8l11 10z"/>
+    <path fill="#e14a2f" d="M51 98h92l3 6H50z"/>
+    <circle cx="69.00" cy="104.00" r="8" fill="#181f32"/><circle cx="69.00" cy="104.00" r="3" fill="#ffefc3"/><circle cx="129.00" cy="104.00" r="8" fill="#181f32"/><circle cx="129.00" cy="104.00" r="3" fill="#ffefc3"/>
+  </g>
+  <!-- Riverton / Fairground pier -->
+  <g transform="translate(160 128)">
+    <path fill="#e48b83" d="M0 0h160v128H0Z"/>
+    <circle cx="49.00" cy="50.00" r="30" fill="#ffda7f"/>
+    <path fill="#89537a" d="M0 82h9V51l12-16 12 16v24h14V63h17v26h64V63h21v12h11v53H0z"/>
+    <path fill="#46364c" d="M0 88h18V71h16v9h18v13h81V81h27v47H0Z"/>
+    <path fill="#6b7794" d="M0 101h160v27H0Z"/>
+    <path fill="none" stroke="#46364c" stroke-width="5" d="M65 98l24-49 25 49"/>
+    <circle cx="89" cy="51" r="37" stroke="#46364c" stroke-width="4" fill="none"/>
+    <path fill="none" stroke="#46364c" stroke-width="2" d=" M89 51L126.0 51.0 M89 51L121.0 69.5 M89 51L107.5 83.0 M89 51L89.0 88.0 M89 51L70.5 83.0 M89 51L57.0 69.5 M89 51L52.0 51.0 M89 51L57.0 32.5 M89 51L70.5 19.0 M89 51L89.0 14.0 M89 51L107.5 19.0 M89 51L121.0 32.5"/>
+    <path fill="none" stroke="#ffd277" stroke-width="3" d="M6 106h19m-5 8h18m14-6h24m27 7h30m-62 6h24m38-14h21M18 56h6"/>
+    <circle cx="89.00" cy="51.00" r="8" fill="#46364c"/><circle cx="89.00" cy="51.00" r="4" fill="#ffebaf"/>
+    <circle cx="126.00" cy="51.00" r="5" fill="#46364c"/><circle cx="126.00" cy="51.00" r="3" fill="#f25a3c"/>
+    <circle cx="121.04" cy="69.50" r="5" fill="#46364c"/><circle cx="121.04" cy="69.50" r="3" fill="#ffefbb"/>
+    <circle cx="107.50" cy="83.04" r="5" fill="#46364c"/><circle cx="107.50" cy="83.04" r="3" fill="#f25a3c"/>
+    <circle cx="89.00" cy="88.00" r="5" fill="#46364c"/><circle cx="89.00" cy="88.00" r="3" fill="#ffefbb"/>
+    <circle cx="70.50" cy="83.04" r="5" fill="#46364c"/><circle cx="70.50" cy="83.04" r="3" fill="#f25a3c"/>
+    <circle cx="56.96" cy="69.50" r="5" fill="#46364c"/><circle cx="56.96" cy="69.50" r="3" fill="#ffefbb"/>
+    <circle cx="52.00" cy="51.00" r="5" fill="#46364c"/><circle cx="52.00" cy="51.00" r="3" fill="#f25a3c"/>
+    <circle cx="56.96" cy="32.50" r="5" fill="#46364c"/><circle cx="56.96" cy="32.50" r="3" fill="#ffefbb"/>
+    <circle cx="70.50" cy="18.96" r="5" fill="#46364c"/><circle cx="70.50" cy="18.96" r="3" fill="#f25a3c"/>
+    <circle cx="89.00" cy="14.00" r="5" fill="#46364c"/><circle cx="89.00" cy="14.00" r="3" fill="#ffefbb"/>
+    <circle cx="107.50" cy="18.96" r="5" fill="#46364c"/><circle cx="107.50" cy="18.96" r="3" fill="#f25a3c"/>
+    <circle cx="121.04" cy="32.50" r="5" fill="#46364c"/><circle cx="121.04" cy="32.50" r="3" fill="#ffefbb"/>
+  </g>
+  <!-- Rocket Ridge / The last flight -->
+  <g transform="translate(320 128)">
+    <path fill="#1d304c" d="M0 0h160v128H0Z"/>
+    <circle cx="38.00" cy="31.00" r="14" fill="#ffdb93"/><circle cx="45.00" cy="26.00" r="14" fill="#1d304c"/>
+    <path fill="#445489" d="M0 112q74-74 160-40v56H0z"/>
+    <path fill="#3f8fa8" d="M0 125q120-100 160-40v43H0z"/>
+    <path fill="#be4a42" d="M26 128L84 68l12 4-26 56z"/>
+    <path fill="#ffc046" d="M39 128l43-54 11 3-37 51z"/>
+    <g transform="translate(97 49) rotate(34)">
+    <path fill="#dc4942" d="M-10 4l-13 16v18l16-10H8l15 10V20L10 4Z"/>
+    <path fill="#fff4ce" d="M0-44Q20-17 10 26h-20Q-20-17 0-44Z"/>
+    <path fill="#dc4942" d="M-10-24l10-20 10 20zM-10 20h20v7h-20z"/>
+    <circle cx="0.00" cy="-4.00" r="9" fill="#2d4862"/><circle cx="0.00" cy="-4.00" r="5" fill="#89d3ce"/>
+    </g>
+    <circle cx="16.00" cy="57.00" r="2" fill="#fff4ce"/><circle cx="23.00" cy="75.00" r="1" fill="#fff4ce"/><circle cx="64.00" cy="19.00" r="2" fill="#fff4ce"/><circle cx="134.00" cy="36.00" r="2" fill="#fff4ce"/><circle cx="144.00" cy="12.00" r="1" fill="#fff4ce"/><circle cx="55.00" cy="51.00" r="2" fill="#fff4ce"/><circle cx="145.00" cy="57.00" r="1" fill="#fff4ce"/>
+    <circle cx="21.00" cy="122.00" r="14" fill="#ebdab3"/><circle cx="41.00" cy="118.00" r="18" fill="#ebdab3"/><circle cx="66.00" cy="131.00" r="18" fill="#ebdab3"/><circle cx="89.00" cy="134.00" r="12" fill="#ebdab3"/>
+  </g>
+</svg>

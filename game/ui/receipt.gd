@@ -247,7 +247,11 @@ func _summary(p:Vector2,t:Rules,result:Dictionary,purse:Dictionary,motion:float)
     var best_tip:="Best  "+number(old) if not purse.first else ""
     if tipped:best_tip="Best by "+number(result.tip-old)
     var best_stamp:=_time_note(purse.old_time,result.time)
-    if purse.first and result.finale>0:
+    var race:Dictionary=host.journey.invitation
+    if race:
+        var gap:=roundi(result.time*100.)-roundi(race.times[-1]*100.)
+        best_stamp="Tied the plane" if gap==0 else "%.2f s %s"%[absf(gap)*.01,"ahead" if gap<0 else "behind"]
+    if not race and purse.first and result.finale>0:
         best_tip="x2 combo  +%s"%number(result.finale)
         best_stamp="First finish"
     var row:=p+Vector2(0.,413. if not best_tip else 400.)
@@ -280,4 +284,20 @@ func _payment() -> void:
     chip("retry",p+Vector2(-119.,608.),Vector2(166.,75.),"Again","again",FOAM,COCOA,29)
     chip("next",p+Vector2(96.,608.),Vector2(213.,75.),label,"right",BUTTER,COCOA,30)
     _after_drive()
-    if not _countdown():_extras(purse)
+    if not _countdown():
+        var shop=host.profile.counter
+        var slot:=Vector2(w-202.,165.)
+        if not itemized or not j.race_link:_extras(purse)
+        var clear:bool=purse.opened<0 and not (purse.rank_bonus and purse.prizes)
+        var souvenir:int=purse.get("district_stamp",-1)
+        if not itemized and souvenir>=0 and clear:
+            var at:=slot-Vector2(28.,.0)
+            chip("stamp_photo."+str(souvenir),at,Vector2(383.,86.),"Use stamp","photo",BUTTER,TARMAC,29)
+            turn(at+Vector2(156.,.0),.12,.61)
+            district_ink(souvenir)
+            begin_print()
+        elif not itemized and shop.can_offer(j.job.key,purse):
+            shop.displayed_offer()
+            chip("ad_tip",slot,Vector2(330.,78.),"Watch ad   +75 coins","coin",FOAM,COCOA,27)
+        elif j.race_link and (itemized or clear):
+            chip("copy_race",slot,Vector2(330.,78.),"Copy race link","mail",FOAM,COCOA,29)

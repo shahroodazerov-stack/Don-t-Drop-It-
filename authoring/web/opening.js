@@ -56,3 +56,23 @@ const Opening = {
 		}
 	},
 };
+
+// Some mobile browsers require a fresh gesture for the clipboard. Offer
+// manual selection if the canvas input reached us after that gesture.
+window.CourierMail = {
+	pending: false,
+	copied: false,
+	async copy(link) {
+		if (this.pending) return;
+		this.pending = true;
+		this.copied = false;
+		try {
+			await navigator.clipboard.writeText(link);
+			this.copied = true;
+		} catch {
+			window.prompt('Copy your race link', link);
+		} finally {
+			this.pending = false;
+		}
+	},
+};

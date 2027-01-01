@@ -82,6 +82,10 @@ var drop_from:=Transform3D()
 var path:=PackedFloat32Array()
 var plane:AirMail
 var comparison:=PackedFloat32Array()
+var invitation:={}
+var race_link:=""
+var personal_time:=INF
+const Mail:=preload("res://play/race_mail.gd")
 var split:=INF
 var rival_progress:=-1. ## -1 when there is no visible best to race
 var best_progress:=.0
@@ -183,6 +187,9 @@ func prepare() -> bool:
             # previous one. Ignore records left by a longer or shorter course.
             if comparison.size()!=ceili(route.distance/SAMPLE_STEP)+1:
                 comparison=PackedFloat32Array()
+            if not comparison.is_empty():personal_time=comparison[-1]
+            if invitation:
+                comparison=Mail.trace(invitation.times,route.distance,SAMPLE_STEP)
             rig=_attach(Rig.new())
             if not rig.build(depot,spec,job.cargo,true):
                 push_error("Could not prepare truck for order "+str(job.key))
@@ -369,9 +376,9 @@ func _finish() -> void:
     drop_from=d.frame
     if not scored:
         scored=true
-        if comparison.is_empty() or d.time<comparison[-1]:
-            path.append(d.time)
-            profile.pace[_key]=path
+        path.append(d.time)
+        if d.time<personal_time:profile.pace[_key]=path
+        if not rush:race_link=Mail.link(job.key,stats.stars,path,route.distance,SAMPLE_STEP)
         earnings=profile.record(job,stats)
     rig.brake(true)
     for side in [-1.,1.]:
@@ -403,9 +410,14 @@ func _arrive() -> void:
     if mixer: mixer.play(&"winner",-5.)
     _spark_stage=0
 
+## Accepting a challenge only opts in to this plane. Leave the player's
+## preference for solo trips untouched.
+func showing_rival() -> bool:
+    return not invitation.is_empty() or profile.prefs.ghost
+
 func _pace_marker() -> void:
     if not plane:return
-    if photo or phase!=DRIVING or not profile.prefs.ghost:
+    if photo or phase!=DRIVING or not showing_rival():
         plane.hide()
         return
     plane.fly(route,rival_progress,d.s,d.time,float(profile.prefs.shake))
@@ -499,6 +511,8 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
         PARK:
             if seconds>=ROLLOUT: _park()
         PAID:
+            if rig.id==381 and mixer and last<Dock.CHIME_AT and seconds>=Dock.CHIME_AT:
+                mixer.play(&"chapel",-20.+end.joy*4.)
             if seconds>=1.73 and last<1.73 and mixer and (earnings.opened>=0 or earnings.ending):
                 mixer.play(&"unlock",-7.)
             if launch and mixer:
@@ -537,7 +551,7 @@ func _trace() -> void:
             path.append(d.time)
         best_progress=along
     if not comparison.is_empty():
-        rival_progress=pace_at(comparison,d.time,route.distance) if profile.prefs.ghost else -1.
+        rival_progress=pace_at(comparison,d.time,route.distance) if showing_rival() else -1.
         var index:=mini(comparison.size()-2,int(along/SAMPLE_STEP))
         if index<0: return
         var span:=route.distance-index*SAMPLE_STEP if index==comparison.size()-2 else SAMPLE_STEP

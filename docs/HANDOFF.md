@@ -1,8 +1,32 @@
 # Don’t Drop It! · Development handoff
 
-**1 January 2027** · [Play the web build](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) · [Previous handoff](https://github.com/shahroodazerov-stack/Don-t-Drop-It-/blob/f39ad36314d5ea0c814838d40b38b0f61e8903ce/docs/HANDOFF.md)
+**1 January 2027** · [Play the web build](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) · [Previous handoff](https://github.com/shahroodazerov-stack/Don-t-Drop-It-/blob/24e1cb6d2b87081fa6da97c07f47ae335f643cca/docs/HANDOFF.md)
 
-This pass covers the 56 story deliveries, five House Specials and 187 freight orders in Godot 4.8 stable. The unsigned iPhone project passed archive checks on Linux. The next release decision needs an Xcode build, a device pass and playtests with new players.
+The game is free. This build has 56 story deliveries, five House Specials and 187 freight orders. **Test Shop** is an optional unsigned iOS export. It uses a separate bundle, two local StoreKit products and Google sample ads. The ordinary exports have no checkout or ad network. The test transactions earn nothing.
+
+## Freight and paint
+
+- **Drive the quarry truck.** On Park Fountain (1328) or Mechanical Bull (1376), steer out of a tight turn in Classic. Above walking speed the truck eases off steering that would take it over the verge. Turning back toward the road releases the extra damping. After parking, watch the bull for eight seconds. On Robot Helper (1352) watch for a wave through the monorail doors.
+- **Pass a time to another player.** On the first seven story jobs, any freight order or any House Special, choose **Copy race link**. Open **Total pay** if another button occupies the space. A browser can replay the challenge even with a fresh save. The [invitation](../game/play/race_mail.gd) carries a job, star rating and sixteen splits. Only the new driver's own performance earns rewards.
+- **Print a postcard.** Deliver the daily order on seven different days. A break keeps every [stamp](../game/ui/landmarks.svg) already collected. Open the album, pick a postmark and take a photo on another road.
+- **Try the test store.** Follow [the Xcode instructions](IPHONE.md#test-the-shop). Twelve paints stay free. Rally and Coast add three designs each, with a local US test price of $2.99 per pack. The only ad placement offers 75 extra coins on eligible receipts. Leaving, declining or cancelling always keeps the delivery pay.
+
+## Checks for this build
+
+These are scripted runs on Linux. The input rates describe simulated time. They cannot establish iPhone performance, how many people will return or whether anyone will pay.
+
+| Check | Result |
+|---|---|
+| Driving | 248 jobs × 25 attempts. Full throttle alone never earned three stars. Across 2,976 attempts each, the casual driver made 2,541 deliveries with 1,153 perfect and the practiced driver made 2,868 with 1,980 perfect. |
+| Quarry steering | Identical seeds on two orders at 24, 30, 40, 60, 90 and 120 Hz. Classic improved from 48 to 72 deliveries in 96 attempts, with three stars rising from 34 to 64. Training delivered all 96 with 87 perfect. A wider change was dropped because other routes fell outside their difficulty targets. |
+| Touch interruptions | 493 pauses across all 248 jobs with uneven timing. Classic delivered 241 orders, 172 with three stars. All 46,726 checks passed. |
+| Handoffs | 265 route and vehicle combinations, 25 trucks and 112 sites. All 697,859 dense checks passed, including quarry sightlines, the robot turning on the platform, livestock facing the camera and the bell and bull coming to rest. |
+| Presentation | 248 distinct order requests and 744 distinct replies fit their text boxes. The fleet test covered ten new finishes on both sides of 25 trucks in 500 captures. |
+| Browser | 21 Node tests passed. Chromium opened a 26.05-second challenge from a link and displayed the time gap while driving. Four shader tours covered 438 programs. Software rendering was slow. |
+| Story receipts | Two [scripted campaigns](DEVELOPMENT.md#test-the-shop-and-postcards) each earned the same stars and 64 prizes. Skipping all 38 offers left 64,726 coins. Accepting every offer triggered the cooldown and earned 16 tips, leaving 65,926 coins. Responses were instantaneous. No video played. |
+| Store | The [Swift and Godot test](DEVELOPMENT.md#test-the-shop-and-postcards) simulated a purchase, loss of ownership and a single earned reward. It checked the saved balance, acknowledgements and per-launch counts. No Apple payment sheet or Google ad ran in the Linux tests. |
+
+Before using the iOS build for a player study, compile and sign it in Xcode. Check the actual consent, cancellation, reward, restore and refund flows on hardware. Compare eligible receipts with first taps using the [test report](IPHONE.md#read-a-test-run). Keep scripted and human sessions separate. Two one-time packs eventually run out of buyers in a fixed audience.
 
 ## Four trips to try
 
@@ -20,7 +44,7 @@ This pass covers the 56 story deliveries, five House Specials and 187 freight or
 | Presentation | [Station camera](../game/play/station_view.gd), [actors](../game/play/actor.gd), [scenery](../game/play/scenery.gd), [interface](../game/ui/interface.gd). Preserve the photographed subject independently of the space reserved for the receipt. Keep touch targets clear of the device cutout. |
 | Delivery and builds | [Development guide](DEVELOPMENT.md), [iPhone guide](IPHONE.md), [web packer](../authoring/web.py). The existing Pages workflow builds on changes to the game on main. Use the tracked source and matching export templates to regenerate binaries. |
 
-## What was tested
+## Previous road test (PR 26)
 
 The [development guide](DEVELOPMENT.md) includes commands for repeating the tests with disposable profiles. Results below come from scripted play and rendered captures on Linux.
 
@@ -39,7 +63,7 @@ The [development guide](DEVELOPMENT.md) includes commands for repeating the test
 | Browser | Chromium WebGL reached the cake route, accelerated, steered, paused at 152 m and resumed. The run made 151 pack requests with no duplicates or synchronous fallbacks. The opening pack was 33 MB before the engine download. All 19 Node tests passed. |
 | Packaging | Both Linux and unsigned iOS archives passed verification with 7,137 pack entries, 1,500 models and 131 sound cues. The extracted Linux build passed `release_check.py` through the garage, native window close and save. The iOS launch storyboard uses Center for the 316 × 221 point image. |
 
-## Rendering cost
+## Previous rendering measurements (PR 26)
 
 The comparison used the same camera stops on jobs 0, 16 and 32 at 16%, 34%, 54% and 75% of each route. Each row compares the combined counts for those four frames before and after the tree and vehicle shadow changes. The renderer was Mesa llvmpipe at 844 × 432. Draw calls and primitives measure graphics work. Frame pacing and thermal behaviour need measurement on a phone.
 

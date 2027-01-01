@@ -17,7 +17,7 @@ const Bank:=preload("res://audio/bank.gd")
 const Border:=preload("res://play/print_border.gd")
 const Paper:=preload("res://ui/interface.gd")
 const STEP:=1./60.
-const PAUSED:=["settings","pause","help","photo","confirm","credits","licenses"]
+const PAUSED:=["settings","pause","help","photo","stamps","confirm","credits","licenses"]
 const PLAYING:=["drive","loading","crash","paid"]
 const MODES:=["garage","opening","ticket","jobs","freight","shop","fleet","shelf","collection"]
 const CATEGORIES:=["Any cargo","The big four","Animals","Edible","Furniture","Fragile","Farm",
@@ -112,6 +112,9 @@ var replay:=false
 var rush:=false
 var rush_pay:Dictionary={}
 var real_time:=.0
+const RaceMail:=preload("res://play/race_mail.gd")
+var invitation:={}
+var copying:=false
 
 func _ready() -> void:
     qa="--qa" in OS.get_cmdline_user_args()
@@ -188,6 +191,9 @@ func _boot() -> void:
         2:
             profile=Profile.new(depot,"" if qa else Profile.FILE)
             profile.read()
+            if OS.has_feature("web"):
+                invitation=RaceMail.read(str(JavaScriptBridge.get_interface("window").location.hash),board)
+            if not qa:profile.counter.connect_phone()
             bindings=Bindings.new(profile)
             _settings()
             order_id=profile.selected if board.all.has(profile.selected) and profile.available(board.all[profile.selected]) else profile.next_order()
@@ -271,7 +277,7 @@ func problem(message:String) -> void:
 
 func screen(key:String,primary:="") -> void:
     var prev:=view
-    if prev in ["album","print"] and key not in ["album","print"]:album.release()
+    if prev in ["album","print"] and key not in ["album","print","stamps"]:album.release()
     view=key
     if key=="packing":_cover()
     elif prev=="packing" or prev=="splash":get_viewport().disable_3d=original_3d_disabled
@@ -290,6 +296,8 @@ func screen(key:String,primary:="") -> void:
     hide_ui=false
     typing=false
     ui.visible=true
+    if key=="paid" and prev!="photo" and prev!="paid":
+        profile.counter.delivered(real_time)
     if key!=prev:Input.set_default_cursor_shape(Input.CURSOR_ARROW)
     mix.paused=key in PAUSED and journey!=null
     if bindings:
@@ -456,6 +464,8 @@ func start_route() -> void:
     add_child(journey)
     profile.goal_fees=0
     journey.ticket(profile,current_order,spec,mix)
+    if ticket_from=="race" and invitation.get("id",-1)==current_order.key:
+        journey.invitation=invitation
     journey.event_sent.connect(_event)
     journey.changed.connect(_state)
     mix.varied(&"close",-7.)
@@ -655,6 +665,22 @@ func _process(dt:float) -> void:
     if phone_upright and journey and view in ["drive","loading"]:pause_game()
     var cap:=clampf(dt,.0,.164)
     real_time+=cap
+    if copying:
+        var mail:=JavaScriptBridge.get_interface("CourierMail")
+        if mail and not mail.pending:
+            copying=false
+            if mail.copied and view=="paid":ui.notice("Race link copied")
+    if profile and profile.counter.directory and (profile.counter.busy or view not in ["drive","loading","packing"]):
+        var shop:=profile.counter
+        var watching:=shop.busy=="ad"
+        shop.poll(cap,profile,real_time)
+        if watching and not shop.busy:mix.paused=view in PAUSED and journey!=null
+        if shop.changed:
+            shop.changed=false
+            if view=="garage" and barn:barn.rebuild(profile.build)
+        if shop.notice and view not in ["drive","loading","packing","splash","photo"]:
+            ui.notice(shop.notice)
+            shop.notice=""
     timestamp+=cap
     if view=="splash":
         _boot()

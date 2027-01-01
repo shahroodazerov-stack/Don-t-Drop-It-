@@ -103,6 +103,17 @@ func _init() -> void:
     rig.width=4.57
     lens.chase(d,rig,0.,false,true)
     expect(lens.position.y>eye+1.8,"Look over the quarry bed")
+    var trailer:=Rig.new()
+    trailer.front=4.384
+    trailer.rear=-14.556
+    trailer.width=7.113
+    trailer.handmade=true
+    for h in [3.637,3.794]:
+        trailer.height=h
+        lens.chase(d,trailer,.0,false,true)
+        var bumper:=lens.transform.affine_inverse()*d.frame*Vector3(.0,.2,trailer.rear)
+        expect(.5+.5*bumper.y/bumper.z/tan(deg_to_rad(.5*lens.fov))<.95,"Lowboy under home indicator")
+    trailer.free()
     lens.free()
     rig.width=2.1
     for amount:float in [5.,-9.]:

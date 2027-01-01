@@ -232,6 +232,16 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
             for fish in dock.fish:check(item.is_ancestor_of(fish),"fish aboard")
         _framing(dock,d,rig,1.,4.35)
         _framing(dock,d,rig,1.,22.1)
+        if rig.id in [376,381]:
+            _ride(dock,rig)
+        if dock.platform_robot():
+            _platform(dock,d,rig)
+        if rig.vehicle_id==23 and dock._kind in ["yard","fitted"]:
+            _quarry(dock,d,rig)
+        if dock._kind=="pasture":
+            var face:=dock.item.global_basis.z.normalized()
+            var eye:=view.subject.direction_to(camera.position)
+            check(face.dot(eye)>.36,"livestock facing away from the print")
         if d.job.key==55:
             var stack := dock.model.find_child("LaunchStack",true,false) as Node3D
             check(is_instance_valid(stack),"launch actor")
@@ -270,6 +280,49 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
             check(pad.cradle.visible and pad.stage.visible and pad.stage.transform.is_equal_approx(Transform3D.IDENTITY),"rewound")
             check(_near(inv*item.global_transform,poses[count]),"launch lost freight")
             _flight_path(dock)
+
+func _ride(stop:Dock,rig:Rig) -> void:
+    var part:=stop.item.find_child("Bull" if rig.id==376 else "Bell",true,false) as Node3D
+    var foot:=stop.item.global_transform
+    for score in [1,2,3]:
+        stop.joy=score
+        stop.settled(.0,1.)
+        var rest:=part.global_transform
+        stop.settled(.5,1.)
+        var moving:=part.global_transform
+        check(not _near(moving,rest),"still at first beat")
+        stop.settled(8.,1.)
+        var end:=part.global_transform
+        stop.settled(14.,1.)
+        check(_near(end,part.global_transform),"mechanism failed to stop")
+        stop.settled(.5,1.)
+        check(_near(moving,part.global_transform),"animation drift")
+        check(_near(foot,stop.item.global_transform),"base moves on the boards")
+
+func _platform(stop:Dock,d:Drive,rig:Rig) -> void:
+    var bot:=stop.item
+    var arm:=bot.find_child("Arm_R",true,false) as Node3D
+    var rest:=arm.transform
+    var foot:=bot.global_transform*stop._base
+    for time in [.0,.32,.8,1.01,1.4,2.3,4.35,13.8]:
+        stop.settled(time,1.)
+        _framing(stop,d,rig,1.,time)
+        check((bot.global_transform*stop._base).distance_to(foot)<.001,"robot slides on the platform")
+        check(view.subject.distance_to(camera.position)<5.,"passenger too far away to see")
+        if time>1.:
+            check(bot.global_basis.z.dot(bot.global_position.direction_to(camera.position))>.82,"passenger facing away")
+        if time==1.01:check(not _near(rest,arm.transform),"missed wave")
+    stop.settled(.0,1.)
+    check(_near(rest,arm.transform) and _near(bot.transform,stop._unloaded),"platform rewind")
+
+func _quarry(stop:Dock,d:Drive,rig:Rig) -> void:
+    # Screen bounds alone cannot detect the yellow tailgate in front of the people.
+    var bed:=AABB(Vector3(-2.285,.78,-3.97),Vector3(4.57,3.14,5.4))
+    for time in [.0,4.95,14.86]:
+        _framing(stop,d,rig,1.,time)
+        var eye:=rig.to_local(camera.position)
+        for point in [view.get_box(stop).get_center(),stop.greeters.hero.global_position+Vector3.UP*1.48,stop.greeters.host.global_position+Vector3.UP*1.48]:
+            check(bed.intersects_segment(eye,rig.to_local(point))==null,"quarry bed in front of subject")
 
 func _flight_path(stop:Dock) -> void:
     var pad:=stop.final_pad

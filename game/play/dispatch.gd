@@ -168,8 +168,7 @@ func _init(library, garage) -> void:
         var dispatch := _new(1000+id, zone, id, vehicle, receiver, person, rank, label(id), "", "freight")
         if dispatch.origin == receiver:
             dispatch.origin = 547 if receiver != 547 else 550
-        var asks: Array = Twist.ASKS[dispatch.twist]
-        dispatch.note = asks[int(dispatch.key)%asks.size()]
+        dispatch.note = Twist.Freight.NOTES[id][0]
         extra.append(dispatch)
 
 func label(id: int) -> String:

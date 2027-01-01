@@ -121,7 +121,12 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         # far lip, keeping the same aim on the load. Tunnel limits below
         # still apply, and the launch rig has its own lane framing.
         if not (d.twist and d.twist.wide_fuse):
-            elevation+=2.15*smoothstep(2.98,4.57,width)
+            var wide:=smoothstep(2.98,4.57,width)
+            elevation+=2.15*wide
+            # A flat load on the long lowboy brings the camera in too
+            # close. Leave room for its tail until the speed lens opens.
+            var tail:=wide*smoothstep(10.,14.,behind)*(1.-smoothstep(.02,.79,speed))
+            back+=tail*maxf(.0,8.5-height*1.92)
     if d.twist and d.twist.wide_fuse and not reverse:
         # Keep the launch lane in view over a long deck. The shallow
         # chase angle hides a cooling pool directly behind the rocket.

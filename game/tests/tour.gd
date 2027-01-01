@@ -23,6 +23,11 @@ func _ready() -> void:
         for job in 4:game.profile.scores[district*8+job]={"stars":1,"runs":1,"time":999.,"best":.8,"stamps":0}
     game.home()
     await frames(3)
+    # Let the factory opening finish first. The workshop shader is a
+    # background compile, ready when a driver tries their first respray.
+    game.profile.build.paint=9
+    game.barn.rebuild(game.profile.build)
+    await frames(3)
     for key in plan.slice(1):await visit(int(key))
     print("TOUR done")
 
