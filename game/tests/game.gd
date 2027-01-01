@@ -13,6 +13,9 @@ var errors:=0
 var checks:=0
 var renderer:=false
 var interval:=.05
+var offers:=false
+var claims:=0
+var shown:=0
 
 func _initialize() -> void:
     call_deferred("run")
@@ -277,6 +280,30 @@ class Hand extends "res://tests/player.gd":
         super(d,dt)
         grip=fire
 
+# Run once ignoring every offer and again with an instant mock video response.
+# Both paths still need the normal receipt controls and the original awards.
+func check_offer(id:int,pay:Dictionary) -> void:
+    await draw()
+    var shop=game.profile.counter
+    var visible:bool="ad_tip" in game.ui.buttons
+    var expected:bool=shop.offered and id>=8 and id<55 and not pay.daily and not pay.rank_bonus and pay.opened<0 and pay.prizes.size()<=1
+    expect(visible==expected,"offer on story job "+str(id))
+    expect("next" in game.ui.buttons and "retry" in game.ui.buttons and "home" in game.ui.buttons,"receipt choices")
+    if not visible:return
+    shown+=1
+    print("Offer on job ",id)
+    if "claim" not in args:return
+    var before:=game.profile.coins
+    game.command("ad_tip")
+    if not expect(shop.busy=="ad","start on tap"):return
+    var reply:={"sequence":id+1,"prices":{},"owned":[],"ads":true,"done":shop.serial,
+        "result":"earned","reward":"tip-"+str(id)}
+    if not expect(shop._publish("state",JSON.stringify(reply)),"mock reward"):return
+    advance(1.1)
+    await draw()
+    claims+=1
+    expect(game.profile.coins==before+75 and "ad_tip" not in game.ui.buttons,"one tip")
+
 func complete(id:int) -> void:
     var key_tag:="%03d"%id
     if not expect(game.profile.available(game.board.all[id]),"unlocked "+key_tag):return
@@ -351,6 +378,7 @@ func complete(id:int) -> void:
         expect(not pad.stage.visible and not pad.stack.visible and pad.pilot!=null,"home safe")
     expect(j.end.item==cargo and j.end.is_ancestor_of(cargo),"original load")
     expect(game.view=="paid" and game.profile.scores[id].runs==runs+1,"receipt")
+    if offers:await check_offer(id,j.earnings)
     var balance:=game.profile.coins
     game.command("photo")
     advance(.3)
@@ -376,6 +404,10 @@ func run() -> void:
     renderer=DisplayServer.get_name()!="headless"
     if args.size()>1:prefix=args[1]
     if "fast" in args:interval=.15
+    offers="offers" in args and "career" in args
+    if offers and not renderer:
+        root.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_IGNORE
+        root.content_scale_size=Vector2i(1730,800)
     game=Entry.instantiate()
     root.add_child(game)
     game.set_process(false)
@@ -391,6 +423,12 @@ func run() -> void:
     if "debug" in args:game.ui.debug=true
     if "routes" not in args:await check_inputs()
     else:game.home()
+    if offers:
+        var shop=game.profile.counter
+        shop.directory=ProjectSettings.globalize_path("user://study-"+str(OS.get_process_id()))
+        DirAccess.make_dir_recursive_absolute(shop.directory)
+        shop.active=true
+        shop.ads=true
     var list:=[0]
     if "career" in args:list=range(56)
     elif "routes" in args:
@@ -406,6 +444,11 @@ func run() -> void:
     if "career" in args:
         expect(game.profile.finished and game.profile.count()==56,"every district")
         expect(game.profile.prizes.size()>=64,"keepsakes") # the last one wants more stars than one pass earns
+    if offers:
+        var counts=game.profile.counter.counts
+        expect(counts.deliveries==56 and counts.adOffers==shown and shown>0,"count visible offers")
+        expect(counts.adFirstTaps==claims and claims==(shown if "claim" in args else 0),"count first taps")
+        print("Session ",counts)
     print("Game integration ",checks," checks, ",images," frames, ",errors," failures.")
     game.mix.stop_all()
     game.free()

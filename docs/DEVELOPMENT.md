@@ -161,6 +161,13 @@ With Swift installed, run this from the repository root. It starts a Godot proce
 cat authoring/ios/Counter.swift authoring/ios/check.swift | GODOT="$(command -v "$GODOT")" swift -
 ```
 
+To see how often an optional video would appear, finish the story twice with a mock shop. The first driver ignores every offer. The second accepts each one and gets an instant response. The delivery controls must stay available either way. Compare the final wallets, prizes and session counts. The difference in coins should equal 75 times the number of accepted offers.
+
+```sh
+"$GODOT" --headless --path game -s res://tests/game.gd -- --qa - career fast offers
+"$GODOT" --headless --path game -s res://tests/game.gd -- --qa - career fast offers claim
+```
+
 Run the following with a display to check both sides of every truck, the stamp book, the purchase and reward screens, and a race with a known time. Each test uses a temporary profile.
 
 ```sh
