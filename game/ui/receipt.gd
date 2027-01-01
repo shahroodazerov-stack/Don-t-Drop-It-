@@ -2,6 +2,12 @@
 ## for photos, with the same Next and instant retry actions on every route.
 extends "res://ui/twist.gd"
 
+var itemized:=false
+
+func new_sheet(key:String,primary:="") -> void:
+    itemized=false
+    super(key,primary)
+
 ## Goal fees and rank pay are banked outside the price of the job.
 func _take_home(pay:Dictionary) -> int:
     return int(pay.cash)+int(pay.goal_bonus)+int(pay.rank_bonus)
@@ -83,9 +89,16 @@ func _receipt_stars(t:Rules,count:int,p:Vector2,motion:float) -> void:
 func _receipt_value(p:Vector2,label:String,value:String,record:bool,hint:="") -> void:
     text_at(label,p-Vector2(0.,29.),22,UMBER,.5,180.,true)
     text_at(value,p+Vector2(0.,8.),37,TARMAC,.5,184.)
-    if record:
-        text_at("New best!",p+Vector2(0.,45.),23,PINE,.5,175.)
-    elif hint:text_at(hint,p+Vector2(0.,45.),22,UMBER,.5,177.)
+    if hint:text_at(hint,p+Vector2(0.,45.),22,PINE if record else UMBER,.5,177.)
+
+func _time_note(previous:float,current:float) -> String:
+    if not is_finite(previous):return ""
+    var gain:=previous-current
+    if gain>.0:
+        if gain<.01:return "New best!"
+        return "%.2f s faster"%gain
+    if gain==.0:return "Matched best"
+    return "Best  "+race_time(previous)
 
 ## Choosing a just-won trophy equips it immediately without closing the
 ## receipt. A delivery can earn one job award and one lifetime star award.
@@ -174,21 +187,72 @@ func _extras(purse:Dictionary) -> void:
         var y:=285. if purse.prizes and purse.rank_bonus>0 else 152.
         badge(Vector2(p.x+186.,y),Board.REGIONS[purse.opened]+" is open","flag",372.,PINE,IVORY,25)
 
-func _receipt_total(purse:Dictionary,center:Vector2,motion:float) -> void:
+func _pay_lines(purse:Dictionary) -> Dictionary:
+    var rows:={"Delivery fee" if purse.first else "Repeat fee":purse.fee}
+    if purse.stars_pay:rows["New stars"]=purse.stars_pay
+    rows["Tip x%.1f"%purse.rate if purse.rate>1. else "Tip"]=purse.gratuity
+    if purse.crew:rows["Road crew"]=purse.crew
+    if purse.daily:rows["Daily delivery"]=purse.daily
+    if purse.goal_bonus:rows["Goals"]=purse.goal_bonus
+    if purse.rank_bonus:rows["Promotion"]=purse.rank_bonus
+    return rows
+
+func _breakdown(p:Vector2,purse:Dictionary) -> void:
+    var rows:=_pay_lines(purse)
+    var step:=minf(54.,298./rows.size())
+    var y:=p.y+292.-step*(rows.size()-1)*.5
+    dash(p+Vector2(-196.,122.),p+Vector2(196.,122.),CRUST,2.8,7.)
+    for key:String in rows:
+        text_at(key,Vector2(p.x-181.,y),27,COCOA,.0,227.)
+        text_at(number(rows[key]),Vector2(p.x+181.,y),28,TARMAC,1.,127.)
+        y+=step
+    dash(p+Vector2(-196.,457.),p+Vector2(196.,457.),CRUST,2.8,7.)
+
+func _bonus_note(purse:Dictionary) -> String:
     var bonuses:=PackedStringArray()
     if purse.goal_bonus:bonuses.append("Goals +%d"%purse.goal_bonus)
     if purse.rank_bonus:bonuses.append("Rank +%d"%purse.rank_bonus)
     if purse.daily:bonuses.append("Daily +%d"%purse.daily)
+    if purse.crew:bonuses.append("Crew +%d"%purse.crew)
+    if bonuses.size()>2:
+        var sum:=int(purse.goal_bonus)+int(purse.rank_bonus)+int(purse.daily)+int(purse.crew)
+        return "%d bonuses  +%s"%[bonuses.size(),number(sum)]
+    return "     ".join(bonuses)
+
+func _receipt_total(purse:Dictionary,center:Vector2,motion:float) -> void:
+    var note:="" if itemized else _bonus_note(purse)
     var p:=center
-    if bonuses:
-        pill(center,Vector2(398.,84.),19.,TARMAC)
-        text_at("     ".join(bonuses),center+Vector2(0.,23.),22,IVORY,.5,371.)
+    var area:=Rect2(center-Vector2(199.,42.),Vector2(398.,84.))
+    var lit:=register("payout",area,"Hide details" if itemized else "See details")
+    selected(area,19.,lit)
+    var fill:=PINE if itemized else TARMAC
+    soft(area,19.,fill)
+    if note:
+        text_at(note,center+Vector2(0.,23.),23,IVORY,.5,371.)
         p.y-=14.
-    else:pill(center,Vector2(398.,69.),19.,TARMAC)
     var bounce:=1.-smoothstep(.0,.22,absf(age-.88))
-    coin(p-Vector2(161.,0.),25.+4.*bounce*motion)
-    text_at("Total pay",p-Vector2(122.,0.),28,IVORY,.0,147.)
-    text_at("+"+number(_take_home(purse)),p+Vector2(175.,0.),39,BUTTER,1.,161.)
+    coin(p-Vector2(163.,0.),23.+4.*bounce*motion)
+    text_at("Total pay",p-Vector2(129.,0.),28,IVORY,.0,137.)
+    text_at("+"+number(_take_home(purse)),p+Vector2(134.,0.),38,BUTTER,1.,122.)
+    symbol("down" if itemized else "up",p+Vector2(165.,0.),17.,IVORY,fill)
+
+func _summary(p:Vector2,t:Rules,result:Dictionary,purse:Dictionary,motion:float) -> void:
+    _receipt_stars(t,result.stars,p+Vector2(0.,167.),motion)
+    var line1:="“"+str(result.line)+"”"
+    paragraph(line1,p+Vector2(0.,309.),390.,23,COCOA,.5,1.17,true,true)
+    dash(p+Vector2(-199.,350.),p+Vector2(199.,350.),CRUST,2.8,7.)
+    line(p+Vector2(0.,373.),p+Vector2(0.,458.),BISCUIT,2.)
+    var old:=int(purse.old_tip)
+    var tipped:bool=not purse.first and result.tip>old
+    var best_tip:="Best  "+number(old) if not purse.first else ""
+    if tipped:best_tip="Best by "+number(result.tip-old)
+    var best_stamp:=_time_note(purse.old_time,result.time)
+    if purse.first and result.finale>0:
+        best_tip="x2 combo  +%s"%number(result.finale)
+        best_stamp="First finish"
+    var row:=p+Vector2(0.,413. if not best_tip else 400.)
+    _receipt_value(row-Vector2(104.,0.),"Tip",number(result.tip),tipped,best_tip)
+    _receipt_value(row+Vector2(104.,0.),"Time",race_time(result.time),purse.best,best_stamp)
 
 func _payment() -> void:
     var t:=_rules()
@@ -205,23 +269,10 @@ func _payment() -> void:
     var top:=cy-332.
     var p:=Vector2(left+225.,top)
     board(Rect2(left,top,450.,664.),28.,FOAM,CRUST,8.)
-    ribbon(p+Vector2(0.,42.),399.,"Delivered!",PINE,39)
+    ribbon(p+Vector2(0.,42.),399.,"Pay slip" if itemized else "Delivered!",PINE,39)
     text_at(j.job.title,p+Vector2(0.,95.),25,UMBER,.5,382.)
-    _receipt_stars(t,result.stars,p+Vector2(0.,167.),motion)
-    var line1:="“"+str(result.line)+"”"
-    paragraph(line1,p+Vector2(0.,309.),390.,23,COCOA,.5,1.17,true,true)
-    dash(p+Vector2(-199.,350.),p+Vector2(199.,350.),CRUST,2.8,7.)
-    line(p+Vector2(0.,373.),p+Vector2(0.,458.),BISCUIT,2.)
-    var old:=int(purse.old_tip)
-    var best_time:float=host.profile.scores[int(j.job.key)].time
-    var best_tip:="Best  "+number(old) if not purse.first else ""
-    var best_stamp:="Best  "+timer(best_time,true) if not purse.first else ""
-    if purse.first and result.finale>0:
-        best_tip="x2 combo  +%s"%number(result.finale)
-        best_stamp="First finish"
-    var row:=p+Vector2(0.,413. if not best_tip else 400.)
-    _receipt_value(row-Vector2(104.,0.),"Tip",number(result.tip),not purse.first and result.tip>old,best_tip)
-    _receipt_value(row+Vector2(104.,0.),"Time",timer(result.time,true),purse.best,best_stamp)
+    if itemized:_breakdown(p,purse)
+    else:_summary(p,t,result,purse,motion)
     _receipt_total(purse,p+Vector2(0.,510.),motion)
     var label:="Next job"
     if int(j.job.key)==55:label="Credits"

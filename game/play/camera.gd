@@ -117,6 +117,11 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         aim+=.74*compact*smoothstep(.03,.92,speed)
         aperture+=3.4
         back+=.45
+        # The quarry bed can fill the entire bend. Lift the eye over its
+        # far lip, keeping the same aim on the load. Tunnel limits below
+        # still apply, and the launch rig has its own lane framing.
+        if not (d.twist and d.twist.wide_fuse):
+            elevation+=2.15*smoothstep(2.98,4.57,width)
     if d.twist and d.twist.wide_fuse and not reverse:
         # Keep the launch lane in view over a long deck. The shallow
         # chase angle hides a cooling pool directly behind the rocket.

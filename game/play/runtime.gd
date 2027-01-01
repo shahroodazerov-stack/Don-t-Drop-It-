@@ -54,6 +54,8 @@ var route:Course
 var expected:=0
 var can_switch:=false
 var load_ratio:=.0
+var route_pack:JavaScriptObject
+var packing_start:=.0
 var ticket_from:="garage"
 var bench_from:="garage"
 var stack:=[]
@@ -149,6 +151,9 @@ func _clear_frame() -> void:
 
 func _boot_options() -> void:
     touch_mode=DisplayServer.is_touchscreen_available() and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+    if OS.has_feature("web") and not touch_mode:
+        var browser:=JavaScriptBridge.get_interface("window")
+        if browser:touch_mode=browser.matchMedia("(pointer: coarse)").matches
     var prefs:=ConfigFile.new()
     if qa or prefs.load(Profile.FILE)!=OK:return
     for bus:StringName in Mixer.FADERS:
@@ -439,6 +444,10 @@ func start_route() -> void:
     if not replay:db.trim()
     hold_step=.0
     ready_to_drive=replay
+    route_pack=null
+    packing_start=.0
+    if OS.has_feature("web") and current_order.key==0 and not replay:
+        route_pack=JavaScriptBridge.get_interface("DeliveryPack")
     load_ratio=.027
     screen("packing")
     journey=next
@@ -456,6 +465,13 @@ func _loading() -> void:
     if not ready_to_drive:
         ready_to_drive=true
         return
+    if route_pack:
+        var part:float=route_pack.cakeProgress()
+        if part<1.:
+            packing_start=.69
+            load_ratio=lerpf(.027,packing_start,part)
+            return
+        route_pack=null
     if journey.ready_stage<5:
         if not journey.prepare():
             problem("Couldn’t assemble this route. The job is still on the board.")
@@ -463,7 +479,7 @@ func _loading() -> void:
         # On a repeat, retain the models until the new truck and stops
         # have claimed them. The cache still enforces its hard limit.
         if replay and journey.ready_stage==5:db.trim()
-        load_ratio=clampf(journey.ready_stage*.196+.018,0.,1.)
+        load_ratio=lerpf(packing_start,1.,clampf(journey.ready_stage*.196+.018,0.,1.))
         return
     if _reading(.18 if replay else .58):return
     sharpness.start(get_viewport(),int(profile.prefs.graphics))

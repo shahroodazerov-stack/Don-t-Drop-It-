@@ -371,3 +371,8 @@ func timer(value:float,ms:=false) -> String:
     var result:="%d:%02d"%[floori(seconds/60.),floori(fmod(seconds,60.))]
     if ms:result+=".%d"%floori(fmod(seconds*10.,10.))
     return result
+
+## Use the same precision on the receipt and on the next starting line.
+func race_time(seconds:float) -> String:
+    var ticks:=roundi(maxf(.0,seconds)*100.)
+    return "%d:%02d.%02d"%[floori(ticks/6000.),floori(ticks/100.)%60,ticks%100]

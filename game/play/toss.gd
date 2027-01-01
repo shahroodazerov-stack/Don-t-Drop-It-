@@ -17,6 +17,7 @@ const CATCH:=1.
 const DOWN:=2.44
 const STOMP:=1.60 ## heavy pickup: both boots on the end of the boardwalk
 var people:Greeters
+var open_corner:=false
 var a:=Vector3.ZERO ## under the load on the truck
 var b:=Vector3.ZERO ## under the load on the deck
 var truck:=Basis.IDENTITY
@@ -107,10 +108,13 @@ func _host(load:Vector3,clip:String,mood:String,up:=0.) -> void:
         var line:=maxf(absf(b.x)-half-.19,people.kerb+.42)
         from=Vector3(-people.side*line,.0,b.z+near+.97)
     host.hop=.35*sin(up*PI)
-    host.position=from.lerp(Vector3(rest.x-people.side*.1,feet,b.z+near+.42),up)+Vector3.UP*host.hop
+    # A tall delivery hides somebody celebrating behind the far end.
+    # On the open boards land the hop on the corner facing the camera.
+    var corner:=from.x if open_corner else rest.x-people.side*.1
+    host.position=from.lerp(Vector3(corner,feet,b.z+near+.42),up)+Vector3.UP*host.hop
     var way:Vector3=load-host.position
     # Watching the load, but never with their back to you.
-    host.rotation.y=lerp_angle(atan2(way.x,way.z),_viewer(),.45)
+    host.rotation.y=lerp_angle(atan2(way.x,way.z),_viewer(),.45+.36*up if open_corner else .45)
     host.play(clip,.14)
     host.mood=mood
 

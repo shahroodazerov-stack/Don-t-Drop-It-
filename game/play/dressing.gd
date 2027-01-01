@@ -1033,6 +1033,18 @@ func _scatter() -> void:
             piece.visibility_range_end_margin=3.41
             if not quality or (id>=775 and id<=800) or id==831:
                 piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            elif id in Scenery.LAST_BRANCH and templates[id].size()==1:
+                # A leafy crown can otherwise be submitted three times
+                # (colour and two sun cascades). Cast its distant silhouette
+                # at full size. The visible tree still bends in the wind.
+                var profile:=scenery.get_shape(id)
+                if profile:
+                    piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+                    var shadow:=Scenery.batch([profile,Transform3D.IDENTITY],poses)
+                    shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+                    shadow.visibility_range_end=piece.visibility_range_end
+                    shadow.visibility_range_end_margin=piece.visibility_range_end_margin
+                    add_child(shadow)
             add_child(piece)
     templates.clear()
     pots.clear()

@@ -37,6 +37,8 @@ func _input(event:InputEvent) -> void:
         elif touch_owner<0:_move(p)
     elif event is InputEventScreenTouch:
         touch_active=true
+        if view=="drive" and event.pressed and ui.drive_buttons.is_empty():
+            ui.layout_pedals()
         _touch(event.index,ui.to_page(event.position),event.pressed,event.canceled)
     elif event is InputEventScreenDrag:
         var p:Vector2=ui.to_page(event.position)

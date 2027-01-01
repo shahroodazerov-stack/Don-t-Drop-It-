@@ -111,7 +111,7 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     add_child(skybox)
     add_child(sun)
     sun.light_color=Color("94b9ff") if dark else (Color("ffd2a0") if sunset else Color("ffe9c8"))
-    sun.light_energy=.232 if dark else (.155 if storm else (.341 if inside else .46))
+    sun.light_energy=.296 if dark else (.155 if storm else (.341 if inside else .46))
     sun.light_specular=.62
     sun.shadow_bias=.023
     sun.shadow_normal_bias=.489
@@ -119,7 +119,9 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     sun.position=sunlight*50.
     sun.basis=Basis.looking_at(-sunlight)
     add_child(fill)
-    fill.light_energy=.054 if dark else (.168 if inside else .091)
+    # Keep the blue sky and distant ridges dark. A warmer bounce separates
+    # the freight and the near side of the road from the moonlit trees.
+    fill.light_energy=.112 if dark else (.168 if inside else .091)
     fill.light_color=Color("efc0d5") if dark else (Color("d9e9ff") if sunset else Color("fff3dc"))
     fill.light_specular=.32
     fill.basis=Basis.looking_at(Vector3(sunlight.x,-.51,sunlight.z).normalized())

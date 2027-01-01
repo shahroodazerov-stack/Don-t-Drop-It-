@@ -69,8 +69,10 @@ test_game collection
 test_game stress
 test_game feel
 test_game handling
+test_game aquarium
 test_game camera
 test_game thumbs --qa
+test_game touch_routes --qa
 test_game handmade
 test_game handmade career
 test_game handmade freight
@@ -89,13 +91,26 @@ node --test authoring/web/pack.test.cjs authoring/web/shaders.test.cjs
 "$GODOT" --path game -s res://tests/render_cost.gd -- --qa "$PWD/build/reports/cost" 0,16,32 0,1,2 capture
 ```
 
+`touch_routes` sends two simulated fingers through 13 deliveries, rotating between 24, 30, 40 and 60 Hz. It checks inputs, progress and the wallet. It reports spills separately. The rates control simulation steps and do not measure device performance. To repeat difficult routes, keep the same job IDs, seed count and rates across assist settings.
+
+```sh
+test_game touch_routes --qa all
+test_game touch_routes --qa all 60 classic
+test_game touch_routes --qa all 60 training
+test_game touch_routes --qa all uneven
+test_game touch_routes --qa 1376 24,30,40,60,90,120 classic 8
+test_game touch_routes --qa 1376 24,30,40,60,90,120 training 8
+```
+
+Replace `all` with a list such as `0,1257,1360` for a shorter run. The `uneven` test alternates between 30, 60 and 90 Hz with a 130 ms hitch every 271 frames. At 23% and 73% of the route it waits for an active touch, pauses, releases both thumbs and resumes. It checks that time and distance stayed fixed during the pause and neither finger still holds a control.
+
 `cake` follows the character's skinned fingers and cap at four refresh rates and checks the camera inside the wedding tent. `dock dense` seeks through the pickup and arrival animations, including trailer and doorway clearances. `prints` checks the camera and album. With a rendering display it also writes and compares PNGs. Use a disposable profile and leave the actual player’s save directory alone.
 
 `rematch` checks repeated wins, a pause restart, a spill and a change in detail. On an immediate retry, only a matching landscape and route can carry over. Never carry over payments, pickups or the active truck. `replies` checks every receipt against the available type width. `portraits` checks the camera before and after opening Photo mode at the destination, including the couple, cake toppers and launch crew. `pinch` checks zoom and release order when a second contact joins a drag.
 
-`handling` checks brake taps, both slide rewards, jump lines and landings, the opening assist, recovery, fish catches, cooling pools and chases. `camera` checks that the driver can see each cooling pool on both rocket routes with 1.3 seconds left to turn. `thumbs` sends simultaneous touch events through the running game, including drags, cancelled contacts, page swipes and taps shorter than a frame. For a physical phone check, hold Go, sweep the steering pad, pause with both thumbs down and resume with neither pressed. The truck should coast with both arrows and both pedals released.
+`aquarium` checks all three fish on the Bluebell, Lowboy and two trailers at every jump marker, including off-target landings. `handling` checks brake taps, both slide rewards, jump lines and landings, the opening assist, recovery, fish catches, cooling pools and chases. `camera` checks that the driver can see each cooling pool on both rocket routes with 1.3 seconds left to turn. `thumbs` sends simultaneous touch events through the running game, including drags, cancelled contacts, page swipes and taps shorter than a frame. For a physical phone check, hold Go, sweep the steering pad, pause with both thumbs down and resume with neither pressed. The truck should coast with both arrows and both pedals released.
 
-`handmade` covers the first story delivery and the five special orders. Add `career` for all 56 story orders or `freight` for the 187 repeatable orders. Each route gets one run at full throttle with no steering, 12 casual runs and 12 sharp runs. At least four casual drivers must finish. On standard-width roads, at most nine casual drivers and at least three sharp drivers must save every piece. Only jobs listed in `LEAD_FOOT` can pass with a perfect full-gas run.
+`handmade` covers the first story delivery and the five special orders. Add `career` for all 56 story orders or `freight` for the 187 repeatable orders. Each route gets one run at full throttle with no steering, 12 casual runs and 12 sharp runs. At least four casual drivers must finish. On standard-width roads, at most nine casual drivers and at least three sharp drivers must save every piece. A perfect full-throttle run with no steering fails the test on every route, including the forklift job.
 
 `level` estimates the difficulty values in [levels](../game/play/levels.gd). Check the affected orders again after changing `Balance.FEEL`, a route or a rule. To isolate one order, run `test_game handmade 4`. For a group, use `test_game handmade 16,3000,1303`.
 
@@ -143,7 +158,7 @@ python authoring/web.py build/Web
 python -m http.server --directory build/Web
 ```
 
-[web.py](../authoring/web.py) splits the pack into 512 KiB parts. [pack.js](../authoring/web/pack.js) fetches the opening resources first. It reads ahead up to 48 parts on a touchscreen, 96 on desktop or eight when the browser requests data savings. Hiding the tab stops new background requests. See the docstring in `web.py` to regenerate [the resource order](../authoring/web/first.txt) after changing the title or the order of deliveries.
+[web.py](../authoring/web.py) splits the pack into 512 KiB parts. [pack.js](../authoring/web/pack.js) fetches the opening resources first. It reads ahead up to 48 parts on a touchscreen, 96 on desktop or eight when the browser requests data savings. Starting the wedding delivery requests the rest of the first route in four parallel transfers at a time. The packing screen counts outstanding parts, including gaps left by out-of-order reads. A failed part falls back to an on-demand read. The timeout needs 120 browser timer callbacks of at least 100 ms each with no progress. A WebGL frame can arrive while network callbacks are still waiting, so counting rendered frames alone can release a half-loaded route. Hiding the tab stops new background requests. See the docstring in `web.py` to regenerate [the resource order](../authoring/web/first.txt) after changing the title or the order of deliveries.
 
 [shaders.js](../authoring/web/shaders.js) prepares the title programs from [shaders.json](../authoring/web/shaders.json) during the download and starts the rest in idle time. Unlisted programs compile on demand. To refresh the list after changing materials, shaders or the engine, install Playwright for Node with Chromium and run the tour. Set `CHROMIUM` to use an existing Chromium executable.
 
@@ -151,7 +166,7 @@ python -m http.server --directory build/Web
 python authoring/shaders.py "$GODOT"
 ```
 
-[sharpness.gd](../game/play/sharpness.gd) lowers the resolution of the 3D view, never of the interface, while a computer cannot keep up. `render_cost` prints the draw calls and triangles of a job. Check both after adding scenery. Browser draw calls take processor time even on fast graphics hardware.
+[sharpness.gd](../game/play/sharpness.gd) lowers the resolution of the 3D view, never of the interface, while a computer cannot keep up. `render_cost` prints draw calls and rendered primitives for a job. Check both after adding scenery. Browser draw calls take processor time even on fast graphics hardware.
 
 ## Capture the gameplay reel
 

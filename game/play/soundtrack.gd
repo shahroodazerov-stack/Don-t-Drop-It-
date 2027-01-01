@@ -174,7 +174,7 @@ func event(key:String,data) -> void:
             say("Maple stirs" if kind=="bear" else "Restless cargo",2)
         "haunt","calm":
             bus.varied(&"creak" if key=="haunt" else &"ding",-6.,.13)
-            say("Chest rattling" if key=="haunt" else "All quiet")
+            say("Load rattling" if key=="haunt" else "All quiet")
         "checkpoint": bus.play(&"stamp",-5.)
         "edge": bus.varied(&"scrape",-10.,.073,.51)
         "gate","collision":

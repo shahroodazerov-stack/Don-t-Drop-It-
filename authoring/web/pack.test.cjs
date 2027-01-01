@@ -126,3 +126,104 @@ test('repeated short foreground reads stop and offer a reload', async () => {
 	assert.match(warning, /reload/);
 	assert.equal(pack.parts.has(6), false);
 });
+
+test('a later read cannot release a route with outstanding requests', async () => {
+	const { pack, start, requests } = game();
+	pack.ahead = 1;
+	await start();
+	pack.index.cake = 6;
+	assert.equal(pack.cakeProgress(), 0);
+	assert.equal(requests.length, 4);
+	pack.part(5);
+	requests[3][1]([1, 2, 3, 4]);
+	await new Promise(setImmediate);
+	assert.equal(pack.cakeProgress(), .4);
+	for (const [, finish] of requests.slice(0, 3)) finish([1, 2, 3, 4]);
+	await new Promise(setImmediate);
+	assert.equal(pack.cakeProgress(), 1);
+	assert.equal(requests.filter(([url]) => url === 'pack/5.bin').length, 0);
+});
+
+// Run scheduled browser tasks independently of frames submitted by the game.
+function browserTurn(context) {
+	const tasks = [];
+	context.setTimeout = (callback, duration) => {
+		assert.equal(duration, 100);
+		tasks.push(callback);
+	};
+	return () => {
+		assert.equal(tasks.length, 1);
+		tasks.shift()();
+	};
+}
+
+test('a damaged part can retry on demand and a stalled transfer cannot trap the player', async () => {
+	const { pack, context, start, requests, received } = game();
+	await start();
+	const turn = browserTurn(context);
+	pack.index.cake = 3;
+	assert.equal(pack.cakeProgress(), 0);
+	requests[0][1]([1]);
+	await new Promise(setImmediate);
+	for (let i = 0; i < 120; i++) {
+		assert.equal(pack.cakeProgress(), .5);
+		turn();
+	}
+	assert.equal(pack.cakeProgress(), 1);
+	pack.part(1);
+	assert.deepEqual(received, ['pack/1.bin']);
+});
+
+test('background tabs and slow draws do not turn pending downloads into synchronous reads', async () => {
+	const { pack, start, context, requests, received } = game();
+	await start();
+	const turn = browserTurn(context);
+	pack.index.cake = 5;
+	assert.equal(pack.cakeProgress(), 0);
+	context.document.hidden = true;
+	turn();
+	assert.equal(pack.idle, 0);
+	for (let i = 0; i < 300; i++) assert.equal(pack.cakeProgress(), 0);
+	context.document.hidden = false;
+	for (let part = 0; part < 4; part++) {
+		// The renderer ran over 240 frames before a fetch callback in Chromium.
+		for (let frame = 0; frame < 600; frame++) assert.equal(pack.cakeProgress(), part / 4);
+		for (let i = 0; i < 100; i++) {
+			assert.equal(pack.cakeProgress(), part / 4);
+			turn();
+		}
+		requests[part][1]([5, 6, 7, 8]);
+		await new Promise(setImmediate);
+	}
+	assert.equal(pack.cakeProgress(), 1);
+	for (let part = 1; part <= 4; part++) pack.part(part);
+	assert.deepEqual(received, []);
+});
+
+test('old manifests and a route larger than memory fall back to ordinary reads', async () => {
+	const { pack, start } = game();
+	await start();
+	assert.equal(pack.cakeProgress(), 1);
+	pack.index.cake = 6;
+	pack.keep = 2;
+	assert.equal(pack.cakeProgress(), 1);
+	assert.equal(pack.routeEnd, 0);
+});
+
+test('an isolated read well beyond the window does not queue the entire gap', async () => {
+	const { pack, start, requests } = game();
+	pack.ahead = 2;
+	await start();
+	pack.index.size = 400;
+	pack.index.parts = Array.from({ length: 100 }, (_, i) => i);
+	pack.index.career = 90;
+	pack.part(80);
+	assert.equal(pack.reached, 0);
+	assert.equal(requests.length, 2);
+	requests[0][1]([5, 6, 7, 8]);
+	await new Promise(setImmediate);
+	pack.part(1);
+	assert.equal(requests.length, 2);
+	pack.part(2);
+	assert.equal(requests.length, 3);
+});

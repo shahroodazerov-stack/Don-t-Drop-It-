@@ -66,6 +66,33 @@ func repeat_job(key:int,confirm:=false) -> void:
     j.present(1./60.)
     expect(j.started and j.d.v>0.,"Fresh attempt takes input")
 
+func flight() -> void:
+    var j:=game.journey
+    if not expect(is_instance_valid(j.plane),"Personal best gets a plane"):return
+    j.d.time=2.
+    j.rival_progress=10./j.route.distance
+    j.present(.0)
+    var plane:=j.plane
+    expect(plane.visible and plane.global_transform.is_finite(),"Plane takes off above a recorded split")
+    var pose:=plane.transform
+    j.toggle_photo()
+    expect(not plane.visible,"No pace marker on a postcard")
+    j.toggle_photo()
+    expect(plane.visible and plane.transform.is_equal_approx(pose),"Return to the same split")
+    game.profile.prefs.ghost=false
+    j.present(.0)
+    expect(not plane.visible,"Turning off the rival hides the plane")
+    game.profile.prefs.ghost=true
+    for value:float in [-1.,0.,.99,1.]:
+        j.rival_progress=value
+        j.present(.0)
+        expect(not plane.visible,"Hide an absent, distant or finished rival")
+    j.rival_progress=.05
+    j.present(.0)
+    j.again()
+    j.present(.0)
+    expect(not plane.visible,"A restart cannot leave a rival at the old position")
+
 func run() -> void:
     if "--qa" not in OS.get_cmdline_user_args():
         quit(2)
@@ -77,7 +104,9 @@ func run() -> void:
     advance(1.)
     start(0)
     expect(game.journey.d.induction,"First drive")
+    expect(game.journey.plane==null,"No plane without a personal best")
     repeat_job(0)
+    flight()
     repeat_job(0,true)
     repeat_job(0)
     expect(game.profile.scores[0].runs==2,"Two trips paid")

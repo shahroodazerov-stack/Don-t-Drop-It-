@@ -30,9 +30,16 @@ func run() -> void:
         game.profile.prefs.unit=1
         expect(game.ui._odometer(16.09344)=="10.0 mi","US odometer")
         game.profile.prefs.unit=unit
+        expect(game.ui.race_time(59.998)=="1:00.00","round through a minute")
+        expect(game.ui._time_note(INF,22.)=="","no rival on first finish")
+        expect(game.ui._time_note(24.,23.97)=="0.03 s faster","show narrow win")
+        expect(game.ui._time_note(24.,24.)=="Matched best","tie the record")
+        expect(game.ui._time_note(24.,25.)=="Best  0:24.00","show the next target")
         targets()
         lane_hints()
         fish_hints()
+        shade_hints()
+        catch_hints()
         await options()
         await dispatch(false)
         for key in [0,3,5]:
@@ -194,6 +201,24 @@ func rewards() -> void:
     if not expect(game.view=="paid" and not j.earnings.prizes.is_empty(),"earned a keepsake"):return
     var earned:=game.profile.coins
     expect(earned-before==game.ui._take_home(j.earnings),"receipt includes all goal fees")
+    expect(game.ui.focus_default()=="next","next is still the default")
+    tap("payout")
+    await draw()
+    expect(game.ui.itemized and game.view=="paid","inspect payment without leaving the stage")
+    var total:=0
+    for amount in game.ui._pay_lines(j.earnings).values():total+=amount
+    expect(total==earned-before,"all lines account for actual pay")
+    var all:=j.earnings.duplicate()
+    all.merge({"crew":25,"daily":375,"goal_bonus":360,"rank_bonus":420,"stars_pay":135,"rate":2.4},true)
+    var rows:=game.ui._pay_lines(all)
+    expect(rows.size()==7 and rows.has("Tip x2.4") and rows["Road crew"]==25,"maximum receipt still lists every line")
+    expect(game.ui._bonus_note(all)=="4 bonuses  +"+game.ui.number(1180),"group crowded bonus line on summary")
+    game.go_back()
+    await draw()
+    expect(not game.ui.itemized and game.view=="paid","back closes only the pay slip")
+    tap("payout")
+    tap("payout")
+    expect(not game.ui.itemized and game.profile.coins==earned,"opening and closing never pays twice")
     var item:=int(j.earnings.prizes.back())
     tap("prize."+str(item))
     expect(game.profile.podium==item,"show the new trophy in the garage")
@@ -230,6 +255,16 @@ func lane_hints() -> void:
                 expect(ui._lane_arrow(t)=="back","veer left around the hole")
                 spot.x=d.x-3.
                 expect(not ui._lane_arrow(t),"already clear")
+                for side in [-1.,1.]:
+                    var edge:=minf(road.width(d.s),road.width(spot.s))-d.width*.48
+                    d.x=side*(edge-.4)
+                    spot.x=d.x-.1*side
+                    expect(ui._lane_arrow(t)==("back" if side>.0 else "right"),"pass on the open side")
+                spot.x=d.x
+                spot.s=d.s+d.nose+2.
+                expect(ui._lane_arrow(t)=="down","too late to swerve")
+                d.v=t.GLASS_SPEED
+                expect(not ui._lane_arrow(t),"safe to cross slowly")
             "piano":
                 spot.x=d.x+d.width*.5+.6
                 expect(ui._lane_arrow(t)=="right","steer toward hay")
@@ -312,6 +347,42 @@ func dispatch(delivered:bool) -> void:
     tap("back")
     await draw()
     sheet()
+
+func catch_hints() -> void:
+    var job:Dictionary=game.board.all[0]
+    var spec:=game.depot.resolve(job,game.profile.build)
+    var d:=Drive.new(Course.new(game.db,job,spec),game.depot.tune(job,spec))
+    for side:float in [-1.,1.]:
+        d.load_state.sway=Vector2(-.8*side,.0)
+        d.x=.0
+        d.side_speed=.0
+        d.input_axis=.0
+        var arrow:="back" if side<.0 else "right"
+        expect(game.ui._catch_cue(d)==arrow,"steer towards the falling load")
+        d.x=side*(d.route.width(d.s)-d.width*.48-.3)
+        d.side_speed=side*2.
+        expect(game.ui._catch_cue(d)=="","do not steer towards the fence")
+        d.input_axis=side
+        expect(game.ui._catch_cue(d)=="release","release an outward turn before contact")
+        d.side_speed=-side*2.
+        expect(game.ui._catch_cue(d)==arrow,"resume once the truck moves inwards")
+    d.load_state.sway=Vector2.ZERO
+    expect(game.ui._catch_cue(d)=="","no steering advice while settled")
+
+func shade_hints() -> void:
+    var job:Dictionary=game.board.all[19]
+    var spec:=game.depot.resolve(job,game.profile.build)
+    var d:=Drive.new(Course.new(game.db,job,spec),game.depot.tune(job,spec))
+    var t:=d.twist
+    for sample in [[1.,.0,""],[5.,.0,"up"],[-6.,.25,"down"],[3.,1.3,"right"],[-3.,-1.3,"back"]]:
+        # Leave the cloud on the start line so its drift stays still.
+        t.cloud=Vector2(d.route.start+1.,.0)
+        d.s=t.cloud.x-sample[0]
+        d.x=-sample[1]
+        t._ice(.0)
+        expect(game.ui._shade_arrow(t)==sample[2],"shade cue "+str(sample))
+    t.boost=1.
+    expect(game.ui._shade_arrow(t)=="","boost keeps the ice cold")
 
 func fish_hints() -> void:
     var job:Dictionary=game.board.all[3000]

@@ -383,6 +383,7 @@ func _prepare() -> bool:
         greeters.light = _size.y<2.1 and _size.x*_size.z<4.
         if greeters.host and _kind in ["yard","fitted"] and not _rear and not _hooked:
             toss = Toss.new(greeters,_slot.get_parent() if _kind=="yard" else null)
+            toss.open_corner = _kind=="yard" and not greeters.launch and _size.y>1.32
             toss.heavy = not greeters.light or flat.size.z>=2.3 or _rig.carrier_id in TALL
             if _rig.carrier_id in TALL: toss.clear = 1.94
             toss.a = _aboard*_base
