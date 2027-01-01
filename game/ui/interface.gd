@@ -96,6 +96,18 @@ func _start_button(p:Vector2) -> void:
             pill(key,Vector2(96.,47.),13.,TARMAC)
             text_at("Enter",key,22,IVORY,.5,78.,true)
 
+func _invitation(p:Vector2) -> void:
+    var note:Dictionary=host.invitation
+    p.y=minf(p.y,h-189.)
+    var page:=Rect2(p-Vector2(285.,63.),Vector2(570.,157.))
+    board(page,21.,FOAM,CRUST,6.)
+    var top:=p-Vector2(0.,22.)
+    symbol("mail",top-Vector2(243.,0.),23.,PINE,FOAM)
+    text_at(host.board.all[note.id].title,top-Vector2(205.,0.),29,TARMAC,.0,321.)
+    for i in 3:print_tile(Tile.WON if i<note.stars else Tile.EMPTY,top+Vector2(151.+44*i,0.),19.)
+    chip("start",p+Vector2(0.,45.),Vector2(538.,77.),"Race  "+race_time(note.times[-1]),"play",BUTTER,TARMAC,36)
+    chip("normal_start",p+Vector2(0.,149.),Vector2(254.,65.),"Play solo","",TARMAC,IVORY,27)
+
 func _opening() -> void:
     fade(true,.19,.21)
     fade(false,.23,.31)
@@ -106,7 +118,9 @@ func _opening() -> void:
     var bounce:=sin(u*TAU*1.4)*pow(1.-u,2.)
     var bob:=mood*(2.5*sin(tm*2.25)-51.*(1.-smoothstep(.0,.28,u))+22.*bounce)
     _title_logo(at+Vector2(0.,bob),width,mood*(-.057*bounce+.006*sin(tm*2.25-.8)))
-    _start_button(at+Vector2(0.,width*.256+71.))
+    if host.invitation:
+        _invitation(at+Vector2(0.,width*.256+79.))
+    else:_start_button(at+Vector2(0.,width*.256+71.))
     round_button("settings",Vector2(w-68.,66.),"config","Options",35.)
     if own_window:round_button("quit",Vector2(64.,h-65.),"close","Quit game",31.)
     if host.profile.save_problem:hint_line(host.profile.save_problem,Vector2(mid,h-60.))
@@ -151,6 +165,11 @@ func _draw() -> void:
             shade(.78)
             paragraph(render_error,home-Vector2(0,69),762.,26,FOAM,.5)
             chip("home",home+Vector2(0,116.),Vector2(267,61),"Quit","close",SUN)
+    if view=="paid" and host.profile.counter.busy=="ad" and not host.profile.counter.presenting:
+        buttons.clear()
+        shade(.62)
+        text_at("Loading ad…",home-Vector2(0.,57.),38,IVORY,.5)
+        chip("skip_ad",home+Vector2(0.,53.),Vector2(334.,82.),"Keep driving","back",FOAM,COCOA,31)
     if via_keys and buttons and not buttons.has(focus):
         focus=focus_default()
     if not via_keys:

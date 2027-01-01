@@ -34,6 +34,9 @@ func _search_for(word:String) -> void:
     refill()
 
 func go_back() -> void:
+    if profile and profile.counter.busy=="ad":
+        command("skip_ad")
+        return
     if capture_key:
         capture_key=""
         return
@@ -272,6 +275,11 @@ func navigate_book(delta:int) -> void:
 
 func command(tag:String) -> void:
     if closed or shutter or not tag or view in ["splash","packing"]:return
+    if profile and profile.counter.busy=="ad":
+        if tag in ["skip_ad","back","cancel"]:
+            profile.counter.cancel_ad()
+            if not profile.counter.busy:mix.paused=false
+        return
     if typing and tag!="search":edit_search(false)
     if tag.ends_with("+1") or tag.ends_with("-1"):
         flip(tag.left(-2),1 if tag.ends_with("+1") else -1)
@@ -279,8 +287,23 @@ func command(tag:String) -> void:
     var value:=tag.get_slice(".",1)
     var id:=int(value)
     match tag.get_slice(".",0):
+        "normal_start":
+            invitation={}
+            command("start")
+        "copy_race":
+            if view!="paid" or not journey.race_link or qa:return
+            if OS.has_feature("web"):
+                var mail:=JavaScriptBridge.get_interface("CourierMail")
+                if mail and not copying:
+                    copying=true
+                    mail.copy(journey.race_link)
+            elif DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+                DisplayServer.clipboard_set(journey.race_link)
+                ui.notice("Race link copied")
         "start":
-            if profile.scores.is_empty():activate_order(0,"garage",true) # first launch goes straight to the cake
+            if view=="opening" and invitation:
+                activate_order(invitation.id,"race",true)
+            elif profile.scores.is_empty():activate_order(0,"garage",true) # first launch goes straight to the cake
             else:home()
             mix.play(&"ready",-8.)
         "back","cancel","apply":go_back()
@@ -317,6 +340,14 @@ func command(tag:String) -> void:
         "preview":preview(id)
         "preview_part":fit()
         "fit":fit()
+        "buy_finish":
+            if view=="shop" and part=="paint" and part_id==id:
+                profile.counter.send("buy",id)
+        "restore_paint","ad_privacy":
+            if view=="shop" and part=="paint":
+                profile.counter.send("restore" if tag=="restore_paint" else "privacy")
+        "ad_tip":
+            if view=="paid" and profile.counter.send("ad"):mix.paused=true
         "show":exhibit(id)
         "surprise":
             if matches:exhibit(matches.pick_random())
