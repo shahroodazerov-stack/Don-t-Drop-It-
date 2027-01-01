@@ -296,7 +296,7 @@ func _payment() -> void:
             turn(at+Vector2(156.,.0),.12,.61)
             district_ink(souvenir)
             begin_print()
-        elif not itemized and shop.offered and not purse.daily and shop.ads and not shop.busy and clear and not purse.prizes and not purse.rank_bonus:
+        elif not itemized and shop.can_offer(j.job.key,purse):
             shop.displayed_offer()
             chip("ad_tip",slot,Vector2(330.,78.),"Watch ad   +75 coins","coin",FOAM,COCOA,27)
         elif j.race_link and (itemized or clear):

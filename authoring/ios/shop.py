@@ -87,7 +87,7 @@ def install(root: Path):
         "In Xcode let Swift packages resolve, set your signing team and select Test Shop.\n"
         "Under Run > Options, confirm Paint.storekit before playing.\n"
         "Open Workshop > Paint, page 3. Test Buy and Restore purchases.\n"
-        "After a delivery without a promotion or prize, try Watch ad.\n"
+        "Replay the cake delivery until Watch ad appears, then try it.\n"
         "Open Test Shop.csv in the app folder in Files before relaunching. Counts reset at launch.\n"
         "Use only Google's test ads. See docs/IPHONE.md for device checks.\n")
 

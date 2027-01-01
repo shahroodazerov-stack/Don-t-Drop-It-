@@ -64,7 +64,19 @@ func _init() -> void:
     answer(4,"",["rally"])
     check(player.build.paint==9 and player.coins==balance,"never overwrite new choice")
     check(not shop.send("ad"),"no ad before finishing")
+    var pay:={"daily":0,"opened":-1,"rank_bonus":0,"prizes":[1325]}
+    check(not shop.can_offer(8,pay),"no offer before delivery")
     shop.delivered(12.)
+    for job in [0,7,8,54,55,1352]:
+        check(shop.can_offer(job,pay)==(job in [8,54]),"keepsake on job "+str(job))
+    for event in ["daily","opened","rank_bonus"]:
+        var event_pay:=pay.duplicate()
+        event_pay[event]=1
+        check(not shop.can_offer(8,event_pay),"leave room for "+event)
+    pay.prizes.append(1326)
+    check(not shop.can_offer(8,pay),"double prize")
+    pay.prizes.clear()
+    check(shop.can_offer(0,pay) and not shop.can_offer(55,pay),"regular replay and finale")
     check(shop.send("ad") and not shop.send("ad"),"only one video")
     answer(5,"skipped")
     check(player.coins==balance and shop.offered,"no reward for closing")

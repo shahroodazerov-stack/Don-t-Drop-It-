@@ -92,6 +92,13 @@ func delivered(now:float) -> void:
         dirty=true
     offered=active and ads and now>=wait_until and not busy
 
+func can_offer(job:int,pay:Dictionary) -> bool:
+    if not offered or not ads or busy or pay.daily or pay.opened>=0 or pay.rank_bonus or job==55:
+        return false
+    # Every first story win comes with a keepsake. Give the opening district
+    # and double awards the whole screen. A single later prize sits below the offer.
+    return pay.prizes.is_empty() or (job>=8 and job<55 and pay.prizes.size()==1)
+
 func cancel_ad() -> void:
     if busy!="ad" or presenting:return
     if _publish("cancel",str(serial)):
