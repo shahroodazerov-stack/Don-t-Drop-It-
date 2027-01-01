@@ -38,6 +38,9 @@ func run() -> void:
         var paid:=reopen()
         expect(paid.scores[0].runs==1 and paid.missions.rank==1,"Promoted before the handoff")
         expect(j.earnings.goal_bonus==2*Profile.Missions.FEE and j.earnings.rank_bonus==200,"Both goals, one rank")
+        expect(j.earnings.rate==1. and paid.missions.multiplier()>1.,"Tip uses rank before promotion")
+        var rows:=game.ui._pay_lines(j.earnings)
+        expect(rows.Tip==j.stats.tip and rows.Promotion==200,"Promotion paid separately")
         expect(paid.coins==start+j.earnings.cash+2*Profile.Missions.FEE+200,"Itemised receipt matches wallet")
         game.pilot=null
         j.skip()

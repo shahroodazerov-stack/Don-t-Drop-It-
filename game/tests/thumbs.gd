@@ -207,6 +207,76 @@ func books() -> void:
     finger(1,middle-across,false)
     expect(game.view=="ticket" and game.barn.yaw!=before,"dragging a preview still rotates the truck")
 
+func roadside() -> void:
+    game.activate_order(1,"garage",true)
+    advance(1.)
+    game.command("skip")
+    await draw()
+    var j:=game.journey
+    var site:=j.earth.turnout
+    if not expect(site.ready and site.allowed,"job 1 crew on duty"):return
+    var pads:=game.ui.drive_buttons
+    expect(not pads.has("horn"),"no extra button at departure")
+    j.d.s=site.station-12.
+    j.d._pose(.016,true)
+    j.d.twist.rush=true
+    await draw()
+    expect(not pads.has("horn"),"no unpaid crew prompt in Rush")
+    j.d.twist.rush=false
+    await draw()
+    if not expect(pads.has("horn"),"invite the driver to greet a crew"):return
+    var before:=game.profile.coins
+    var point:Vector2=pads.horn.get_center()
+    tap(4,point,true)
+    advance(.05)
+    expect(not site.responding,"cancelled greeting")
+    tap(4,point)
+    advance(.1)
+    await draw()
+    expect(site.responding and site.score==site.TIP,"crew heard one quick toot")
+    expect(not pads.has("horn") and j.day-site.reaction<1.45,"acknowledge the greeting once")
+    expect(game.profile.coins==before,"no early payout")
+    j.again()
+    await draw()
+    expect(not site.responding and not site.score and not pads.has("horn"),"restart clears the greeting")
+
+func rattles() -> void:
+    game.home()
+    game.activate_order(1360,"freight",true)
+    advance(1.)
+    game.command("skip")
+    await draw()
+    if not expect(game.view=="drive","haunted wardrobe ready"):return
+    var j:=game.journey
+    var spirit:=j.twist.spirit
+    if not expect(is_instance_valid(spirit) and not spirit.visible,"wardrobe is still"):return
+    var load_state:=j.d.load_state
+    var pads:=game.ui.drive_buttons
+    expect(not pads.has("horn"),"no invitation to sound the horn before a shiver")
+    load_state.timer=load_state.next_wobble-.12
+    finger(1,pads.gas.get_center(),true)
+    advance(.45)
+    await draw()
+    expect(load_state.shiver>.5 and spirit.visible and spirit.global_transform.is_finite(),"first shiver lifts the sheet")
+    if not expect(pads.has("horn"),"the driver can calm the spirits by touch"):return
+    tap(4,pads.horn.get_center())
+    advance(.36)
+    await draw()
+    expect(load_state.hush>.0 and not load_state.shiver,"horn settles the load")
+    expect(not spirit.visible and not pads.has("horn"),"horn retires when the sheet sinks back in")
+    load_state.hush=.0
+    load_state.timer=load_state.next_wobble
+    advance(.3)
+    expect(spirit.visible,"new shiver after the quiet spell")
+    j.twist.draw(.03,false)
+    expect(not spirit.visible,"sheet hides at handoff")
+    advance(.3)
+    expect(spirit.visible,"still shaking before retry")
+    finger(1,pads.gas.get_center(),false)
+    j.again()
+    await draw()
+    expect(not spirit.visible and not pads.has("horn"),"no shiver carried through a retry")
+
 func run() -> void:
     if "--qa" not in OS.get_cmdline_user_args():
         quit(2)
@@ -229,6 +299,8 @@ func run() -> void:
             if not expect(game.view=="drive","start job %d"%key):break
             if key==0:opening_slide()
             else:await pedals()
+        await rattles()
+        await roadside()
         await books()
     print("Thumbs ",checks," checks, ",errors," failures.")
     game.mix.stop_all()

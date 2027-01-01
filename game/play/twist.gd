@@ -369,6 +369,7 @@ static func rule(job:Dictionary) -> Array:
 
 ## Every line a job can say. Maple, the goose and the cake have their own.
 static func words(job:Dictionary,key:String):
+    if key=="how" and job.get("kind","")=="haunt":return "Honk when the spirit shakes your load"
     if key=="said" and Customers.REPLIES.has(job.key):
         return Customers.REPLIES[job.key]
     var own:bool=job.cargo in {"cake":[210],"bear":[1021],"fish":[303],"eggs":[264],"piano":[230],"ice":[337]}.get(job.twist,[])

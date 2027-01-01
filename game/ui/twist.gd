@@ -77,6 +77,11 @@ func delivery_notice(what:String,details) -> void:
         "saved","catch","leap":signal_time=.0
         "goose":say("HONK" if _rules().d.job.pest==1029 else "Here comes the %s!"%_rules().d.job.pest_name,RUST,1.6)
         "shoo":say("That did it",PINE,1.3)
+        "calm":say("All quiet",PINE,1.2)
+        "greeting":
+            var t:=_rules()
+            if not t.rush and (not host.touch() or t.kind=="eggs"):
+                say("Crew tip  +%d"%int(details),PINE,1.6)
         "collision","edge","gate":incident=.3
         "failure":incident=.46
         "stamp":stamp_time=.39
@@ -481,6 +486,9 @@ func _nudge(d:Drive,t:Rules) -> void:
                 words="Stay under it!"
                 tone=PINE
             _:words="Catch the fish!"
+    elif d.job.kind=="haunt" and l.shiver>.0:
+        icon="sound"
+        words="Honk to settle it" if touch else "%s to settle it"%host.key_name("horn")
     elif cue:
         icon=cue
         match cue:
@@ -519,6 +527,10 @@ func _nudge(d:Drive,t:Rules) -> void:
             words=pass_message
             tone=pass_color
             icon="warning" if tone==RUST else "check"
+        elif not touch and _can_greet(t):
+            words="%s to say hi"%host.key_name("horn")
+            tone=SEA
+            icon="sound"
         elif t.charged and not t.wanted and t.boosts==0 and charge_age<3.1:
             words="Boost to bank your combo" if touch else "%s to boost and bank"%host.key_name("brace")
             tone=PINE
@@ -536,6 +548,11 @@ func _nudge(d:Drive,t:Rules) -> void:
     symbol(icon,zone.position+Vector2(31.,28.),18.,IVORY,tone)
     text_at(words,center+Vector2(17.,0.),28,IVORY,.5,width-67.)
 
+## Rush has no paid handoff. During a chase, leave the animal's horn
+## and its cooldown alone. The site itself checks for noise-sensitive loads.
+func _can_greet(t:Rules) -> bool:
+    return not t.rush and t.kind not in ["eggs","bear"] and host.journey.earth.turnout.nearby(t.d.s)
+
 ## On a hybrid screen a finger can arrive between a keyboard launch and
 ## the first frame showing the pads. Share the exact same hit boxes.
 func layout_pedals() -> void:
@@ -545,7 +562,10 @@ func layout_pedals() -> void:
     drive_buttons["right"]=Rect2(178.,h-184.,132.,146.)
     drive_buttons["gas"]=Rect2(w-156.,h-230.,130.,194.)
     if t.kind!="piano":drive_buttons["brake"]=Rect2(w-297.,h-184.,126.,148.)
-    if t.kind=="eggs":drive_buttons["horn"]=Rect2(w-297.,h-309.,126.,108.)
+    var rattling:bool=t.d.job.kind=="haunt" and t.d.load_state.shiver>.0
+    if t.kind=="eggs" or rattling or _can_greet(t):
+        drive_buttons["horn"]=Rect2(w-297.,h-309.,126.,108.)
+    else:drive_buttons.erase("horn")
     if t.charged and t.boost<=.0 and not t.wanted:
         drive_buttons["brace"]=Rect2(w-461.,h-182.,144.,144.)
 
@@ -609,11 +629,31 @@ func _pads(t:Rules) -> void:
             var strip:=Rect2(p+Vector2(-40.,34.),Vector2(80.,4.))
             strip.size.x*=clampf(1.-t.honk_wait/Rules.HORN_COOLDOWN,.0,1.)
             soft(strip,2.,BUTTER)
+    elif drive_buttons.has("horn"):
+        var haunted:bool=d.job.kind=="haunt"
+        _pedal("horn",SEA,"sound","Honk" if haunted else "Say hi",haunted and assist)
+    elif not t.rush:
+        _crew_tip()
     if t.kind!="piano":
         var stop:bool=assist and (d.hint.get("wait",.0)>.0 or road=="down") and d.v>1.5
         _pedal("brake",Color("ad4035"),"down","Brake",stop)
     var start:=_needs_gas(d,t) or road=="up"
     _pedal("gas",Color("147854"),"up","Go",start)
+
+## Replace the horn with the crew's reply. It must remain legible even
+## while an urgent steering cue occupies the other side of the screen.
+func _crew_tip() -> void:
+    var j:Journey=host.journey
+    var site:=j.earth.turnout
+    if not site.responding:return
+    var elapsed:=j.day-site.reaction
+    if elapsed>1.45:return
+    var rise:=smoothstep(.0,.42,elapsed)*float(host.profile.prefs.shake)
+    var alpha:=1.-smoothstep(1.18,1.45,elapsed)
+    var p:=Vector2(w-234.,h-255.-50.*rise)
+    pill(p,Vector2(126.,60.),25.,trim(TARMAC,alpha))
+    coin(p-Vector2(34.,0.),21.*alpha)
+    text_at("+%d"%site.score,p+Vector2(20.,.0),34,trim(BUTTER,alpha),.5,75.)
 
 ## The steering pad charges a short kick, then a longer one. Show it
 ## outside the thumb and keep a keyboard driver's cue in the same corner.

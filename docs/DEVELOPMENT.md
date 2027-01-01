@@ -72,6 +72,7 @@ test_game handling
 test_game aquarium
 test_game camera
 test_game thumbs --qa
+test_game touch_routes --qa
 test_game handmade
 test_game handmade career
 test_game handmade freight
@@ -89,6 +90,8 @@ node --test authoring/web/pack.test.cjs authoring/web/shaders.test.cjs
 "$GODOT" --path game -s res://tests/safari.gd -- --qa "$PWD/build/reports/safari" all high
 "$GODOT" --path game -s res://tests/render_cost.gd -- --qa "$PWD/build/reports/cost" 0,16,32 0,1,2 capture
 ```
+
+`touch_routes` sends two simulated fingers through 13 deliveries, rotating between 24, 30, 40 and 60 Hz. Use `test_game touch_routes --qa all` for the whole board or `test_game touch_routes --qa 0,1257,1360 24,60` for both rates on each named job. The script checks input, progress and the wallet. It reports spills separately. These are simulated frame intervals and driver decisions, independent of device performance or human skill.
 
 `cake` follows the character's skinned fingers and cap at four refresh rates and checks the camera inside the wedding tent. `dock dense` seeks through the pickup and arrival animations, including trailer and doorway clearances. `prints` checks the camera and album. With a rendering display it also writes and compares PNGs. Use a disposable profile and leave the actual player’s save directory alone.
 

@@ -42,6 +42,9 @@ func go_back() -> void:
         return
     if view in ["splash","packing"]:return
     mix.varied(&"back",-11.)
+    if view=="paid" and ui.itemized:
+        ui.itemized=false
+        return
     match view:
         "garage","opening":confirm("quit")
         "jobs","collection","shelf","paid","crash":home()
@@ -401,6 +404,8 @@ func command(tag:String) -> void:
         "skip":
             if view=="pause":resume()
             journey.skip()
+        "payout":
+            if view=="paid":ui.itemized=not ui.itemized
         "retry":
             if view=="pause":confirm("retry")
             else:start_route()

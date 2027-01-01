@@ -201,6 +201,24 @@ func rewards() -> void:
     if not expect(game.view=="paid" and not j.earnings.prizes.is_empty(),"earned a keepsake"):return
     var earned:=game.profile.coins
     expect(earned-before==game.ui._take_home(j.earnings),"receipt includes all goal fees")
+    expect(game.ui.focus_default()=="next","next is still the default")
+    tap("payout")
+    await draw()
+    expect(game.ui.itemized and game.view=="paid","inspect payment without leaving the stage")
+    var total:=0
+    for amount in game.ui._pay_lines(j.earnings).values():total+=amount
+    expect(total==earned-before,"all lines account for actual pay")
+    var all:=j.earnings.duplicate()
+    all.merge({"crew":25,"daily":375,"goal_bonus":360,"rank_bonus":420,"stars_pay":135,"rate":2.4},true)
+    var rows:=game.ui._pay_lines(all)
+    expect(rows.size()==7 and rows.has("Tip x2.4") and rows["Road crew"]==25,"maximum receipt still lists every line")
+    expect(game.ui._bonus_note(all)=="4 bonuses  +"+game.ui.number(1180),"group crowded bonus line on summary")
+    game.go_back()
+    await draw()
+    expect(not game.ui.itemized and game.view=="paid","back closes only the pay slip")
+    tap("payout")
+    tap("payout")
+    expect(not game.ui.itemized and game.profile.coins==earned,"opening and closing never pays twice")
     var item:=int(j.earnings.prizes.back())
     tap("prize."+str(item))
     expect(game.profile.podium==item,"show the new trophy in the garage")

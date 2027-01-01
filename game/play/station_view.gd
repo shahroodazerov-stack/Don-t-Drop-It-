@@ -237,6 +237,8 @@ func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
             1284,1294,1319: ray = Vector3(side,.298,-.275)
             1280,1286,1287,1293,1302,1306,1312,1313: ray = Vector3(side*.63,.58,-.806)
             1303: ray = Vector3(side,.739,-.24)
+    elif stop.toss and stop.toss.open_corner:
+        ray=Vector3(side,.56,-.38)
     elif stop._kind=="pasture":
         ray = Vector3(side,.331,-.756)
     elif stop._kind=="garage":

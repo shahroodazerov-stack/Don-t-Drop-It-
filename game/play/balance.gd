@@ -131,10 +131,10 @@ func horn() -> void:
         noise = 1.
         emit("noise")
     if kind=="haunt":
+        if shiver>0.:emit("calm")
         hush = 3.1
         shiver = 0.
         next_wobble = timer+8.
-        emit("calm")
 
 func damage(amount: float, signal_name: String) -> void:
     if lost: return

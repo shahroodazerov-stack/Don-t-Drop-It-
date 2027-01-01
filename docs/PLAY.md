@@ -37,6 +37,8 @@ Ease off before a bend. A tall load keeps moving as you straighten up. If it lea
 
 Stop at closed crossings. Pass animals slowly.
 
+Look for the crews working beside the road. When **Say hi** appears above the brake pedal, tap it to honk. On a keyboard press **H** or use **X** on a controller. Watch the crew wave back. Deliver the load to collect their 25-coin tip. Quiet deliveries and Rush skip the prompt. On a chase, save the horn for the animal.
+
 **Training** limits speed and helps you turn. **Classic** helps the truck hold a line when you let go of the wheel. On your first cake delivery it eases you into the opening bends. **Manual** leaves cornering to you. Change this in Options → Driving → Steering.
 
 On a phone, tap an arrow with your left thumb to nudge the truck. Hold it for a tighter turn. Slide between the arrows for finer control. The middle releases the wheel. Roll your right thumb from **Go** to **Brake** to slow down, or lift it to coast.
@@ -46,6 +48,8 @@ Swipe left across a job card to see the next district, or right to go back. The 
 ![The steering arrows and pedals on a phone](play/phone.jpg)
 
 ## Race your best time
+
+Tap **Total pay** on a delivery receipt to see your fee, new stars, tip multiplier and bonuses. Tap the total again to return to the customer’s note.
 
 Finish a delivery and choose **Again**. A striped paper plane flies down the left side of the road at your fastest recorded pace with that truck and trailer. Its position shows where you were at the same instant on your best trip. The clock shows your lead or deficit at the current stretch of road. Keep your eyes on the cargo when the plane pulls away. You can still earn all three stars.
 
@@ -58,6 +62,7 @@ Each job starts with three chances. On the wedding run, each surviving tier earn
 | Kind of job | The rule |
 |---|---|
 | Most loads | Three straps. Steer toward the side the load leans, or one snaps |
+| Haunted freight | When the little spirit pops out, honk to stop the shaking |
 | Sleeping bears and nervous loads | The engine upsets them. Let go and coast |
 | Something edible | Honk as the animal closes in. Give the horn seven seconds to recharge |
 | Runaway trucks | No brakes. Hit the hay to slow down |

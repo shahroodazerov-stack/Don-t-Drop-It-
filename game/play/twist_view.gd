@@ -12,6 +12,7 @@ const Animals := preload("res://inspection/animals.gd")
 const Coin := preload("res://play/coin.gd")
 const Contact := preload("res://play/contact.gd")
 const Spring := preload("res://play/spring.gd")
+const Rattle:=preload("res://play/rattle.gd")
 const Parasol:=preload("res://play/parasol.gd")
 const GRAVITY := 13.
 const JET_DROPS := 32
@@ -37,6 +38,7 @@ var goose_x:=0.
 var bulk:=1.
 var goose_run:=0.
 var cloud:Parasol
+var spirit:Rattle
 var ring:Node3D
 var shower:MultiMesh
 var bales:Array[Node3D]=[]
@@ -125,6 +127,9 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 add_child(model)
                 model.transform=d.route.frame(bale.s,bale.x)
                 bales.append(model)
+    if d.job.kind=="haunt":
+        spirit=Rattle.new()
+        add_child(spirit)
     _treasure()
     flag=Node3D.new()
     add_child(flag)
@@ -859,6 +864,9 @@ func draw(dt:float,driving:bool) -> void:
                 b.w=Vector3(rng.randf_range(-4.,4.),rng.randf_range(-3.,3.),rng.randf_range(-6.,6.))
     if goose:_goose(dt)
     if eyes and is_instance_valid(rig.cargo):_waking(dt)
+    if spirit:
+        if driving:spirit.follow(rig,d.load_state.shiver,dt,clock)
+        else:spirit.reset()
     if cloud:
         cloud.follow(d.route,t.cloud,clock)
         var size:=1.-.62*t.melt
@@ -1020,6 +1028,7 @@ func _refill() -> void:
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
+    if spirit:spirit.reset()
     burn=0.
     for b in loose:(b.patch as MeshInstance3D).free()
     loose.clear()

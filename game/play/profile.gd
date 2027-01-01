@@ -352,8 +352,14 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var first := int(old.runs) == 0
     var fresh := float(result.time) < float(old.time)
     var gold := int(result.stars)
-    var reward := int(round(float(job.pay) * (1. if first else .37))) + (roundi(int(result.tip)*missions.multiplier()) if result.has("tip") else int(result.picked)*8) + 45*maxi(0,gold-before)
-    reward+=int(result.get("greeting",0))
+    # Keep the amounts that actually changed the wallet. On the receipt the
+    # driver may already have been promoted to a different tip multiplier.
+    var fee:=roundi(float(job.pay)*(1. if first else .37))
+    var rate:=missions.multiplier()
+    var gratuity:=roundi(int(result.tip)*rate) if result.has("tip") else int(result.picked)*8
+    var stars_pay:=45*maxi(0,gold-before)
+    var crew:=int(result.get("greeting",0))
+    var reward:=fee+gratuity+stars_pay+crew
     var bonus := 0
     if key==daily_order() and not daily_done():
         bonus = daily_bonus()
@@ -379,5 +385,6 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key < 1000 or key >= 3000:
         selected = next_order(key)
     var pay:={"cash":reward,"old_tip":int(old.get("tip",0)),
+        "fee":fee,"gratuity":gratuity,"rate":rate,"stars_pay":stars_pay,"crew":crew,
         "old_time":float(old.time),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
     return _settle(pay,true,gold==3,int(result.get("tip",0)))

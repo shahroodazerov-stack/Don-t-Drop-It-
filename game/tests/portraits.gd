@@ -28,6 +28,14 @@ func _cycle(dock:Dock,d:Drive,rig:Rig,item:Node3D) -> void:
         for t in times:
             dock.settled(t,1.)
             view.aim(camera,dock,d,rig,1.,t,1.)
+            if dock._kind=="yard" and not dock.greeters.launch:
+                # Use the oriented load, rather than its much wider world box.
+                var local:=item.global_transform.affine_inverse()
+                var extent:=dock._size
+                var cargo:=AABB(dock._base-Vector3(extent.x,0.,extent.z)*.5,extent)
+                for actor in [dock.greeters.hero,dock.greeters.host]:
+                    var head:Vector3=actor.global_position+Vector3.UP*1.5
+                    check(cargo.intersects_segment(local*camera.global_position,local*head)==null,"A face behind the delivery")
             var before:=camera.global_transform
             var target:=camera.target
             var aperture:=camera.fov
