@@ -22,9 +22,12 @@ From the garage, choose **Drive now** for the next job. Open the **Job board** a
 | Photograph the wildlife | Star a favourite in the album |
 
 - **248 deliveries** across seven districts, with 56 story jobs, five specials and 187 repeatable freight orders.
-- **24 vehicles and a custom chassis**, with trailers, suspension, restraints, paint and accessories.
+- **24 vehicles and a custom chassis**, with trailers, suspension, restraints, twelve free paint options and accessories.
+- **Paper plane races** against a personal best or a friend’s shared time, plus seven collectible district stamps for postcards.
 - **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
 - **10 original music tracks** and 121 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
+
+The game is free. Every route and vehicle is available through play. The separate [iPhone test build](docs/IPHONE.md#test-the-shop) adds two cosmetic paint packs with local StoreKit prices and a voluntary bonus using a Google sample ad. No real payments are enabled.
 
 To run locally, import [game/project.godot](game/project.godot) in **Godot 4.8**, wait for the initial import and press **F5**. The [packaging guide](docs/DEVELOPMENT.md#package-a-desktop-build) covers Linux, Windows and macOS.
 

@@ -1,6 +1,6 @@
 # Working on Don't Drop It!
 
-[Read the development handoff for PR #25](HANDOFF.md) for verification results, known issues and device checks.
+[Read the development handoff](HANDOFF.md) for verification results, known issues and device checks.
 
 For the unsigned phone build, see [Run on iPhone](IPHONE.md). For the browser, see [Publish the browser version](#publish-the-browser-version).
 
@@ -46,6 +46,10 @@ Run scripts from the repository root after import. Each test exits nonzero on a 
 ```sh
 test_game() { script="$1"; shift; "$GODOT" --headless --path game -s "res://tests/$script.gd" -- "$@"; }
 test_game profile
+test_game counter
+test_game shop --qa
+test_game race_mail --qa
+test_game district_stamps --qa
 test_game settlement --qa
 test_game rematch --qa
 test_game replies
@@ -85,7 +89,7 @@ test_game journey all report "$PWD/build/reports/roads.json"
 test_game roles "$PWD/build/reports/roads.json" "$PWD/build/reports/roles.json"
 test_game live_inputs --qa "$PWD/build/reports/signal.wav"
 "$GODOT" --path game --resolution 844x390 -s res://tests/prints.gd -- --qa "$PWD/build/reports/postcard" touch
-node --test authoring/web/pack.test.cjs authoring/web/shaders.test.cjs
+node --test authoring/web/*.test.cjs
 "$GODOT" --headless --path game -s res://audio/check_mix.gd
 "$GODOT" --path game -s res://tests/safari.gd -- --qa "$PWD/build/reports/safari" all high
 "$GODOT" --path game -s res://tests/render_cost.gd -- --qa "$PWD/build/reports/cost" 0,16,32 0,1,2 capture
@@ -146,6 +150,29 @@ The optional Linux export check requires python-xlib, Pillow, Xvfb and xauth. Ru
 ```sh
 xvfb-run -a -s "-screen 0 1280x800x24" python authoring/release_check.py build/export/Linux/DontDropIt.x86_64
 ```
+
+## Test the shop and postcards
+
+The ordinary export has twelve paint options. The iOS [Test Shop scheme](IPHONE.md#test-the-shop) adds six more. Prices and entitlements come from [the native adapter](../authoring/ios/Counter.swift). A preview, an order request and a verified purchase are separate events. The app can lose an entitlement after a refund. Never infer ownership from the last finish saved to the garage.
+
+With Swift installed, run this from the repository root. It starts a Godot process and a temporary Swift counter. The test substitutes the store decisions and exercises the actual file exchange, wallet, restart handling and local report. It skips the Apple and Google frameworks on Linux.
+
+```sh
+cat authoring/ios/Counter.swift authoring/ios/check.swift | GODOT="$(command -v "$GODOT")" swift -
+```
+
+Run the following with a display to check both sides of every truck, the stamp book, the purchase and reward screens, and a race with a known time. Each test uses a temporary profile.
+
+```sh
+mkdir -p build/reports
+for script in paint_fleet district_stamps shop race_mail; do
+    "$GODOT" --path game --resolution 844x432 -s "res://tests/$script.gd" -- --qa "$PWD/build/reports/$script"
+done
+```
+
+[Race links](../game/play/race_mail.gd) use a versioned URL fragment. The receiver samples the sixteen times onto the usual three-metre grid. A link is a friendly target that anyone can edit. Never use it as proof of a performance. The saved personal trace and the temporary rival stay separate. Update the site constant if the Pages origin changes.
+
+[Freight dialogue](../game/play/freight.gd) is indexed by cargo. The first line is the request. Lines one through three correspond to the remaining stars. Run `replies` to check ticket wrapping, receipt wrapping and uniqueness on all jobs.
 
 ## Publish the browser version
 

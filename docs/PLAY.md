@@ -55,6 +55,14 @@ Finish a delivery and choose **Again**. A striped paper plane flies down the lef
 
 Turn off **Race your best time** in Settings to fly solo. The plane stays out of photos and Rush.
 
+## Send a race
+
+Choose **Copy race link** after a delivery. If a promotion or another offer fills that spot, open **Total pay**. Paste the link into a message. On browsers that ask, select the link and copy it manually.
+
+Your friend opens the link in a browser and chooses **Race** or **Play solo**. A paper plane follows the shared time. Tap **Again** to race it again. Going back to the garage ends the challenge. The plane appears for an accepted race even when solo pace markers are switched off.
+
+The link contains the job number, stars and sixteen checkpoint times. A friend can use a different vehicle and driving assistance. Only the recipient’s own driving counts toward their personal records and pay. You can share the first seven Buttercup Valley jobs, House Specials and repeatable freight. Rush and locked story routes have no share button.
+
 ## One rule each
 
 Each job starts with three chances. On the wedding run, each surviving tier earns a star. On other jobs, count what's left of the straps, fish or other cargo. Lose the last one and the trip ends. Lift off the gas and press it again, or tap **Go again** to restart. The flag shows your best distance. After a few spills, **Try Training** gives you steering help for the next attempt.
@@ -91,6 +99,10 @@ On *Brick by brick*, aim left for the first jump and right for the second. Follo
 
 **Daily order** — One freight job changes at local midnight. The first win pays 150 extra coins. Play consecutive days to raise the bonus to 450. The daily and rush cards appear in the garage after the wedding.
 
+**District stamps** — Finish the daily order on seven different days. Each day adds a stamp to **Album → Stamps**, from the windmill on Mill Lane to the rocket over Rocket Ridge. Missing a day keeps all your stamps. The daily pay streak starts over.
+
+Tap **Use stamp** on the receipt for a preview. Tap the picture to bring the controls back, then **Save postcard**. On another trip, open the camera, choose the postcard frame and tap **Stamps**. **Auto stamp** uses the cargo or the animal in your viewfinder.
+
 **Rush hour** — No finish line. Cross it and you are back at the start, a little faster, with whatever is left on the truck. See how many drops you can make before the last piece goes. The road and the load change every day.
 
 The seventh district ends with a delivery to the launch pad. Stick around after the receipt for the countdown.
@@ -115,6 +127,8 @@ The ticket says which rule a job has. If a job needs special equipment the garag
 ![Looking towards the open door of the garage](play/garage.jpg)
 
 Select the truck or open **Fleet** to change vehicles. The Workshop Special has a choice of beds and engines. The Bluebell can tow trailers. The workshop shows available parts for your current truck. You can try out springs, restraints and other tools, see which ones affect speed, grip or balance, then choose a paint colour. Open **Prizes** to display a keepsake.
+
+Choose **Workshop → Paint**. Tap a colour or a design to see it on your truck. Choose **Repaint** to keep it. The first two pages are free, including Air mail, Checker, Ripples and Clover. Paint changes only the finish.
 
 Open **Toy box** to browse all **1,500** pieces, rotate them, try moving parts and take pictures. On a delivery, pause and choose **Photo mode**. Drag to orbit. Pinch or use the zoom controls to compose the picture. You can also take a photo at the delivery door. The receipt steps aside so the whole group fits. Turn on **Postcard** for a printed border and a stamp. The shutter hides the controls for the saved frame.
 
