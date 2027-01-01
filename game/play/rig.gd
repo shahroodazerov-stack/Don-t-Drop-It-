@@ -13,8 +13,27 @@ const Traffic := preload("res://inspection/traffic.gd")
 const Street := preload("res://inspection/street.gd")
 const Liquid := preload("res://inspection/liquid.gd")
 const Depot := preload("res://play/depot.gd")
-const PAINTS := ["Factory","Tangerine","Spruce","Butter","Bluebird","Raspberry","Plum","Mint"]
-const HUES := [Color.WHITE, Color("e36037"), Color("287767"), Color("efba4c"), Color("378bd2"), Color("b8304f"),Color("795783"), Color("69cabe")]
+const PAINTS := ["Factory","Tangerine","Spruce","Butter","Bluebird","Raspberry","Plum","Mint",
+    "Air mail","Checker","Ripples","Clover","Hairpin","Pit crew","Club racer","Sunset","Sea glass","Sardine"]
+const HUES := [Color.WHITE, Color("e36037"), Color("287767"), Color("efba4c"), Color("378bd2"), Color("b8304f"),Color("795783"), Color("69cabe"),
+    Color("fff1cc"),Color("efb52c"),Color("1a527a"),Color("157954"),
+    Color("b52c23"),Color("242638"),Color("157570"),Color("652b52"),Color("1e747b"),Color("2864a0")]
+# Belt height, longitudinal centre of the roundel, and roundel scale.
+# Preserve painted orchard seals and mail logos on the branded doors.
+const SIGNWRITING:={
+    1:Vector3(.91,.18,1.), 2:Vector3(.86,0.,0.), 3:Vector3(1.01,.72,.77),
+    4:Vector3(.91,0.,0.), 5:Vector3(1.06,.71,.75), 6:Vector3(.91,.18,1.),
+    7:Vector3(1.64,.18,1.), 8:Vector3(1.19,0.,0.),
+    9:Vector3(1.53,1.28,.86), 10:Vector3(1.53,1.28,.86),
+    11:Vector3(1.53,1.28,.86), 12:Vector3(1.53,1.28,.86),
+    13:Vector3(1.53,1.28,.86), 14:Vector3(1.53,1.28,.86),
+    15:Vector3(1.26,0.,0.), 16:Vector3(1.38,0.,0.), 17:Vector3(.72,0.,0.),
+    18:Vector3(1.01,0.,0.), 19:Vector3(1.44,0.,0.), 20:Vector3(.69,0.,0.),
+    21:Vector3(.47,0.,0.), 22:Vector3(1.53,2.98,.86), 23:Vector3(2.67,0.,0.),
+    24:Vector3(.89,0.,0.), 140:Vector3(.28,0.,.79)
+}
+const ACCENT:=[Color("c92c25"),Color("221e2a"),Color("86ece4"),Color("d4ed71"),
+    Color("ffdc78"),Color("f34419"),Color("fff9e8"),Color("ffb534"),Color("97efc9"),Color("ffe799")]
 # Factory body colours embedded in the speciality vehicles' shared paint
 # surface. Tint only matching hues, preserving tyres, glass and trim.
 const COACHWORK:={1:"3c96c8",2:"db6047",3:"83c797",4:"c93e31",5:"fff0c8",6:"378889",
@@ -673,6 +692,24 @@ func paint(index: int) -> void:
     tint = index
     var special:bool=BODY.has(vehicle_id)
     var paint_root:Node3D=chassis.cab if vehicle_id==140 else vehicle
+    if vehicle_id==140:
+        var door:=paint_root.get_node_or_null("NumberBoards") as MeshInstance3D
+        if not door and index:
+            door=preload("res://play/door_plate.gd").new()
+            paint_root.add_child(door)
+        if door:
+            door.visible=index>0
+            if index:
+                var coat:=ShaderMaterial.new()
+                coat.shader=preload("res://play/enamel.gdshader")
+                Handmade.lay(coat,StandardMaterial3D.new())
+                coat.set_shader_parameter("paint",HUES[index])
+                coat.set_shader_parameter("original",Color.WHITE)
+                coat.set_shader_parameter("belt",SIGNWRITING[140])
+                if index>=8:
+                    coat.set_shader_parameter("design",index-7)
+                    coat.set_shader_parameter("ink",ACCENT[index-8])
+                door.material_override=coat
     for shape: MeshInstance3D in paint_root.find_children("*","MeshInstance3D",true,false):
         if not is_instance_valid(shape.mesh): continue
         if shape.is_in_group("untinted"): continue
@@ -688,6 +725,12 @@ func paint(index: int) -> void:
             refinish.shader = preload("res://play/enamel.gdshader")
             Handmade.lay(refinish,source)
             refinish.set_shader_parameter("paint",HUES[index])
+            if index>=8:
+                var spec:Vector3=SIGNWRITING[vehicle_id]
+                if shape.name!="Hull":spec.z=0.
+                refinish.set_shader_parameter("belt",spec)
+                refinish.set_shader_parameter("design",index-7)
+                refinish.set_shader_parameter("ink",ACCENT[index-8])
             if special:
                 refinish.set_shader_parameter("original",Color(BODY[vehicle_id]))
                 refinish.set_shader_parameter("preserve_trim",true)

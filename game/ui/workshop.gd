@@ -21,7 +21,11 @@ func _bench() -> void:
         for car in Board.STOCK:n+=int(car in player.owned)
         section("Vehicle shed","%d of %d owned"%[n,Board.STOCK.size()],false)
     else:_tabs(key)
-    if stats:_ratings(host.barn.preview)
+    if key=="paint" and player.counter.active:
+        chip("restore_paint",Vector2(153.,165.),Vector2(264.,78.),"Restore purchases","again",FOAM,COCOA,25)
+        if player.counter.privacy:
+            chip("ad_privacy",Vector2(153.,264.),Vector2(264.,78.),"Ad privacy","shield",FOAM,COCOA,26)
+    elif stats and key!="paint":_ratings(host.barn.preview)
     _tray(key,id)
     _selection(key,id,fitted)
     _buy_part(key,id,fitted,locked,price,short)
@@ -69,6 +73,15 @@ func _selection(key:String,id:int,fitted:bool) -> void:
     else:chip("fleet",toggle,Vector2(233.,66.),"Vehicles","truck",FOAM,COCOA,28)
 
 func _buy_part(key:String,id:int,fitted:bool,locked:bool,price:int,short:int) -> void:
+    if key=="paint" and not host.profile.counter.allows(id):
+        var shop=host.profile.counter
+        var amount:String=shop.prices.get(shop.pack(id),"")
+        var at:=Vector2(mid+451.,h-264.)
+        if shop.busy or not amount:
+            pill(at,Vector2(241.,75.),18.,TARMAC)
+            text_at("Waiting…" if shop.busy else "Unavailable",at,28,IVORY,.5,219.)
+        else:chip("buy_finish."+str(id),at,Vector2(241.,75.),"Buy "+amount,"",BUTTER,COCOA,30)
+        return
     var words:="Fit part"
     var icon:="check"
     var color:=BUTTER
@@ -127,6 +140,43 @@ func _tray(key:String,chosen:int) -> void:
             round_button("tools+1" if right else "tools-1",p+Vector2(side*minf(625.,mid-59.),0.),"next" if right else "prev","Next parts" if right else "Previous parts",33.)
         badge(p+Vector2(0.,87.),"%d / %d"%[page+1,total],"",99.,TARMAC,IVORY,22)
 
+func _swatch(id:int,p:Vector2,c:Color) -> void:
+    match id:
+        8,13:
+            for i in 3:
+                var a:=p+Vector2(-21.+16.*i,12.)
+                line(a,a+Vector2(11.,-24.),TARMAC if id==8 and i==1 else c,10.,false)
+        9:
+            for i in 3:
+                for k in 3:
+                    if (i+k)%2==0:soft(Rect2(p+Vector2(i*14.-21.,k*14.-21.),Vector2(14.,14.)),1.,c)
+        10:
+            for k in [-1.,1.]:
+                var q:=p+Vector2(0.,6.*k)
+                arc(q+Vector2(-12.,0.),12.,PI,TAU,c,5.,true)
+                arc(q+Vector2(12.,0.),12.,.0,PI,c,5.,true)
+        11:
+            for x in [-1.,1.]:
+                for y in [-1.,1.]:dot(p+Vector2(x,y)*11.,11.,c)
+            dot(p,5.,IVORY)
+        12:
+            line(p+Vector2(-24.,12.),p+Vector2(-9.,12.),c,10.,true)
+            line(p+Vector2(-9.,12.),p+Vector2(9.,-12.),c,10.,true)
+            line(p+Vector2(9.,-12.),p+Vector2(24.,-12.),c,10.,true)
+        14:
+            dot(p,24.,c)
+            text_at("8",p,38,TARMAC,.5)
+        15:
+            dot(p-Vector2(0.,4.),20.,c)
+            for i in 2:line(p+Vector2(-24.,7.+i*10.),p+Vector2(24.,7.+i*10.),Rig.HUES[id],5.)
+        16:
+            for i in 2:
+                for j in 2:arc(p+Vector2(-13.+22.*i,-10.+18.*j),11.,.0,PI,c,5.,true)
+        17:
+            poly(PackedVector2Array([p+Vector2(-25.,-13.),p+Vector2(-25.,13.),p+Vector2(-5.,0.)]),c)
+            line(p-Vector2(3.,0.),p+Vector2(13.,0.),c,24.,true)
+            dot(p+Vector2(15.,-3.),3.5,TARMAC)
+
 func _part_card(key:String,id:int,p:Vector2,width:float) -> void:
     var player:Profile=host.profile
     var equipped:=int(player.build[key])==id
@@ -136,6 +186,12 @@ func _part_card(key:String,id:int,p:Vector2,width:float) -> void:
     if key=="paint" and id:
         dot(icon,43.,TARMAC)
         dot(icon,40.,Rig.HUES[id])
+        if id>=8:
+            var color:Color=Rig.ACCENT[id-8]
+            _swatch(id,icon,color)
+            if not player.counter.allows(id):
+                dot(icon+Vector2(34.,20.),18.,TARMAC)
+                symbol("lock",icon+Vector2(34.,20.),13.,IVORY,TARMAC)
         arc(icon,31.,PI*1.22,PI*1.66,trim(IVORY,.72),6.,true)
     elif key=="paint" or id:
         stamp(int(player.build.truck) if key=="paint" else id,icon,Vector2(width-10.,95.))
@@ -232,6 +288,7 @@ func _placing(key:String,id:int,target:Vector2,fitted:bool,locked:bool,price:int
     else:symbol("undo",point,36.,IVORY,INK)
     var instruction:="Release to fit" if not price else "Release to buy for "+number(price)
     if not fits:instruction="Drag to the ring"
+    if key=="paint" and not host.profile.counter.allows(id):instruction="Preview only"
     if fitted:instruction="Already fitted"
     elif short:instruction="Need "+number(short)+" more coins"
     elif locked:instruction="Earn this prize first"
