@@ -86,12 +86,15 @@ static func safe_frame(screen:Vector2,glass:Vector2,free:Rect2) -> Rect2:
     if notch*2.>=screen.x:return full
     return Rect2(notch,live.position.y*unit.y,screen.x-2.*notch,live.size.y*unit.y)
 
+func _page_scale(size:Vector2) -> float:
+    return minf(size.x/1340.,size.y/820.)
+
 func resize_print() -> void:
     var screen:=get_viewport_rect().size
     var frame:=Rect2(Vector2.ZERO,screen)
     if OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android"):
         frame=safe_frame(screen,Vector2(DisplayServer.screen_get_size()),Rect2(DisplayServer.get_display_safe_area()))
-    ui_scale=maxf(.075,minf(frame.size.x/1340.,frame.size.y/820.))
+    ui_scale=maxf(.075,_page_scale(frame.size))
     page_origin=frame.position/ui_scale
     bleed=Rect2(-page_origin,screen/ui_scale)
     verge=page_origin.x

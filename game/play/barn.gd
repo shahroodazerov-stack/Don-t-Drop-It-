@@ -307,6 +307,13 @@ func _preview_fit(aspect:float,axes:Basis,camera_axes:Basis,slot:Rect2) -> Vecto
     var right:=(view.x+view.z*b).abs().dot(half)
     var lower:=(view.y+view.z*c).abs().dot(half)
     var upper:=(view.y+view.z*d).abs().dot(half)
+    if mode==HOME:
+        var driver:=_standing()+Vector3.UP*1.05-preview_center
+        var reach:=Vector3(.59,1.05,.43)
+        var edge:=view.x+view.z*a
+        left=maxf(left,edge.abs().dot(reach)-driver.dot(edge))
+        edge=view.x+view.z*b
+        right=maxf(right,edge.abs().dot(reach)+driver.dot(edge))
     var minimum:=maxf(6.15,size_hint.length()*.98+1.1)
     var depth:=maxf(minimum,maxf((left+right)/(b-a),(lower+upper)/(d-c)))*distance
     var x:=(right-left-depth*(a+b))*.5
@@ -400,6 +407,32 @@ func _pose() -> void:
             aperture=43.86+huge*3.2
     aperture=_field(aperture,aspect)
 
+    if mode==HOME and profile.medals(0)>0:_home_fit(aspect)
+
+func _standing() -> Vector3:
+    return Vector3(-side*.5-.46,.0,front*.44 if on_apron else rear*.32)
+
+## The back wall fixes our distance inside the barn. Fit the near tyre
+## and the waving hand between the two trays by widening the lens and
+## sliding sideways. A wide phone already has space for both.
+func _home_fit(aspect:float) -> void:
+    var a:=(garage_window.position.x*2.-1.)*aspect
+    var b:=(garage_window.end.x*2.-1.)*aspect
+    if a>=.0 or b<=.0:return
+    var back:=(eye-target).normalized()
+    var right:=Vector3(back.z,.0,-back.x).normalized()
+    var tail:=vehicle.transform*Vector3(side*.5,.85,rear)-eye
+    var driver:=vehicle.transform*_standing()+Vector3.UP*1.28-eye
+    var x0:=tail.dot(right)-.04
+    var x1:=driver.dot(right)+.66
+    var z0:=-tail.dot(back)
+    var z1:=-driver.dot(back)
+    var slope:=maxf(tan(deg_to_rad(aperture)*.5),(x1-x0)/(b*z1-a*z0))
+    var slide:=right*clampf(.0,x1-b*z1*slope,x0-a*z0*slope)
+    eye+=slide
+    target+=slide
+    aperture=rad_to_deg(2.*atan(slope))
+
 func tick(dt:float) -> void:
     day+=dt
     arrival+=dt
@@ -487,8 +520,7 @@ func _welcome(dt:float) -> void:
 ## By the tailgate, turned to the bodywork for the polishing and to you for the rest.
 func beside(dt:float) -> void:
     var axes:=vehicle.basis
-    var along:=front*.44 if on_apron else rear*.32
-    var spot:=vehicle.position+axes*Vector3(-side*.5-.46,0.,along)
+    var spot:=vehicle.transform*_standing()
     spot.y=.004
     var out:=camera.position-spot
     var goal:=atan2(axes.x.x,axes.x.z) if hero.player.assigned_animation=="polish" else atan2(out.x,out.z)

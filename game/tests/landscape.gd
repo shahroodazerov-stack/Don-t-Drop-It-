@@ -26,8 +26,11 @@ var track_stats := {}
 class County extends Houses:
     var borders:=[]
     func _stamp(id:int,t:Transform3D,far_at:=108.,block:=.0) -> void:
-        if id in [791,792,797,848,849,1018] and t.origin.y>=-40.:borders.append([id,t])
+        if id in [739,791,792,797,848,849,902,903,904,907,1018] and t.origin.y>=-40.:borders.append([id,t])
         super(id,t,far_at,block)
+    func _single(id:int,p:Vector3,basis:Basis,end:=115.) -> Node3D:
+        if id in [902,907]:borders.append([id,Transform3D(basis,p)])
+        return super(id,p,basis,end)
 
 func _init() -> void:
     call_deferred("run")
@@ -213,5 +216,17 @@ func _grounded(town:County) -> bool:
             var gap:=toe.y-town.valley.elevation(toe)
             if gap>.035:
                 print("Raised foot on ",town.job.key," model ",entry[3]," gap ",gap)
+                return false
+    var corners:=town.valley.corners
+    for item in corners.floats:
+        var boat:=item.body as Node3D
+        var surface:=item.surface as MeshInstance3D
+        var half:Vector2=surface.mesh.size*.5
+        for time:float in [.0,1.2,2.62,3.81]:
+            corners.tick(time,item.rest.origin)
+            var local:=surface.transform.affine_inverse()*boat.position
+            var wave:=Weather.stream_level(surface,boat.position,time)
+            if absf(local.x)>half.x or absf(local.z)>half.y or absf(local.y-wave.x)>.001:
+                print("Beached prop on ",town.job.key," at ",local)
                 return false
     return true

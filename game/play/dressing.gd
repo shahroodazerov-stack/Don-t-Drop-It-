@@ -27,7 +27,7 @@ const RangeView := preload("res://play/distance_view.gd")
 const Nature := preload("res://inspection/nature.gd")
 const Architecture := preload("res://inspection/architecture.gd")
 const WOODS := [
-    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,739,740,758],
+    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,769,740,758],
     [734,734,733,755,732,735],[840,840,843,756,757,844,758],[753,741,746,750,747,742],[754,733,756,753,735,750]
 ]
 const LEAVES := [
@@ -153,6 +153,7 @@ func install(floor_field:Valley) -> void:
     _grass()
     _peaks()
     if job.key==0:_orchard()
+    if zone==5:acts.forecourt()
     _scatter()
     ground_shade.apply(valley.sky.soil)
 
@@ -1024,7 +1025,10 @@ func _scatter() -> void:
             if id in [737,738,741,742,743,744,747,751,752,753,755,756,757]:
                 piece.lod_bias=.37 if quality else .28
             if id==747:piece.lod_bias=.47 if quality else .39
-            if id in [748,749]:piece.lod_bias=.65 if quality else .48
+            if id==739:piece.lod_bias=1.21 if quality else .91
+            if id in [740,758]:piece.lod_bias=.73 if quality else .55
+            if id in [748,749,750,769]:piece.lod_bias=.67 if quality else .51
+            if id in [900,902,907,909]:piece.lod_bias=.64 if quality else .48
             piece.visibility_range_end=float(limits[key])*(.78 if not quality else 1.)
             piece.visibility_range_end_margin=3.41
             if not quality or (id>=775 and id<=800) or id==831:

@@ -34,6 +34,9 @@ func props(id:int,entry:Dictionary,places:Array) -> void:
     elif id>=800 and id<=854 and maxf(size.x,size.z)<8.:
         radii=radii*.68+Vector2.ONE*.09
         strength=.78
+    elif (id>=899 and id<=919) or id in [926,927,930]:
+        radii=radii*.67+Vector2.ONE*.25
+        strength=.66
     elif id in [680,681,682,683,684,686]:
         radii=radii*.64+Vector2.ONE*.34
         strength=.5

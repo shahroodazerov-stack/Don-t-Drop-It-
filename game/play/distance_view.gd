@@ -155,8 +155,10 @@ func _out(a: float, far: float) -> Vector2:
     var t := minf(half.x/maxf(.001,absf(dir.x)),half.y/maxf(.001,absf(dir.y)))
     return box.get_center()+dir*(t+far)
 
-func _add(id: int, p: Vector2, turn: float, size: Vector3, sink := 0.) -> void:
-    var pose := Transform3D(Basis(Vector3.UP,turn).scaled_local(size),Vector3(p.x,_at(p).x-sink,p.y))
+func _add(id: int, p: Vector2, turn: float, size: Vector3, sink := 0., lean := .0) -> void:
+    var face := Basis(Vector3.UP,turn)
+    if lean:face*=Basis(Vector3.BACK,lean)
+    var pose := Transform3D(face.scaled_local(size),Vector3(p.x,_at(p).x-sink,p.y))
     var away := p-box.get_center()
     var key := Vector2i(id,floori(fposmod(atan2(away.x,away.y),TAU)/TAU*SECTORS))
     if not pots.has(key): pots[key]=[]
@@ -173,7 +175,17 @@ func _stand(sea: float) -> void:
         var wet := here.x<sea+1.
         if wet and id!=828: continue
         var size := rng.randf_range(1.5,2.7)*(1.7 if id==802 else 1.)
-        _add(id,p,rng.randf()*TAU,Vector3.ONE*size,(here.x-sea+2. if wet else 2.2*size))
+        var yaw:=rng.randf()*TAU
+        if wet:
+            # The narrow stack rises from a spreading fan of shale.
+            var along:=Vector2(cos(yaw),-sin(yaw))*size
+            var q:=p+along*3.67
+            var cliff:=.87+.23*sin(yaw*2.51)
+            _add(828,p,yaw,Vector3(1.57,cliff,1.27)*size,here.x-sea+1.75*size,-.42)
+            _add(807,q,yaw+.44,Vector3(4.9,1.68,2.48)*size,_at(q).x-sea+.71*size,.13)
+            q=p-along*5.32
+            _add(807,q,yaw-.55,Vector3(3.66,1.12,2.76)*size,_at(q).x-sea+.51*size,-.15)
+        else:_add(id,p,yaw,Vector3.ONE*size,2.2*size)
         taken.append(p)
     # Landmarks all the way round, then the villages under them.
     var turn := rng.randf()*TAU
@@ -237,7 +249,8 @@ func _bay(sea: float) -> void:
             if float(here[2])<0. or float(here[0])<34. or float(here[0])>62. or _near(spots,p,38.): continue
             spots.append(p)
             var away: Vector2=p-box.get_center()
-            _add(PIERS[(turn_of+n)%4],p,atan2(away.x,away.y),Vector3.ONE*1.15,_at(p).x-sea-1.2)
+            var pier:int=PIERS[(turn_of+n)%4]
+            _add(pier,p,atan2(away.x,away.y),Vector3.ONE*1.15,_at(p).x-sea+1.15*float(scenery.db.assets[pier].waterline))
             break
     for n in 400:
         if spots.size()>=24: break
@@ -249,12 +262,22 @@ func _bay(sea: float) -> void:
         if spots.size()<=9:
             # An island is a few of the big rocks leaning together.
             var size := rng.randf_range(1.5,2.9)
+            var reef:=spots.size()%3==0
             for k in 3:
-                var q := p+Vector2.from_angle(rng.randf()*TAU)*k*5.*size
-                _add(([821,823,821] if spots.size()%3 else [828,828,828])[k],q,rng.randf()*TAU,Vector3.ONE*size*(1.-.24*k),_at(q).x-sea+2.4*size)
-            if spots.size()<3: _add(1286,p+Vector2(0.,9.*size),rng.randf()*TAU,Vector3.ONE*1.5,_at(p+Vector2(0.,9.*size)).x-sea-1.)
+                var q:=p+Vector2.from_angle(rng.randf()*TAU)*k*size*(2.81 if reef else 4.2)
+                var yaw:=rng.randf()*TAU
+                if reef:
+                    # A bent stack, a broken shelf and the remains of a smaller stack.
+                    var shape:Vector3=[Vector3(1.34,.92,1.),Vector3(2.97,1.29,2.33),Vector3(.88,.54,.71)][k]
+                    _add([828,807,828][k],q,yaw,shape*size,_at(q).x-sea+1.47*size,[-.26,.13,.36][k])
+                else:
+                    _add([821,823,821][k],q,yaw,Vector3.ONE*size*(1.-.24*k),_at(q).x-sea+2.4*size)
+            if spots.size()<3:
+                var point:=p+Vector2(0.,4.41*size)
+                _add(1286,point,rng.randf()*TAU,Vector3.ONE*1.5,_at(point).x-sea-1.)
         else:
-            _add(FLEET[spots.size()%FLEET.size()],p,rng.randf()*TAU,Vector3.ONE*1.5,deep+.2)
+            var boat:int=FLEET[spots.size()%FLEET.size()]
+            _add(boat,p,rng.randf()*TAU,Vector3.ONE*1.5,deep+1.5*float(scenery.db.assets[boat].waterline))
 
 func _near(taken: Array[Vector2], p: Vector2, gap: float) -> bool:
     for q in taken:
@@ -327,6 +350,9 @@ func _scatter() -> void:
         for part in shapes[key.x]:
             var piece:=Scenery.batch(part,pots[key])
             piece.lod_bias=.12
+            if zone==2:
+                if key.x in [807,821,823,828]:piece.lod_bias=.51
+                elif key.x in FLEET or key.x in PIERS:piece.lod_bias=.92
             add_child(piece)
     pots.clear()
     shapes.clear()

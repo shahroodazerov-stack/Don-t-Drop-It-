@@ -1,6 +1,9 @@
 ## Handmade jobs: three things to keep, one tip to beat, one button to go again.
 extends "res://ui/logbook.gd"
 const Rules:=preload("res://play/twist.gd")
+const BRIEF_TIME:=1.75
+const GOAL_TIME:=2.6
+const LAUNCH_DISTANCE:=10.
 ## What the three things look like. Drawn, so they read at thumb size.
 var lost_time:=9.
 var tip_note:=""
@@ -9,6 +12,8 @@ var tip_shown:=.0
 var coin_time:=.0
 var blaze:=.0
 var charge_age:=9.
+var brief_time:=.0
+var next_goals:Array[String]=[]
 var goal_note:=""
 var goal_time:=9.
 var rank_time:=9.
@@ -30,11 +35,16 @@ func _clear_run() -> void:
     tip_shown=.0
     tip_time=.0
     signal_time=.0
+    incident=.0
+    camera_time=.0
+    stamp_time=.0
     coin_time=.0
     blaze=.0
     note_time=9.
     lost_time=9.
     charge_age=9.
+    brief_time=.0
+    next_goals.clear()
     goal_time=9.
     lap_time=9.
 
@@ -79,22 +89,34 @@ func _note(words:String,safe:bool) -> void:
 
 ## One of the three goals was just finished.
 func goal(words:String) -> void:
+    if goal_time<GOAL_TIME:
+        next_goals.append(words)
+        return
     goal_note=words
     goal_time=.0
 
 func gauges(dt:float) -> void:
     super(dt)
-    goal_time+=dt
+    if view in ["paid","crash"]:rank_time+=dt
+    if view!="drive":return
     lap_time+=dt
     charge_age+=dt
-    rank_time+=dt
     lost_time+=dt
     note_time+=dt
     tip_time=maxf(.0,tip_time-dt)
     coin_time=maxf(.0,coin_time-dt)
     blaze=maxf(.0,blaze-dt*.8)
     var t:=_rules()
-    if t:tip_shown=lerpf(tip_shown,t.tip,1.-exp(-9.*dt))
+    if not t:return
+    _start_briefing(t.d,t,dt)
+    tip_shown=lerpf(tip_shown,t.tip,1.-exp(-9.*dt))
+    # A mission can finish under another notice. Give each earned goal
+    # its own turn on screen, including after a trip to the camera.
+    if goal_time>=GOAL_TIME or host.ui.toast or brief_time<BRIEF_TIME:return
+    goal_time+=dt
+    if goal_time>=GOAL_TIME and next_goals:
+        goal_note=next_goals.pop_front()
+        goal_time=.0
 
 ## A missing piece is a dark socket and a strike, so a drop is legible
 ## even on a bright road or when colour cues aren't useful.
@@ -150,9 +172,8 @@ func _driving() -> void:
     _nudge(d,t)
     # Training and save notices get the same space as the job prompt.
     if host.ui.toast:return
-    if not j.started or (d.time<1.75 and t.tries==0 and not t.rush):
-        _briefing(t,d.time)
-    elif goal_time<2.6:_goal_card()
+    if brief_time<BRIEF_TIME:_briefing(t,brief_time)
+    elif goal_time<GOAL_TIME:_goal_card()
     elif t.rush:_laps(t)
     elif j.rival_progress>=.0 and is_finite(j.split) and d.time>2.:
         var ahead:=j.split<=.0
@@ -267,19 +288,38 @@ func _laps(t:Rules) -> void:
 
 func _goal_card() -> void:
     var motion:=float(host.profile.prefs.shake)
-    var rise:=smoothstep(.0,.22,goal_time)-smoothstep(2.3,2.6,goal_time)
-    var width:=clampf(measure(goal_note,24)+150.,300.,480.)
+    var rise:=smoothstep(.0,.22,goal_time)-smoothstep(GOAL_TIME-.3,GOAL_TIME,goal_time)
+    var width:=clampf(measure(goal_note,24)+176.,330.,500.)
     var p:=Vector2(mid,128.-12.*(1.-rise)*motion)
     var zone:=Rect2(p-Vector2(width*.5,25.),Vector2(width,50.))
     var tint:=Color("245847")
     soft(zone,17.,tint)
     symbol("check",p+Vector2(29.-width*.5,0.),16.,IVORY,tint)
-    text_at(goal_note,p+Vector2(57.-width*.5,0.),24,IVORY,.0,width-140.)
-    text_at("+%d"%Profile.Missions.FEE,p+Vector2(width*.5-22.,0.),24,BUTTER,1.,70.)
+    text_at(goal_note,p+Vector2(57.-width*.5,0.),24,IVORY,.0,width-167.)
+    coin(p+Vector2(width*.5-84.,0.),16.)
+    text_at("+%d"%Profile.Missions.FEE,p+Vector2(width*.5-17.,0.),25,BUTTER,1.,49.)
+
+## A brush of either pedal starts the clock. A new driver still needs
+## the destination and steering lesson when the truck finally moves.
+func _start_briefing(d:Drive,t:Rules,dt:float) -> void:
+    if not host.journey.started:brief_time=.0
+    elif t.tries>0 or t.rush:brief_time=BRIEF_TIME
+    elif d.job.key==0 and host.profile.prefs.guide and host.profile.medals(0)==0:
+        # Begin the half-second fade on movement and finish it even if
+        # the driver comes to a stop partway through.
+        if d.distance_moved>=6.:
+            brief_time=minf(BRIEF_TIME,maxf(BRIEF_TIME-.5,brief_time)+dt)
+    else:brief_time=d.time
+
+func _needs_gas(d:Drive,t:Rules) -> bool:
+    if not host.journey.started:return true
+    if d.job.key!=0 or t.rush or d.distance_moved>=LAUNCH_DISTANCE:return false
+    if d.time<.35 or d.throttle>.05 or d.braking or absf(d.v)>.75:return false
+    return host.profile.prefs.guide and host.profile.medals(0)==0
 
 func _briefing(t:Rules,seconds:float) -> void:
     var motion:=float(host.profile.prefs.shake)
-    var u:=1.-smoothstep(1.25,1.75,seconds)
+    var u:=1.-smoothstep(BRIEF_TIME-.5,BRIEF_TIME,seconds)
     var rise:=(1.-smoothstep(.0,.24,age))*motion
     var center:=Vector2(mid,142.-15.*rise)
     var title:=t.text("goal")
@@ -300,7 +340,7 @@ func _lesson(d:Drive,t:Rules) -> String:
     var first:bool=host.profile.medals(0)==0
     var touch:bool=host.touch() and not host.is_pad()
     if first and t.tries==0:
-        if d.time>=3.5:return ""
+        if d.distance_moved<.5 or d.distance_moved>=30. or d.v<1.:return ""
         if touch:return "Drag or tap to steer"
         return "Steer with %s and %s"%[host.key_name("left"),host.key_name("right")]
     var again:bool=first and t.tries==1
@@ -373,7 +413,7 @@ func _nudge(d:Drive,t:Rules) -> void:
     var tone:=RUST
     var icon:="warning"
     var sliding:=t.slide>.18 and t.boost<=.0
-    if not host.journey.started:
+    if _needs_gas(d,t):
         if touch and not host.is_pad():
             _hold_pedal()
             return
@@ -503,7 +543,7 @@ func _pads(t:Rules) -> void:
     if t.kind!="piano":
         var stop:bool=assist and d.hint.get("wait",.0)>.0 and d.v>1.5
         _pedal("brake",Vector2(w-234.,h-110.),Vector2(126.,148.),Color("ad4035"),"down","Brake",stop)
-    var start:bool=not host.journey.started
+    var start:=_needs_gas(d,t)
     _pedal("gas",Vector2(w-91.,h-133.),Vector2(130.,194.),Color("147854"),"up","Go",start)
 
 ## The steering pad charges a short kick, then a longer one. Show it

@@ -79,6 +79,7 @@ func drive(id:int) -> void:
         for other:String in pads:
             if key<other:
                 expect(not area.grow(7.9).intersects(pads[other]),kind+" gap "+key+" / "+other)
+    if id==0:await false_start(d)
     if pads.has("gas"):
         touch(0,"gas",true)
         advance(.3)
@@ -507,13 +508,34 @@ func control_pages() -> void:
     await draw()
     expect(game.settings_tab==0,"wrap to driving from the last tab")
 
+func false_start(d:Drive) -> void:
+    for pedal in ["brake","gas"]:
+        touch(1,pedal,true)
+        advance(.06,.01)
+        touch(1,pedal,false)
+        advance(3.7)
+        await draw()
+        expect(game.journey.started and d.time>3.5,"journey clock started")
+        expect(game.ui._needs_gas(d,d.twist),"hold prompt after a brush of "+pedal)
+        expect(game.ui.brief_time==.0,"keep the cake instructions")
+        expect(not game.ui._lesson(d,d.twist),"steering comes after moving")
+
 func pause_menu() -> void:
+    var ui:=game.ui
+    ui.goal("Collect 80 coins")
+    ui.goal("Save a falling load 2 times")
+    ui.delivery_notice("charged",null)
+    ui.delivery_notice("bank",[18])
+    ui.camera_time=.55
     tap("pause")
+    advance(3.)
     await draw()
     if not expect(game.view=="pause","pause by touch"):return
     sheet()
     expect("photo" in game.ui.buttons and "skip" not in game.ui.buttons,"photo during a drive")
     await photo_tools()
+    expect(ui.goal_note=="Collect 80 coins" and ui.goal_time==.0,"first mission preserved")
+    expect(ui.note_time==.0 and ui.charge_age==.0 and ui.camera_time==.55,"pause all road prompts")
     tap("settings")
     await draw()
     expect(not "credits" in game.ui.buttons and not "quit" in game.ui.buttons,"keep this run in reach")
@@ -523,6 +545,8 @@ func pause_menu() -> void:
     tap("resume")
     await draw()
     expect(game.view=="drive","return to the road")
+    expect(ui.note_time>.0 and ui.camera_time<.55,"resume all road prompts")
+    expect(ui.goal_time==.0,"briefing takes precedence")
 
 func photo_tools() -> void:
     tap("photo")
@@ -557,13 +581,20 @@ func field_trip() -> void:
     var j:=game.journey
     var guide:=game.profile.safari
     var found:=0
+    var guided:=false
+    var next_goal:=false
     game.pilot=Hand.new("sharp",0)
     for tick in 500:
         if j.phase!=Journey.DRIVING:break
         found=guide.closest(j.houses.shore.exhibits,j.d.s)
         if found:break
         game._process(.05)
+        if game.ui._lesson(j.d,j.d.twist):guided=true
+        if game.ui.goal_note=="Save a falling load 2 times" and game.ui.goal_time<2.:next_goal=true
     game.pilot=null
+    expect(guided and not game.ui._lesson(j.d,j.d.twist),"steering lesson follows distance")
+    expect(not game.ui._needs_gas(j.d,j.d.twist),"start hint retired")
+    expect(next_goal,"both completed goals announced")
     if not expect(found>0,"wildlife on the wedding route"):return
     await draw()
     expect("wild_shot" not in game.ui.buttons,"first delivery stays clear")

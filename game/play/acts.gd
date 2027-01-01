@@ -8,7 +8,7 @@ const Library:=preload("res://inspection/library.gd")
 const PLAY:=[
     [["lane",[746],1.],["grid",[738,737],.85],["rows",[793,952],1.],["lane",[745],.95],["rows",[761,765],1.],["wall",[822],.62]],
     [["lane",[733],1.15],["wall",[822,810],.72],["lane",[745],1.],["rows",[762,763],1.],["wall",[803,804,822],.9]],
-    [["lane",[750],1.],["rows",[760,765],1.],["grid",[740,752],.9],["lane",[748],.85],["wall",[807,803],1.3]],
+    [["lane",[750],1.],["terrace",[760,765,739],1.],["grid",[740,752],.9],["lane",[748],.85],["wall",[807,803],1.3]],
     [["wall",[830,822],.62],["lane",[733],1.2],["wall",[822,804],.7],["grid",[734],.6]],
     [["wall",[826,829,827],.72],["lane",[840],1.15],["wall",[822,827],.8],["rows",[843,842],1.],["wall",[811,827,826],.8]],
     [],
@@ -134,6 +134,40 @@ func _rows(ids:Array,size:float,s:float,till:float,side:float) -> void:
     for k in floori((till-s)/5.):
         for x:float in [6.5,12.]:town.used(town.valley.ground(s+k*5.,side*(3.4*town.span+x)),2.6)
 
+# Clipped edge, two trellises of lemon trees and a strip of lavender.
+# Follow the chord of the actual bank so the posts meet the ground.
+func _terrace(ids:Array,size:float,s:float,till:float,side:float) -> void:
+    for row in 4:
+        var id:int=ids[[0,2,1,2][row]]
+        var entry:Dictionary=town.db.assets[id]
+        var citrus:=id==739
+        var width:=5.024 if citrus else float(entry.anchors.RowEnd[0])-float(entry.anchors.RowStart[0])
+        var f:float=size*[.79,.86,.91,.83][row]
+        var unit:=f*width
+        var step:=unit+(1.3 if citrus else .0)
+        var x:float=side*(3.44*town.span+3.39+row*3.)
+        var at:=s+unit*.5+(2.31 if row==3 else .0)
+        while at<till-unit*.5:
+            var here:=at
+            at+=step
+            if not _open(here):continue
+            var a:Vector3=town.valley.ground(here-unit*.5,x)
+            var b:Vector3=town.valley.ground(here+unit*.5,x)
+            var p:=(a+b)*.5
+            var across:=b-a
+            var length:=across.length()
+            if length<unit*.66 or length>unit*1.4:continue
+            if p.y<town.valley.lake_height+.22 or not town.space(p,1.):continue
+            if absf(p.y-town.valley.elevation(p))>.22:continue
+            across/=length
+            if absf(across.y)>(.16 if citrus else .32):continue
+            var front:=across.cross(Vector3.UP).normalized()
+            var frame:=Basis(across,front.cross(across),front)
+            var scale_by:=Vector3((length+.042)/width,f*(.71 if id==760 else 1.),f)
+            town._stamp(id,Transform3D(frame.scaled_local(scale_by),p-Vector3.UP*.088),108.)
+        for k in floori((till-s)/4.):
+            town.used(town.valley.ground(s+k*4.,x),1.68)
+
 func _grid(ids:Array,size:float,s:float,till:float,side:float) -> void:
     var id:int=ids[int(town.job.key)%ids.size()]
     var ext:=Library.vector(town.db.assets[id].size)
@@ -180,3 +214,64 @@ func street(where,ids:Array) -> void:
             var radius:=.75 if id!=882 else .4
             if not town.space(p,radius,-.15):continue
             town._stamp(id,Transform3D(town._face(at,-side*PI*.5).scaled_local(Vector3.ONE*(.8 if id==753 else 1.)),p),95. if id in [753,882] else 52.,radius)
+
+# Between the freight yard and the first shops there is a small square.
+# Fill the free side of the pavement, clear of the loading platform.
+func forecourt() -> void:
+    var out:=1. if int(town.job.key)%2==0 else -1.
+    match town.job.event:
+        "clock","tram","robot":
+            # Last departure. Leave room for a passenger at the timetable.
+            var stop:=_canopy(902,out)
+            _pavement(904,stop-3.77,out,1.86)
+            _pavement(903,stop+3.46,out,1.24)
+            _pavement(916,stop+5.27,out,1.81)
+        "neon","chime":
+            var stand:=_canopy(907,out)
+            _pavement(909,stand-6.08,out,1.61)
+            _pavement(910,stand-3.35,out,1.27)
+            _pavement(915,stand+3.11,out,1.41)
+        _:
+            _pavement(926,12.85,out,1.89)
+            _pavement(901,16.32,out,1.79)
+            _pavement(911,20.61,out,1.81)
+    _pavement(900,22.41,-out,1.98)
+    _pavement(916,24.27,-out,1.53)
+
+func _canopy(id:int,out:float) -> float:
+    for s:float in [17.6,19.1,16.1,21.]:
+        for x:float in [2.44,3.06]:
+            if _pavement(id,s,out,x):return s
+    return 17.6
+
+func _pavement(id:int,metres:float,side:float,back:float) -> bool:
+    var at:float=town.r.start+metres
+    if not _open(at):return false
+    var row:Dictionary=town.db.assets[id]
+    var half:=Library.vector(row.size)*.5
+    var p:Vector3=town.valley.ground(at,side*(3.28*town.span+back))
+    var facing:Basis=town._face(at,-side*(1.01 if id in [903,904,910] else PI*.5))
+    if not town.fits(p,facing,half,.71):return false
+    # Keep the step flush with the pavement. A bay that needs more
+    # levelling than the curb can hide stays open.
+    var floor_y:=p.y
+    var top:=p.y
+    for x:float in [-half.x,half.x]:
+        for z:float in [-half.z,half.z]:
+            var q:=p+facing*Vector3(x,.0,z)
+            var h:float=town.valley.elevation(q)
+            floor_y=minf(floor_y,h)
+            top=maxf(top,h)
+            if town.valley.from_path(q)<3.28*town.span+.27:return false
+    if top-floor_y>.18 or floor_y<=town.valley.lake_height:return false
+    p.y=floor_y-.016
+    var foot:=Library.vector(row.minimum)+Vector3(half.x,.0,half.z)
+    var place:=Transform3D(facing,p-facing*foot)
+    if town.job.night and id in [902,907]:
+        var model:Node3D=town._single(id,place.origin,facing,67.)
+        town.street.lights(model,"On",true)
+        town.lamps.append({"body":model,"s":at})
+        town.ground_shade.props(id,row,[place])
+    else:town._stamp(id,place,67.)
+    town.claim(p,facing,half)
+    return true

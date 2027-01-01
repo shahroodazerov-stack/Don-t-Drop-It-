@@ -3,6 +3,14 @@
 extends "res://ui/paper.gd"
 const Station:=preload("res://play/barn.gd")
 
+# Give the truck and its driver more room between the job cards on
+# tablets, keeping the same minimum touch area as the phone.
+func _page_scale(size:Vector2) -> float:
+    var standard:=super(size)
+    if view!="garage" or size.y<=.0:return standard
+    var width:=lerpf(1620.,1450.,smoothstep(1.35,1.765,size.aspect()))
+    return minf(standard,maxf(size.x/width,44./MIN_TARGET))
+
 func _garage_pin(tag:String,label:String,glyph:String,anchor:String,offset:Vector2) -> void:
     var room:Station=host.barn
     var aim:=to_page(room.camera.unproject_position(room.point(anchor)))+offset
@@ -188,7 +196,7 @@ func _room_frame() -> void:
     if not is_instance_valid(host.barn):return
     match view:
         "garage":
-            host.barn.garage_window=_viewport_slot(Vector2(485.,272.),Vector2(w-465.,h-122.))
+            host.barn.garage_window=_viewport_slot(Vector2(516.,272.),Vector2(w-458.,h-122.))
         "ticket":
             var top:=Vector2(_docket().end.x+24.,183.)
             var bottom:=h-(216. if host.ticket_from=="wildlife" else 155.)
