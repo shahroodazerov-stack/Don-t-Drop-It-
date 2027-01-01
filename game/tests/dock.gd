@@ -236,8 +236,12 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
             _ride(dock,rig)
         if dock.platform_robot():
             _platform(dock,d,rig)
-        if rig.vehicle_id==23 and dock._kind=="yard":
+        if rig.vehicle_id==23 and dock._kind in ["yard","fitted"]:
             _quarry(dock,d,rig)
+        if dock._kind=="pasture":
+            var face:=dock.item.global_basis.z.normalized()
+            var eye:=view.subject.direction_to(camera.position)
+            check(face.dot(eye)>.36,"livestock facing away from the print")
         if d.job.key==55:
             var stack := dock.model.find_child("LaunchStack",true,false) as Node3D
             check(is_instance_valid(stack),"launch actor")

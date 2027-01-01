@@ -234,7 +234,7 @@ func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
     var ray := Vector3(side*.839,.519,-.732)
     if stop.platform_robot():
         return Vector3(side,.028,side*.025*sway*sin(time*.37))
-    if stop._kind=="yard" and stop._rig.vehicle_id==23:
+    if stop._kind in ["yard","fitted"] and stop._rig.vehicle_id==23:
         # A view down the walkway clears the high walls of the quarry bed.
         ray=Vector3(side*.58,.21,-1.)
     elif stop._kind=="fitted":
@@ -247,7 +247,9 @@ func _portrait(stop: Dock, time: float, sway: float) -> Vector3:
     elif stop.toss and stop.toss.open_corner:
         ray=Vector3(side,.56,-.38)
     elif stop._kind=="pasture":
-        ray = Vector3(side,.331,-.756)
+        # The animals face the barn. See their faces over the near rail
+        # without crossing the far wall, even in the taller tablet frame.
+        ray = Vector3(-side*.73,.48,-1.)
     elif stop._kind=="garage":
         ray = Vector3(side*.8,.347,.816)
     return ray.rotated(Vector3.UP,.051*sway*sin(time*.317))
