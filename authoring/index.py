@@ -28,32 +28,33 @@ def update():
     table = "\n".join(rows)
     readme = f"""# Don't Drop It!
 
-Drive a wedding cake up a mountain in a pickup truck. Keep the couple on top, beat the clock and try to collect the stamps along the way. Then take a sleeping bear through a forest or drive a giant magnet down a busy street.
+Grandma made the tiny couple on top of the wedding cake. Between the bakery and the orchard lie 349 metres of country road and two trampolines. Get them to the reception in one piece, then try the downhill piano delivery. The brakes are out.
 
-**[Download for Windows x64](https://codeload.github.com/Sazeri02/godot-game-3/zip/refs/heads/windows-playtest)** · [Watch 55 seconds of gameplay](https://raw.githubusercontent.com/Sazeri02/godot-game-3/main/docs/play/Dont-Drop-It-Gameplay.mp4) · [Controls and play guide](docs/PLAY.md) · [Build and test](docs/DEVELOPMENT.md)
+**[Play in your browser](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/)** · [Controls and play guide](docs/PLAY.md) · [Build for iPhone](docs/IPHONE.md) · [Build and test](docs/DEVELOPMENT.md)
 
-[![The wedding cake delivery in Godot](docs/play/cake.jpg)](https://raw.githubusercontent.com/Sazeri02/godot-game-3/main/docs/play/Dont-Drop-It-Gameplay.mp4)
+[![The Bluebell on its way to the wedding](docs/play/cake.jpg)](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/)
 
-## Play the game
+## Drive the Bluebell
 
-**Windows** — Choose **Extract All** on the [playtest ZIP](https://codeload.github.com/Sazeri02/godot-game-3/zip/refs/heads/windows-playtest). Open the extracted folder. Run **Assemble.cmd** once, wait for **Ready**, then open **DontDropIt.exe**. Keep the PCK beside it. The [download branch](https://github.com/Sazeri02/godot-game-3/tree/windows-playtest) contains the unsigned build, a plain-text Windows command file to join the pieces and checksums for the two game files. No extra software is needed.
+Choose **Deliver the cake** or press **Enter**. Hold **Go** with your right thumb and slide your left between the arrows to steer. On a keyboard, use **WASD** or the **arrow keys**. If the cake starts to lean, steer the same way to catch it.
 
-**Godot 4.8** — Import [game/project.godot](game/project.godot) from this branch. Wait for the import to finish and press **F5**. The editor runs the game directly. [Export instructions](docs/DEVELOPMENT.md#package-a-desktop-build) cover Linux, Windows and macOS.
-
-Press **Enter** twice to start your first job. Drive with **WASD** or the **arrow keys**. Tap **Space** to steady the load. In the garage, choose **Job board** to see the story deliveries or **Freight board** to try any cargo immediately.
+From the garage, choose **Drive now** for the next job. Open the **Job board** and tap the star to find **House Specials**. Try catching a fish in midair or keeping an ice swan under a moving cloud.
 
 | | |
 |:---:|:---:|
-| ![Buying springs for the Bluebell](docs/play/lift.jpg) | ![A bear rides through the woods](docs/play/bear.jpg) |
-| Fit parts and tune the suspension | Bring Maple home without waking her |
-| ![Driving the aquarium through Port Limone](docs/play/docks.jpg) | ![A horseshoe magnet collects metal](docs/play/magnet.jpg) |
-| Keep water in the aquarium | Collect tools and dodge heavy scrap |
+| ![The workshop lift](docs/play/lift.jpg) | ![A sleeping bear on the forest road](docs/play/bear.jpg) |
+| Try a set of springs before you buy | Coast downhill to keep Maple asleep |
+| ![The aquarium delivery in Port Limone](docs/play/docks.jpg) | ![The phone controls on the road](docs/play/phone.jpg) |
+| Get under the ring before the fish lands | Tap the brake in a bend to start a slide |
+| ![A postcard from the road](docs/play/surprise.jpg) | ![The local photo album](docs/play/album.jpg) |
+| Photograph the wildlife | Star a favourite in the album |
 
-- **56 campaign jobs** in seven districts, from Buttercup Valley to Rocket Ridge.
-- **187 freight jobs** with live animals, fragile glass, heavy machinery and more.
+- **248 deliveries** across seven districts, with 56 story jobs, five specials and 187 repeatable freight orders.
 - **24 vehicles and a custom chassis**, with trailers, suspension, restraints, paint and accessories.
-- **65 keepsakes**, an 18-subject photo safari, a postcard album and the full model gallery.
+- **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
 - **10 original music tracks** and 121 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
+
+To run locally, import [game/project.godot](game/project.godot) in **Godot 4.8**, wait for the initial import and press **F5**. The [packaging guide](docs/DEVELOPMENT.md#package-a-desktop-build) covers Linux, Windows and macOS.
 
 ## 3D model library
 

@@ -1,5 +1,7 @@
 # Working on Don't Drop It!
 
+For the unsigned phone build, see [Run on iPhone](IPHONE.md). For the browser, see [Publish the browser version](#publish-the-browser-version).
+
 The game lives in [game](../game). Import [project.godot](../game/project.godot) in **Godot 4.8 stable** and run the project with F5. The standard editor is enough. It will extract embedded textures, make import sidecars and populate `.godot` on the first launch. Allow the import to finish. The game uses the OpenGL Compatibility renderer. It has no network service.
 
 For a clean check from the repository root, set `GODOT` to the 4.8 executable on your path.
@@ -23,15 +25,15 @@ find game -name '*.glb.import' -delete
 | Area | Start here | Contract |
 |---|---|---|
 | Screen flow | [main scene](../game/main.tscn), [game](../game/play/game.gd), [actions](../game/play/actions.gd), [browse](../game/play/browse.gd), [runtime](../game/play/runtime.gd) | Input maps to commands. Runtime owns a single 3D scene, the persistent mixer, a profile and a canvas. The QA pilot is injected by tests. |
-| Interface | [interface](../game/ui/interface.gd), [logbook](../game/ui/logbook.gd), [gauges](../game/ui/gauges.gd), [workshop](../game/ui/workshop.gd), [jobs](../game/ui/jobs.gd) | Registered hit areas provide mouse targets and keyboard or pad focus. Inspect both compact and wide aspect ratios. |
-| Orders | [dispatch](../game/play/dispatch.gd), [roadbook](../game/play/roadbook.gd), [course](../game/play/course.gd) | Job IDs and model IDs are different. Jobs 0–55 are the career. The freight key is 1000 plus the cargo ID. Preserve existing IDs across saves. |
+| Interface | [interface](../game/ui/interface.gd), [logbook](../game/ui/logbook.gd), [gauges](../game/ui/gauges.gd), [workshop](../game/ui/workshop.gd), [jobs](../game/ui/jobs.gd), [garage](../game/ui/garage.gd), [catalog](../game/ui/catalog.gd), [album](../game/ui/album.gd), [driving](../game/ui/twist.gd), [receipt](../game/ui/receipt.gd) | Registered hit areas provide mouse targets and keyboard or pad focus. Inspect both compact and wide aspect ratios. |
+| Orders | [dispatch](../game/play/dispatch.gd), [customer replies](../game/play/customers.gd), [roadbook](../game/play/roadbook.gd), [course](../game/play/course.gd) | Job IDs and model IDs are different. Jobs 0–55 are the career. Jobs 3000–3004 are House Specials. Freight keys add 1000 to a cargo ID. Preserve existing IDs across saves. |
 | Motion | [drive](../game/play/drive.gd), [balance](../game/play/balance.gd), [encounters](../game/play/encounters.gd), [twist](../game/play/twist.gd) | Simulate at 60 Hz. Presentation and camera motion use a separate clock. Distance runs along a surveyed road. Positive offsets are to the driver’s right. Each load uses a row in `Balance.FEEL`. A truck can yaw in flight, but steering only changes its trajectory on landing. |
 | Controls | [bindings](../game/play/bindings.gd), [game](../game/play/game.gd), [runtime](../game/play/runtime.gd) | Each finger owns its contact. Convert screen coordinates to canvas units once. Consume short taps on the first physics tick, clear held controls on pause and cancel interrupted touches. |
-| Delivery | [journey](../game/play/journey.gd), [dock](../game/play/dock.gd), [accident](../game/play/accident.gd) | Staged load, pickup, driving, crash or recovery, arrival, handoff, payout. Award a receipt only once, even when returning from the photo camera. |
+| Delivery | [journey](../game/play/journey.gd), [dock](../game/play/dock.gd), [accident](../game/play/accident.gd), [station camera](../game/play/station_view.gd), [porter](../game/play/porter.gd) | Finish and settle once on entry to PARK or SPILL. Skipping the handoff, opening the camera or suspending during the receipt must never change a payment. |
 | Truck fitting | [depot](../game/play/depot.gd), [rig](../game/play/rig.gd), [barn](../game/play/barn.gd), [service](../game/play/service.gd) | Preview and fitted parts use the same slots. Keep saved equipment separate from a job loan. |
 | World | [valley](../game/play/valley.gd), [roadside](../game/play/roadside.gd), [dressing](../game/play/dressing.gd), [acts](../game/play/acts.gd), [clouds](../game/play/clouds.gd), [habitat](../game/play/habitat.gd) | Respect road clearances. Use deterministic seeds for scenery and keep interactive subjects independent of detail settings. |
-| Photos | [postcards](../game/play/postcards.gd), [fieldbook](../game/play/fieldbook.gd) | The album stores local PNGs and metadata. Safari credit comes from seeing a target on the right route through the lens. |
-| Saves | [profile](../game/play/profile.gd), [bindings](../game/play/bindings.gd) | Keep old profiles readable. Write and check a temporary file before rotating `user://bluebell.cfg.previous`. Use an isolated profile for tests. |
+| Photos | [postcards](../game/play/postcards.gd), [fieldbook](../game/play/fieldbook.gd), [border](../game/play/print_border.gd) | The album stores local PNGs and metadata. Safari credit comes from seeing a target on the right route through the lens. |
+| Saves | [profile](../game/play/profile.gd), [bindings](../game/play/bindings.gd) | Keep old profiles readable. Check both revision markers in the temporary file before rotating `user://bluebell.cfg.previous`. Use an isolated profile for tests. |
 | Art | [asset cache](../game/play/assets.gd), [library](../game/inspection/library.gd), [authoring](../authoring/README.md) | GLBs, marker data and book JSON are versioned together. Use the library to load and tint instances. GLB sidecars and extracted textures are regenerated. [bake.gd](../game/inspection/bake.gd) joins the painted surfaces of each model while Godot imports it. |
 | Audio | [audio guide](AUDIO.md), [mixer](../game/audio/mixer.gd), [soundtrack](../game/play/soundtrack.gd) | Keep loop points, bus assignment, region beds and sound captions in sync. |
 
@@ -42,8 +44,24 @@ Run scripts from the repository root after import. Each test exits nonzero on a 
 ```sh
 test_game() { script="$1"; shift; "$GODOT" --headless --path game -s "res://tests/$script.gd" -- "$@"; }
 test_game profile
+test_game settlement --qa
+test_game rematch --qa
+test_game replies
+test_game rotation --qa
+test_game interface --qa -
+test_game prints --qa - touch
+test_game portraits
+test_game pinch --qa
+test_game motion
+test_game inbetweens
+test_game spills
+test_game wake
+test_game cake
+test_game dock dense
 test_game dispatch
 test_game course
+test_game scenery
+test_game turnouts
 test_game rig
 test_game collection
 test_game stress
@@ -62,10 +80,16 @@ mkdir -p build/reports
 test_game journey all report "$PWD/build/reports/roads.json"
 test_game roles "$PWD/build/reports/roads.json" "$PWD/build/reports/roles.json"
 test_game live_inputs --qa "$PWD/build/reports/signal.wav"
+"$GODOT" --path game --resolution 844x390 -s res://tests/prints.gd -- --qa "$PWD/build/reports/postcard" touch
+node --test authoring/web/pack.test.cjs authoring/web/shaders.test.cjs
 "$GODOT" --headless --path game -s res://audio/check_mix.gd
 "$GODOT" --path game -s res://tests/safari.gd -- --qa "$PWD/build/reports/safari" all high
 "$GODOT" --path game -s res://tests/render_cost.gd -- --qa "$PWD/build/reports/cost" 0,16,32 0,1,2 capture
 ```
+
+`cake` follows the character's skinned fingers and cap at four refresh rates and checks the camera inside the wedding tent. `dock dense` seeks through the pickup and arrival animations, including trailer and doorway clearances. `prints` checks the camera and album. With a rendering display it also writes and compares PNGs. Use a disposable profile and leave the actual player’s save directory alone.
+
+`rematch` checks repeated wins, a pause restart, a spill and a change in detail. On an immediate retry, only a matching landscape and route can carry over. Never carry over payments, pickups or the active truck. `replies` checks every receipt against the available type width. `portraits` checks the camera before and after opening Photo mode at the destination, including the couple, cake toppers and launch crew. `pinch` checks zoom and release order when a second contact joins a drag.
 
 `handling` checks brake taps, both slide rewards, jump lines and landings, the opening assist, recovery, fish catches, cooling pools and chases. `camera` checks that the driver can see each cooling pool on both rocket routes with 1.3 seconds left to turn. `thumbs` sends simultaneous touch events through the running game, including drags, cancelled contacts, page swipes and taps shorter than a frame. For a physical phone check, hold Go, sweep the steering pad, pause with both thumbs down and resume with neither pressed. The truck should coast with both arrows and both pedals released.
 
@@ -98,6 +122,8 @@ python authoring/package.py --godot "$GODOT" --ref main --out build/preview Linu
 
 Find the zips and checksums under `build/dist` and logs and unwrapped executables under `build/export`. The source zip contains only the Godot project and a short guide. The desktop zips contain the game, a control card and built-in third-party licences. The [packager](../authoring/package.py) checks zip integrity, executable architecture, PCK directory and checksums, resource links, all model IDs and all 131 sound streams. An ad hoc signature is used on macOS. The Windows build is unsigned. A public release needs target-platform testing and appropriate signing and notarization.
 
+The [iPhone guide](IPHONE.md) covers the unsigned Xcode export, privacy checks and hardware testing.
+
 The optional Linux export check requires python-xlib, Pillow, Xvfb and xauth. Run on a private display. The script presses real keys, waits for visible states, saves screenshots, sends a window close event and checks for a new save and a clean exit. It does not invoke the game's test interface.
 
 ```sh
@@ -115,15 +141,15 @@ python authoring/web.py build/Web
 python -m http.server --directory build/Web
 ```
 
-[web.py](../authoring/web.py) splits the pack into 512 KB parts, and [pack.js](../authoring/web/pack.js) downloads them as the game reads them. The garage loads first and the career follows ahead of the player. Its docstring shows how to renew the loading order after large changes to the jobs.
+[web.py](../authoring/web.py) splits the pack into 512 KiB parts. [pack.js](../authoring/web/pack.js) fetches the opening resources first. It reads ahead up to 48 parts on a touchscreen, 96 on desktop or eight when the browser requests data savings. Hiding the tab stops new background requests. See the docstring in `web.py` to regenerate [the resource order](../authoring/web/first.txt) after changing the title or the order of deliveries.
 
-A browser stops the picture while it compiles a graphics program. [shaders.js](../authoring/web/shaders.js) therefore prepares the programs in [shaders.json](../authoring/web/shaders.json) during the download. Renew that list after changing shaders or materials, or updating Godot. An old list never breaks the game. It only brings back some short freezes.
+[shaders.js](../authoring/web/shaders.js) prepares the title programs from [shaders.json](../authoring/web/shaders.json) during the download and starts the rest in idle time. Unlisted programs compile on demand. To refresh the list after changing materials, shaders or the engine, install Playwright for Node with Chromium and run the tour. Set `CHROMIUM` to use an existing Chromium executable.
 
 ```sh
 python authoring/shaders.py "$GODOT"
 ```
 
-[sharpness.gd](../game/play/sharpness.gd) lowers the resolution of the 3D view, never of the interface, while a computer cannot keep up. `render_cost` prints the draw calls and triangles of a job. Keep an eye on both after adding scenery: in the browser each draw call costs processor time.
+[sharpness.gd](../game/play/sharpness.gd) lowers the resolution of the 3D view, never of the interface, while a computer cannot keep up. `render_cost` prints the draw calls and triangles of a job. Check both after adding scenery. Browser draw calls take processor time even on fast graphics hardware.
 
 ## Capture the gameplay reel
 
@@ -142,7 +168,7 @@ The contact sheet requires Pillow. The edit uses FFmpeg with libx264 and the bui
 
 ## GitHub playtest archive
 
-The `windows-playtest` branch contains only the Windows build pieces and launch instructions. Its GitHub ZIP avoids the full asset history. The ordinary Windows export ZIP from [package.py](../authoring/package.py) already has the two final files.
+The ordinary Windows ZIP from [package.py](../authoring/package.py) already has the executable and pack. To distribute a large playtest through a Git branch, the optional splitter below keeps each part small enough to commit.
 
 To reproduce the download folder from a verified package, supply a fresh target directory.
 
