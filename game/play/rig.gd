@@ -593,6 +593,21 @@ func _suspension() -> void:
         springs.append({"unit":stand,"row":row,"origin":stand.position,"center":position_in_rig,
             "scale":size,"low":float(row.motion.Stroke.range[0]),"high":float(row.motion.Stroke.range[1])})
 
+# The standard two-colour lamp has no sockets in the older trucks.
+# Use its authored housing centre and scale from coachwork, haulage and
+# specialist. The red lens in motors.tail_light sits below the indicator.
+const TAIL_HOUSING:={
+    2:Vector4(.565,.486,1.695,1.), 3:Vector4(.6525,.535,1.995,.764),
+    4:Vector4(.787,.704,2.137,.838), 5:Vector4(.814,.535,2.604,1.),
+    6:Vector4(.759,.622,2.726,.886), 7:Vector4(.786,1.231,2.104,1.),
+    9:Vector4(.932,.737,3.108,.962), 10:Vector4(.932,.737,2.661,.962),
+    11:Vector4(.932,.737,3.25,.962), 12:Vector4(.932,.737,3.852,.962),
+    13:Vector4(.932,.737,3.117,.962), 14:Vector4(.932,.737,3.172,.962),
+    15:Vector4(.746,.816,2.201,.729), 16:Vector4(1.016,.964,2.109,1.),
+    17:Vector4(.482,.865,1.604,.783), 18:Vector4(.686,.631,1.781,1.),
+    21:Vector4(.428,.445,1.412,.612), 23:Vector4(.919,1.502,3.249,1.537)
+}
+
 func _lights() -> void:
     var row: Dictionary = db.assets[vehicle_id]
     brake_glow = StandardMaterial3D.new()
@@ -622,15 +637,23 @@ func _lights() -> void:
         l.visible = false
         vehicle.add_child(l)
         headlights.append(l)
+        var m := MeshInstance3D.new()
         if row.anchors.has("Brake"+mark):
-            var m := MeshInstance3D.new()
-            m.mesh = bulb
             m.position = Library.vector(row.anchors["Brake"+mark])
             m.position.z -= .02
             m.scale.z = .25
-            m.visible = false
-            vehicle.add_child(m)
-            brake_lights.append(m)
+        elif TAIL_HOUSING.has(vehicle_id):
+            var h:Vector4=TAIL_HOUSING[vehicle_id]
+            m.position=Vector3(side*h.x,h.y-.044*h.w,-h.z-.075*h.w)
+            m.scale=Vector3(.98,.68,.1)*h.w
+        else:
+            m.free()
+            continue
+        m.mesh=bulb
+        m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        m.visible=false
+        vehicle.add_child(m)
+        brake_lights.append(m)
 
 func night(enabled: bool) -> void:
     for lamp in headlights: lamp.visible = enabled
