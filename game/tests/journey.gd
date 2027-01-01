@@ -305,11 +305,23 @@ func test_one(id:int) -> void:
         expect(false,"Interrupted %.0f/%.0f %s"%[d.s,d.target,d.load_state.broken])
         sim.free()
         return
-    var handoff:=maxf(Journey.DROP_TIME,sim.end.length())
-    for tick in ceili((Journey.ROLLOUT+handoff+1.5)/dt):
+    # Parking stages the receiver and measures the way from the truck
+    # to the shelf. Earlier, the toss and its duration do not exist yet.
+    for tick in ceili(Journey.ROLLOUT/dt)+1:
         sim.advance(dt)
         if tick%4==0:sim.present(dt*4.)
-        if full and tick==124: await capture("transfer")
+        if sim.phase!=Journey.PARK:break
+    expect(sim.phase==Journey.HANDOFF,"Handoff after parking")
+    var handoff:=sim.end.length() if sim.end.length()>0. else Journey.DROP_TIME
+    expect(is_equal_approx(sim.drop_time,handoff),"Match the staged animation")
+    for tick in ceili(handoff/dt)+1:
+        sim.advance(dt)
+        if tick%4==0:sim.present(dt*4.)
+        if full and tick==roundi(handoff*.5/dt):await capture("transfer")
+    expect(sim.phase==Journey.PAID,"Payment screen on time")
+    for tick in ceili(1.5/dt):
+        sim.advance(dt)
+        if tick%4==0:sim.present(dt*4.)
     expect(sim.phase==Journey.PAID,"Payday")
     if "crew" in args and crew.id:
         expect(crew.score==(crew.TIP if honked else 0),"horn payout")

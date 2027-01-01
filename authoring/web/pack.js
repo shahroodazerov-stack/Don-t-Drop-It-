@@ -11,6 +11,10 @@ const Pack = {
 	active: 0,
 	reached: 0,
 	asked: 0,
+	routeEnd: 0,
+	lastPoll: 0,
+	idle: 0,
+	pending: new Set(),
 
 	url: (i) => `pack/${Pack.index.parts[i]}.bin`,
 
@@ -56,6 +60,7 @@ const Pack = {
 		node.usedBytes = Pack.index.size;
 		Pack.asked = Pack.index.first;
 		Shaders.playing = true;
+		if (typeof window !== 'undefined') window.DeliveryPack = Pack;
 		document.addEventListener('visibilitychange', Pack.follow);
 		Pack.follow();
 		node.stream_ops = { llseek: node.stream_ops.llseek, read: Pack.read };
@@ -64,13 +69,37 @@ const Pack = {
 	// Start work when play advances or the tab comes back. A menu left in
 	// the background needs no timer and starts no new downloads.
 	follow() {
-		const until = Math.min(Pack.index.career, Math.max(Pack.reached, Pack.index.first) + Pack.ahead);
+		const until = Math.min(Pack.index.career, Math.max(Pack.routeEnd, Math.max(Pack.reached, Pack.index.first) + Pack.ahead));
 		while (!document.hidden && Pack.asked < until && Pack.active < 4) {
 			const i = Pack.asked++;
 			if (Pack.parts.has(i)) continue;
+			Pack.pending.add(i);
 			Pack.active++;
 			Pack.prefetch(i);
 		}
+	},
+
+	// Called once per packing frame. A later read does not imply that
+	// earlier parts have arrived. Leave failed parts to the normal retry
+	// path and allow the game to continue if a background request hangs.
+	cakeProgress() {
+		const { first, cake } = Pack.index;
+		if (!Number.isSafeInteger(cake) || cake <= first || cake > Pack.index.career ||
+				cake - first > Pack.keep || Pack.asked >= cake + Pack.keep) return 1;
+		if (!Pack.routeEnd) {
+			Pack.routeEnd = cake;
+			Pack.lastPoll = Date.now();
+			Pack.follow();
+		}
+		// A slow first draw or a suspended tab can block the main thread
+		// for seconds. Give completed fetches a chance to run their callbacks.
+		const now = Date.now();
+		Pack.idle += Math.max(0, Math.min(now - Pack.lastPoll, 250));
+		Pack.lastPoll = now;
+		if (Pack.idle >= 12000) return 1;
+		let remaining = Math.max(0, cake - Pack.asked);
+		for (const i of Pack.pending) if (i < cake) remaining++;
+		return 1 - remaining / (cake - first);
 	},
 
 	async prefetch(i) {
@@ -80,6 +109,8 @@ const Pack = {
 		} catch {
 			// A foreground read can try again when the connection recovers.
 		} finally {
+			if (i < Pack.routeEnd) Pack.idle = 0;
+			Pack.pending.delete(i);
 			Pack.active--;
 			Pack.follow();
 		}
@@ -104,7 +135,9 @@ const Pack = {
 		if (i >= Pack.index.first) Pack.store(i, data);
 		// Serve the read before starting the next batch. A jump ahead
 		// must not enqueue another transfer of this very part.
-		if (i < Pack.index.career && i > Pack.reached) {
+		// One remote effect or job card is not a request for every file
+		// between here and there. Advance only near the current window.
+		if (i < Pack.index.career && i > Pack.reached && i <= Pack.asked + 4) {
 			Pack.reached = i;
 			Pack.follow();
 		}

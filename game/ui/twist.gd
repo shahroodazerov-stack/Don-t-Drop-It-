@@ -72,9 +72,9 @@ func delivery_notice(what:String,details) -> void:
         "boost":
             blaze=1.
             tip_time=.0
-        "catch":say("Got it!",PINE,1.1)
-        "saved":say("Nice save!",PINE,1.)
-        "leap":say("Jump!",SEA,1.1)
+        # The combo already calls out saves and catches. Retire any old
+        # instruction instead of repeating the score beside the wheel.
+        "saved","catch","leap":signal_time=.0
         "goose":say("HONK" if _rules().d.job.pest==1029 else "Here comes the %s!"%_rules().d.job.pest_name,RUST,1.6)
         "shoo":say("That did it",PINE,1.3)
         "collision","edge","gate":incident=.3
@@ -178,7 +178,9 @@ func _driving() -> void:
     elif j.rival_progress>=.0 and is_finite(j.split) and d.time>2.:
         var ahead:=j.split<=.0
         var gap:="%.1f s %s"%[absf(j.split),"ahead" if ahead else "behind"]
-        badge(Vector2(mid,126.),gap,"clock",216.,PINE if ahead else RUST,IVORY,24)
+        var even:=absf(j.split)<.05
+        if even:gap="Dead even"
+        badge(Vector2(mid,126.),gap,"clock",216.,STEEL if even else (PINE if ahead else RUST),IVORY,24)
 
 func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
     var cargo:=Rect2(24.,22.,187.,70.)
@@ -273,7 +275,10 @@ func _road_line(d:Drive,t:Rules) -> void:
     print_tile(Tile.TRUCK,pos,21.,BUTTER)
     if j.rival_progress>=.0:
         var rival:=a.lerp(b,j.rival_progress)
-        poly(PackedVector2Array([rival+Vector2(-10.,24.),rival+Vector2(10.,24.),rival+Vector2(0.,12.)]),SKY)
+        var nose:=rival+Vector2(18.,14.)
+        var fold:=rival+Vector2(-6.,24.)
+        poly(PackedVector2Array([nose,fold,rival+Vector2(-16.,14.)]),IVORY)
+        poly(PackedVector2Array([nose,fold,rival+Vector2(-9.,33.)]),SKY)
     print_tile(Tile.FLAG,b+Vector2(39.,0.),18.,IVORY)
     var distance:=ceili(maxf(.0,d.route.finish-d.s))
     text_at("%d m"%distance,Vector2(face.end.x-57.,56.),28,IVORY,.5,80.)
@@ -328,6 +333,8 @@ func _briefing(t:Rules,seconds:float) -> void:
     text_at(title,center,39,trim(IVORY,u),.5,room,false,10,trim(TARMAC,u))
     if not host.profile.prefs.guide:return
     var desc:=t.text("how")
+    if host.journey.plane and host.profile.prefs.ghost:
+        desc="Race the paper plane · "+race_time(host.journey.comparison[-1])
     var p:=center+Vector2(0.,58.)
     var width:=clampf(measure(desc,26,true)+52.,240.,room)
     pill(p,Vector2(width,51.),19.,trim(TARMAC,u))
@@ -388,8 +395,22 @@ func _lane_arrow(t:Rules) -> String:
                 if absf(off)<d.axles.z+Rules.POOL_RADIUS:return ""
             elif t.melt<.5 or absf(off)<1.2:return ""
         "glass":
-            if absf(off)>d.width*.5+.2:return ""
-            off=-off
+            if d.v<=Rules.GLASS_SPEED or d.airborne:return ""
+            var clearance:=d.width*.5+t.hole_reach()
+            if absf(off)>clearance+.12:return ""
+            # Leave a margin at both the cone and the verge. A truck on
+            # the outside of a hole may only fit on the inside.
+            var safe:=minf(d.route.width(d.s),d.route.width(spot.s))-d.width*.48
+            var side:=-signf(off) if off!=.0 else (-1. if spot.x>=.0 else 1.)
+            if side*spot.x+clearance+.15>safe:
+                if absf(off)>=clearance:return ""
+                side=-side
+            var room:=safe-side*d.x
+            var drift:=(d.v*sin(d.yaw)+d.side_speed)*side
+            var seconds:=t.spot_gap(spot)/d.v
+            if side*spot.x+clearance+.15>safe or room<=maxf(.0,drift)*.24 or seconds<.28:
+                return "down" if absf(off)<clearance else ""
+            off=side
         "piano":
             if d.v<=13. or absf(off)<=d.width*.5+.4:return ""
     return "right" if off>.0 else "back"
@@ -405,10 +426,33 @@ func _fish_arrow(t:Rules) -> String:
     if absf(along)>Rules.CATCH.y*.75:return "up" if along>.0 else "down"
     return "check"
 
+## Both the words and the illuminated pedal must agree. Don't coach a
+## driver into a fence when a recovery has used up the last of the verge.
+func _catch_cue(d:Drive) -> String:
+    var load_state:=d.load_state
+    var sway:=load_state.sway
+    if not load_state.feel or sway.length()<=.6:return ""
+    if absf(sway.y)>absf(sway.x):return "down" if sway.y<.0 else "up"
+    var side:=-signf(sway.x)
+    var drift:=(d.v*sin(d.yaw)+d.side_speed)*side
+    var room:=d.route.width(d.s)-d.width*.48-d.x*side
+    if room<=maxf(.0,drift)*.24:
+        return "release" if d.input_axis*side>.05 else ""
+    return "back" if side<.0 else "right"
+
+## A metre across the shade is worth almost three along the road.
+## Guide the larger correction first, using the same ellipse as the ice.
+func _shade_arrow(t:Rules) -> String:
+    if t.shaded or t.boost>.0:return ""
+    var gap:=(t.cloud-Vector2(t.d.s,t.d.x))/Vector2(Rules.SHADE.y,Rules.SHADE.x)
+    if absf(gap.y)>absf(gap.x):return "right" if gap.y>.0 else "back"
+    return "up" if gap.x>.0 else "down"
+
 func _nudge(d:Drive,t:Rules) -> void:
     _captions()
     var touch:bool=host.touch()
     var l:=d.load_state
+    var cue:=_catch_cue(d)
     var words:=""
     var tone:=RUST
     var icon:="warning"
@@ -437,19 +481,25 @@ func _nudge(d:Drive,t:Rules) -> void:
                 words="Stay under it!"
                 tone=PINE
             _:words="Catch the fish!"
-    elif l.feel and l.sway.length()>.6 and absf(l.sway.y)>absf(l.sway.x):
-        words="Ease off the gas" if l.sway.y<.0 else "Ease off the brake"
-        icon="down" if l.sway.y<.0 else "up"
-    elif l.feel and l.sway.length()>.6:
-        words="Steer left to catch it" if l.sway.x>.0 else "Steer right to catch it"
-        icon="back" if l.sway.x>.0 else "right"
+    elif cue:
+        icon=cue
+        match cue:
+            "up":words="Ease off the brake"
+            "down":words="Ease off the gas"
+            "back":words="Steer left to catch it"
+            "right":words="Steer right to catch it"
+            "release":
+                icon="road"
+                words="Release the turn"
     elif t.kind=="bear" and d.throttle>.1 and l.heat>.6:
         words="Let go of the gas"
         icon="quiet"
     elif t.kind=="ice" and not t.shaded:
-        var gap:=t.cloud-Vector2(d.s,d.x)
-        words="Back into the shade"
-        icon="up" if gap.x>Rules.SHADE.y*.6 else ("down" if gap.x< -Rules.SHADE.y*.6 else ("right" if gap.y>.0 else "back"))
+        icon=_shade_arrow(t)
+        match icon:
+            "up":words="Catch the cloud"
+            "down":words="Slow for shade"
+            _:words="Steer into shade"
     elif t.kind=="eggs" and t.goose>-INF and d.s+d.tail-t.goose<4. and t.full<=.0 and t.fright<=.0:
         words="Faster!"
         if t.honk_wait<=.0:words="Honk now!" if touch else "Honk with %s!"%host.key_name("horn")
@@ -459,7 +509,7 @@ func _nudge(d:Drive,t:Rules) -> void:
         if icon:
             match t.kind:
                 "fuse":words="Aim for the pool" if t.wide_fuse else "Into the puddle"
-                "glass":words="Pothole!"
+                "glass":words="Slow for the hole" if icon=="down" else "Pothole!"
                 "piano":words="Aim for the hay"
     if sliding and not words:
         _slide(t)
@@ -486,15 +536,28 @@ func _nudge(d:Drive,t:Rules) -> void:
     symbol(icon,zone.position+Vector2(31.,28.),18.,IVORY,tone)
     text_at(words,center+Vector2(17.,0.),28,IVORY,.5,width-67.)
 
+## On a hybrid screen a finger can arrive between a keyboard launch and
+## the first frame showing the pads. Share the exact same hit boxes.
+func layout_pedals() -> void:
+    var t:=_rules()
+    if not t:return
+    drive_buttons["left"]=Rect2(30.,h-184.,132.,146.)
+    drive_buttons["right"]=Rect2(178.,h-184.,132.,146.)
+    drive_buttons["gas"]=Rect2(w-156.,h-230.,130.,194.)
+    if t.kind!="piano":drive_buttons["brake"]=Rect2(w-297.,h-184.,126.,148.)
+    if t.kind=="eggs":drive_buttons["horn"]=Rect2(w-297.,h-309.,126.,108.)
+    if t.charged and t.boost<=.0 and not t.wanted:
+        drive_buttons["brace"]=Rect2(w-461.,h-182.,144.,144.)
+
 ## Touch surfaces stay put under the thumbs. The inset face presses in
 ## while the steering cursor above the rocker shows light and full turns.
-func _pedal(tag:String,p:Vector2,size:Vector2,hue:Color,glyph:String,label:="",cue:=false) -> void:
+func _pedal(tag:String,hue:Color,glyph:String,label:="",cue:=false) -> void:
     var held:bool=host.touch_held(tag)
-    var box:=Rect2(p-size*.5,size)
-    drive_buttons[tag]=box
+    var box:Rect2=drive_buttons[tag]
+    var size:=box.size
     var offset:=Vector2(5.,10. if held else 4.)
     var face:=Rect2(box.position+offset,box.size-Vector2(10.,17.))
-    p=face.get_center()
+    var p:=face.get_center()
     var brighter:=cue and not held
     var show:bool=held or host.profile.prefs.contrast
     var fill:=hue.lightened(.15) if held else hue
@@ -514,13 +577,19 @@ func _pedal(tag:String,p:Vector2,size:Vector2,hue:Color,glyph:String,label:="",c
     else:symbol(glyph,p,51.,IVORY,fill)
 
 func _pads(t:Rules) -> void:
+    layout_pedals()
     var d:Drive=t.d
     var center:=Vector2(170.,h-111.)
-    var sway:=d.load_state.sway
     var assist:bool=host.profile.prefs.guide and t.boost<=.0
-    var catch_it:bool=assist and d.load_state.feel and sway.length()>.6 and absf(sway.x)>absf(sway.y)
-    _pedal("left",center-Vector2(74.,0.),Vector2(132.,146.),STEEL,"prev","",catch_it and sway.x>.0)
-    _pedal("right",center+Vector2(74.,0.),Vector2(132.,146.),STEEL,"next","",catch_it and sway.x<.0)
+    var cue:=""
+    var road:=""
+    if assist and not _needs_gas(d,t) and d.hint.get("wait",.0)<=.0:
+        cue=_catch_cue(d) if t.leap.is_empty() else _fish_arrow(t)
+        if not cue and t.kind in ["ice","glass","piano","fuse"]:
+            road=_shade_arrow(t) if t.kind=="ice" else _lane_arrow(t)
+            cue=road
+    _pedal("left",STEEL,"prev","",cue=="back")
+    _pedal("right",STEEL,"next","",cue=="right")
     var axis:=clampf(d.input_axis,-1.,1.)
     var lane:=center-Vector2(0.,96.)
     if absf(axis)>.01:
@@ -535,16 +604,16 @@ func _pads(t:Rules) -> void:
         var close:=ready and t.goose>-INF and d.s+d.tail-t.goose<4. and t.full<=.0 and t.fright<=.0
         var p:=Vector2(w-234.,h-255.)
         var label:="Honk" if ready else "%d s"%ceili(t.honk_wait)
-        _pedal("horn",p,Vector2(126.,108.),SEA if ready else INK,"sound" if ready else "clock",label,close)
+        _pedal("horn",SEA if ready else INK,"sound" if ready else "clock",label,close)
         if not ready:
             var strip:=Rect2(p+Vector2(-40.,34.),Vector2(80.,4.))
             strip.size.x*=clampf(1.-t.honk_wait/Rules.HORN_COOLDOWN,.0,1.)
             soft(strip,2.,BUTTER)
     if t.kind!="piano":
-        var stop:bool=assist and d.hint.get("wait",.0)>.0 and d.v>1.5
-        _pedal("brake",Vector2(w-234.,h-110.),Vector2(126.,148.),Color("ad4035"),"down","Brake",stop)
-    var start:=_needs_gas(d,t)
-    _pedal("gas",Vector2(w-91.,h-133.),Vector2(130.,194.),Color("147854"),"up","Go",start)
+        var stop:bool=assist and (d.hint.get("wait",.0)>.0 or road=="down") and d.v>1.5
+        _pedal("brake",Color("ad4035"),"down","Brake",stop)
+    var start:=_needs_gas(d,t) or road=="up"
+    _pedal("gas",Color("147854"),"up","Go",start)
 
 ## The steering pad charges a short kick, then a longer one. Show it
 ## outside the thumb and keep a keyboard driver's cue in the same corner.
@@ -575,7 +644,6 @@ func _booster(t:Rules) -> void:
     if charged:
         var glow:=.55+.45*sin(age*6.)
         dot(p,r+8.+4.*glow*motion,IVORY)
-        if touch:drive_buttons["brace"]=Rect2(p-Vector2(72.,72.),Vector2(144.,144.))
     if active and blaze>.0:dot(p,r+8.+14.*blaze*motion,trim(BUTTER,blaze))
     dot(p,r+6.,TARMAC)
     dot(p,r,live)

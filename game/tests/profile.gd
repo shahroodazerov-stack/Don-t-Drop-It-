@@ -30,6 +30,7 @@ func _init() -> void:
         var prior := profile.coins
         verify(profile.available(trip), "Dead end " + trip.title)
         var note := profile.record(trip, {"stars":3,"time":61.24,"distance":423.,"chain":8,"picked":8,"health":98.})
+        verify(note.old_time==INF and not note.best,"No prior finish")
         verify(profile.medals(trip.key)==3 and note.cash+note.goal_bonus+note.rank_bonus+prior==profile.coins,trip.title)
         # The five handmade jobs come straight after the first one.
         verify(profile.next_order(trip.key) == (3000 if trip.key==0 else (trip.key+1)%56) or trip.key==55,"Next delivery")
@@ -40,6 +41,7 @@ func _init() -> void:
     verify(profile.finished and profile.prizes.size()==65 and profile.stars()==168, "All stars")
     verify(profile.purchase("charm",1372),"Earned charm")
     var second := profile.record(board.orders[55], {"stars":1,"time":39.,"distance":430.,"chain":1,"picked":1,"health":35.})
+    verify(second.old_time==61.24,"Receipt compares to the previous record")
     verify(not second.ending and not second.first and second.best and second.prizes.is_empty(),"Replay")
     verify(profile.scores[55].stars==3 and profile.scores[55].time==39. and profile.scores[55].best==98.,"Best scores")
     var temp := "user://qa_profile_%s.cfg" % OS.get_process_id()

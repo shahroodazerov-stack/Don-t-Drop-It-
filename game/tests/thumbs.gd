@@ -126,7 +126,14 @@ func opening_slide() -> void:
     var brake:Vector2=pads.brake.get_center()
     var right:Vector2=pads.right.get_center()
     var left:Vector2=pads.left.get_center()
+    game.touch_mode=false
+    game.touch_active=false
+    game.ui.drive_buttons.clear()
     finger(0,gas,true)
+    finger(1,left,true)
+    expect(game.bindings.held("gas") and game.bindings.held("left"),"first two contacts before the touch HUD is drawn")
+    finger(1,left,false,true)
+    game.touch_mode=true
     for n in 85:
         advance(.05)
         if d.s>d.route.start+23.:break

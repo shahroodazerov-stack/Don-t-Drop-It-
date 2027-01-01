@@ -24,6 +24,13 @@ func inspect(job: Dictionary, tune: Dictionary, who := true) -> void:
     var loaded := rig.build(depot,tune,int(job.cargo),who)
     expect(loaded and is_instance_valid(rig.cargo),label+" mount failed")
     if loaded:
+        preload("res://play/vehicle_shade.gd").fit(rig.vehicle,rig.cargo)
+        var shades:=rig.vehicle.find_children("Silhouette","MeshInstance3D",true,false)
+        if tune.truck==1:expect(not shades.is_empty(),label+" Bluebell shadows")
+        for shade:MeshInstance3D in shades:
+            expect(not rig.cargo.is_ancestor_of(shade),label+" leave cargo intact")
+            expect(shade.mesh.get_surface_count()==1 and shade.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,label+" one shadow pass")
+            expect(shade.get_parent().cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,label+" no double shadows")
         rig.roll(0.,0.,0.)
         var where := rig.cargo.global_position
         var box := rig.cargo.global_transform * AABB(Library.vector(rig.item.minimum),Library.vector(rig.item.size))

@@ -126,3 +126,67 @@ test('repeated short foreground reads stop and offer a reload', async () => {
 	assert.match(warning, /reload/);
 	assert.equal(pack.parts.has(6), false);
 });
+
+test('a later read cannot release a route with outstanding requests', async () => {
+	const { pack, start, requests } = game();
+	pack.ahead = 1;
+	await start();
+	pack.index.cake = 6;
+	assert.equal(pack.cakeProgress(), 0);
+	assert.equal(requests.length, 4);
+	pack.part(5);
+	requests[3][1]([1, 2, 3, 4]);
+	await new Promise(setImmediate);
+	assert.equal(pack.cakeProgress(), .4);
+	for (const [, finish] of requests.slice(0, 3)) finish([1, 2, 3, 4]);
+	await new Promise(setImmediate);
+	assert.equal(pack.cakeProgress(), 1);
+	assert.equal(requests.filter(([url]) => url === 'pack/5.bin').length, 0);
+});
+
+test('a damaged part can retry on demand and a stalled transfer cannot trap the player', async () => {
+	const { pack, start, requests, received } = game();
+	await start();
+	pack.index.cake = 3;
+	assert.equal(pack.cakeProgress(), 0);
+	requests[0][1]([1]);
+	await new Promise(setImmediate);
+	assert.equal(pack.cakeProgress(), .5);
+	pack.lastPoll -= 13000;
+	assert.equal(pack.cakeProgress(), .5, 'one long frame cannot trigger a retry');
+	for (let i = 0; i < 48; i++) {
+		pack.lastPoll -= 250;
+		pack.cakeProgress();
+	}
+	assert.equal(pack.cakeProgress(), 1);
+	pack.part(1);
+	assert.deepEqual(received, ['pack/1.bin']);
+});
+
+test('old manifests and a route larger than memory fall back to ordinary reads', async () => {
+	const { pack, start } = game();
+	await start();
+	assert.equal(pack.cakeProgress(), 1);
+	pack.index.cake = 6;
+	pack.keep = 2;
+	assert.equal(pack.cakeProgress(), 1);
+	assert.equal(pack.routeEnd, 0);
+});
+
+test('an isolated read well beyond the window does not queue the entire gap', async () => {
+	const { pack, start, requests } = game();
+	pack.ahead = 2;
+	await start();
+	pack.index.size = 400;
+	pack.index.parts = Array.from({ length: 100 }, (_, i) => i);
+	pack.index.career = 90;
+	pack.part(80);
+	assert.equal(pack.reached, 0);
+	assert.equal(requests.length, 2);
+	requests[0][1]([5, 6, 7, 8]);
+	await new Promise(setImmediate);
+	pack.part(1);
+	assert.equal(requests.length, 2);
+	pack.part(2);
+	assert.equal(requests.length, 3);
+});

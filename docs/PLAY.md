@@ -45,6 +45,12 @@ Swipe left across a job card to see the next district, or right to go back. The 
 
 ![The steering arrows and pedals on a phone](play/phone.jpg)
 
+## Race your best time
+
+Finish a delivery and choose **Again**. A striped paper plane flies down the left side of the road at your fastest recorded pace with that truck and trailer. Its position shows where you were at the same instant on your best trip. The clock shows your lead or deficit at the current stretch of road. Keep your eyes on the cargo when the plane pulls away. You can still earn all three stars.
+
+Turn off **Race your best time** in Settings to fly solo. The plane stays out of photos and Rush.
+
 ## One rule each
 
 Each job starts with three chances. On the wedding run, each surviving tier earns a star. On other jobs, count what's left of the straps, fish or other cargo. Lose the last one and the trip ends. Lift off the gas and press it again, or tap **Go again** to restart. The flag shows your best distance. After a few spills, **Try Training** gives you steering help for the next attempt.

@@ -36,6 +36,7 @@ var pickup_time:=PICKUP_TIME
 var drop_time:=DROP_TIME
 const CRASH_TIME:=2.12
 const ROLLOUT:=.69
+const AirMail:=preload("res://play/airmail.gd")
 const SAMPLE_STEP:=3.
 signal event_sent(key:String,data:Variant)
 signal changed(state:int)
@@ -79,6 +80,7 @@ var progress:=.0
 var ready_stage:=0
 var drop_from:=Transform3D()
 var path:=PackedFloat32Array()
+var plane:AirMail
 var comparison:=PackedFloat32Array()
 var split:=INF
 var rival_progress:=-1. ## -1 when there is no visible best to race
@@ -214,9 +216,11 @@ func prepare() -> bool:
             end.visible=not end.blocks_road() and not end.occludes_chase()
             contact=_attach(Contact.new())
             contact.install(rig,route)
+            if detail>0:preload("res://play/vehicle_shade.gd").fit(rig.vehicle,rig.cargo)
             contact.sun_shadows=sky.sun.shadow_enabled
             effects=_attach(Effects.new())
             effects.install(d,rig,camera,detail)
+            if not comparison.is_empty():plane=_attach(AirMail.new())
             if d.twist:
                 twist=_attach(TwistView.new())
                 twist.install(d,rig,earth,effects,mixer)
@@ -399,14 +403,23 @@ func _arrive() -> void:
     if mixer: mixer.play(&"winner",-5.)
     _spark_stage=0
 
+func _pace_marker() -> void:
+    if not plane:return
+    if photo or phase!=DRIVING or not profile.prefs.ghost:
+        plane.hide()
+        return
+    plane.fly(route,rival_progress,d.s,d.time,float(profile.prefs.shake))
+
 func toggle_photo() -> void:
     if photo:
         photo=false
+        _pace_marker()
         camera.set_shot(photo_return.origin,photo_target,photo_fov)
         camera.transform=photo_return
         return
     if phase not in [DRIVING,RECOVER,PAID,LOADING,HANDOFF]: return
     photo=true
+    _pace_marker()
     photo_return=camera.transform
     photo_target=camera.target
     photo_fov=camera.fov
@@ -751,6 +764,7 @@ func _draw(dt:float,alpha:=1.) -> void:
         if houses.crowd.roar:
             houses.crowd.roar=false
             if mixer:mixer.varied(&"cheer",-15.,.12)
+    _pace_marker()
     if twist:twist.draw(dt,phase==DRIVING)
     var alarm:=1. if phase in [SPILL,RECOVER] else .0
     if phase==DRIVING:alarm=lerpf(_before.risk,d.load_state.risk,alpha)

@@ -378,5 +378,6 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key==55: finished=true
     if key < 1000 or key >= 3000:
         selected = next_order(key)
-    var pay:={"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
+    var pay:={"cash":reward,"old_tip":int(old.get("tip",0)),
+        "old_time":float(old.time),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
     return _settle(pay,true,gold==3,int(result.get("tip",0)))

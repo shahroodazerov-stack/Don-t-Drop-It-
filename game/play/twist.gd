@@ -78,6 +78,7 @@ const PESTS := [1023,1033,1061,1025,1049,1058,1035]
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
 const POOL_RADIUS := .95
+const GLASS_SPEED := 5. ## m/s, safe crossing speed for a pothole
 ## Glass Sheets. The line around the first hole leads to the ramp.
 ## Two on the left, two on the right, then a switch at the last bend.
 const GLASS_SHEETS := [1.2,-.7,-.9,1.1,1.1,-.9]
@@ -759,15 +760,18 @@ func _fuse(dt:float) -> void:
         d.grace=0.
         drop("bang")
 
+func hole_reach() -> float:
+    return -.4+.3*level
+
 func _glass() -> void:
-    var hole:=_reached(-.4+.3*level)
+    var hole:=_reached(hole_reach())
     if not hole:return
     if not hole.on:
         pay(2.,"Dodged")
         return
     d.emit("pothole",hole)
     d.pitch_rate-=.45
-    if d.v>5.:drop("crack")
+    if d.v>GLASS_SPEED:drop("crack")
 
 func _ice(dt:float) -> void:
     if d.v>.5 or cloud.x>d.route.start+2.:

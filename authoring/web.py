@@ -4,7 +4,8 @@
     python authoring/web.py build/Web
 
 authoring/web/first.txt lists what a new player meets, in order. Resources up to
-its blank line make the garage and load before the game starts. The rest of the
+the first blank line load before the title. The next group loads on the way
+to the cake delivery. The rest of the
 career follows and downloads ahead of the player. Everything else downloads when
 the game first reads it. A stale list only makes loading slower. To renew it:
 
@@ -46,7 +47,7 @@ def trace(*logs):
     """List what Godot loaded in its --verbose logs, in order. A gap follows the garage."""
     names = {}
     materials = dict.fromkeys(sorted(path.name for path in (HERE.parents[1] / "game/materials").rglob("*.png")), True)
-    garage = None
+    garage = cake = None
     for log in logs:
         lines = Path(log).read_text(errors="replace").splitlines()
         if any(line.startswith(("ERROR:", "SCRIPT ERROR:", "handle_crash:", "ISSUE ")) for line in lines):
@@ -61,12 +62,30 @@ def trace(*logs):
                     names.update(materials)
                 garage = len(names)
                 names.update(materials)
+            elif cake is None and re.match(r"[\d.]+ paid  job 0 ", line):
+                cake = len(names)
     require(garage, "Start with tests/startup.gd in trace mode or tests/playthrough.gd")
     names = list(names)
-    (HERE / "first.txt").write_text("\n".join(names[:garage] + [""] + names[garage:]) + "\n")
+    # The packing stamps and departure sounds must be available immediately.
+    # Otherwise drawing the progress screen itself blocks the download.
+    groups = split_opening(names[:garage], names[garage:cake] if cake else [], names[cake or garage:])
+    (HERE / "first.txt").write_text("\n\n".join("\n".join(group) for group in groups if group) + "\n")
 
 
-def reorder(data, garage, career):
+def split_opening(garage, cake, rest):
+    stamps = {"page_00.png", "page_19.png", "page_23.png", "ready.ogg", "close.ogg"}
+    # A clean trace never plays the spill sound.
+    if cake and "flop.ogg" in rest:
+        rest.remove("flop.ogg")
+        cake.append("flop.ogg")
+    # Opening the pause menu and resuming should never seek across the pack.
+    menu = {"page.ogg", "press.ogg", "write.ogg", "back.ogg", "confirm.ogg"}
+    early = stamps | menu
+    return (garage + [n for n in cake if n in early] + [n for n in rest if n in menu],
+            [n for n in cake if n not in early], [n for n in rest if n not in menu])
+
+
+def reorder(data, garage, career, cake_count=0):
     """Rewrite a Godot PCK v4 in the order it is needed. Returns the pack and where both lists end."""
     head = data[:40]
     magic, version, _, _, _, flags, base, directory = struct.unpack("<4s5IQQ", head)
@@ -102,7 +121,7 @@ def reorder(data, garage, career):
             body += bytes(-len(body) % 32)
             seen[digest, length] = len(body) - start_of_files
             body += data[base + start:base + start + length]
-        for key, limit in (("first", len(garage)), ("career", len(rank))):
+        for key, limit in (("first", len(garage)), ("cake", len(garage) + cake_count), ("career", len(rank))):
             if place(name)[0] < limit:
                 ends[key] = -(-len(body) // BYTES)
         records += struct.pack("<I", len(raw)) + raw + struct.pack("<QQ16sI", seen[digest, length], length, digest, flag)
@@ -138,9 +157,10 @@ def opening(site, index):
 
 
 def build(site):
-    garage, career = [part.split() for part in (HERE / "first.txt").read_text().split("\n\n")]
+    groups = [part.split() for part in (HERE / "first.txt").read_text().split("\n\n")]
+    garage, cake, career = groups if len(groups) == 3 else (groups[0], [], groups[1])
     source = site / "index.pck"
-    data, ends = reorder(source.read_bytes(), garage, career)
+    data, ends = reorder(source.read_bytes(), garage, cake + career, len(cake))
     folder = site / "pack"
     folder.mkdir()
     parts = []

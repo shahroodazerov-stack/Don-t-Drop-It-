@@ -12,6 +12,7 @@ const Animals := preload("res://inspection/animals.gd")
 const Coin := preload("res://play/coin.gd")
 const Contact := preload("res://play/contact.gd")
 const Spring := preload("res://play/spring.gd")
+const Parasol:=preload("res://play/parasol.gd")
 const GRAVITY := 13.
 const JET_DROPS := 32
 const SPLASH_DROPS := 6 ## at each end of the jet
@@ -29,13 +30,13 @@ var wildlife:Animals
 var loose:Array[Dictionary]=[]
 var homes:={} ## where every borrowed node goes when the run starts again
 var mess:Array[Node3D]=[]
+var tank_offset:=Vector3.ZERO
 var homes_fish:Array[Node3D]=[]
 var goose:Node3D
 var goose_x:=0.
 var bulk:=1.
 var goose_run:=0.
-var cloud:Node3D
-var shade:Node3D
+var cloud:Parasol
 var ring:Node3D
 var shower:MultiMesh
 var bales:Array[Node3D]=[]
@@ -88,10 +89,11 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
             for lid:Transform3D in [Transform3D(Basis(Vector3.UP,.42),Vector3(.309,.078,.45)),Transform3D(Basis(Vector3.UP,-.12),Vector3(-.036,.145,.525))]:
                 eyes.append(_eye(lid))
         "ice":
-            cloud=_cloud()
-            shade=_disc(1.,Color(.13,.13,.27,.46))
-            shade.scale=Vector3(Twist.SHADE.x*1.25,1.,Twist.SHADE.y*1.1)
+            cloud=Parasol.new()
+            add_child(cloud)
         "fish":
+            # Include the hitch and trailer deck in the flight path.
+            tank_offset=rig.to_local(rig.cargo.to_global(rig.cargo_center))
             ring=_ring(.78,.12,Color("ffe04d"))
             ring.hide()
         "fuse":
@@ -463,27 +465,6 @@ func _spray() -> void:
         _droplet(JET_DROPS+i,source,reach,.54,phase,.125)
         _droplet(JET_DROPS+SPLASH_DROPS+i,-source,-reach,.63,phase+.25,.14)
 
-func _cloud() -> Node3D:
-    var puff:=Node3D.new()
-    add_child(puff)
-    var mat:=_flat(Color("fdfbff"))
-    mat.emission_enabled=true
-    mat.emission=Color("b9c6e6")
-    mat.emission_energy_multiplier=.35
-    for spot:Vector4 in [Vector4(0.,0.,0.,1.25),Vector4(1.1,-.15,.3,.9),Vector4(-1.15,-.2,-.2,.95),Vector4(.45,.45,-.5,.85),Vector4(-.4,.35,.7,.8),Vector4(.2,-.2,1.5,.75),Vector4(-.2,-.2,-1.5,.7)]:
-        var ball:=MeshInstance3D.new()
-        var mesh:=SphereMesh.new()
-        mesh.radius=spot.w
-        mesh.height=spot.w*1.5
-        mesh.radial_segments=20
-        mesh.rings=10
-        mesh.material=mat
-        ball.mesh=mesh
-        ball.position=Vector3(spot.x,spot.y,spot.z)
-        ball.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        puff.add_child(ball)
-    return puff
-
 ## Smoke first, then sparks, then a rattle.
 func _smoulder(dt:float) -> void:
     if not is_instance_valid(rig.cargo):return
@@ -553,6 +534,7 @@ func event(key:String,data) -> void:
             if key=="lose":_scatter()
             _lose(gone)
         "leap":
+            effects.fling(rig.fish[data.who].global_position,true,9)
             _sound(&"slosh2",-3.,1.2)
             _sound(&"twang",-12.,1.6)
         "catch":
@@ -878,20 +860,17 @@ func draw(dt:float,driving:bool) -> void:
     if goose:_goose(dt)
     if eyes and is_instance_valid(rig.cargo):_waking(dt)
     if cloud:
-        var over:=d.route.frame(t.cloud.x,t.cloud.y)
-        shade.transform=over.translated_local(Vector3.UP*.03)*Transform3D(Basis.from_scale(shade.scale))
-        cloud.position=over.origin+Vector3.UP*(5.9+.15*sin(clock*1.3))
-        cloud.basis=over.basis
+        cloud.follow(d.route,t.cloud,clock)
         var size:=1.-.62*t.melt
         if is_instance_valid(rig.cargo):
             rig.cargo.scale=Vector3(lerpf(1.12,1.,size),size,lerpf(1.12,1.,size))
-            for n in (effects.pulses(dt,26.) if driving and not t.shaded else 0):
+            for n in (effects.pulses(dt,26.) if driving and not t.shaded and t.boost<=.0 else 0):
                 effects._bit(rig.cargo.global_transform*Vector3(rng.randf_range(-.8,.8),rng.randf_range(.3,1.7),rng.randf_range(-.9,.9)),
                     d.frame.basis.z*d.v*.8,rng.randf_range(.06,.13),Color("bdeeff"),2,.7,12.,d.frame.origin.y+.02)
     if t.kind=="piano":
         for i in bales.size():bales[i].visible=not t.hay[i].hit
     if t.kind=="fuse" and driving:_smoulder(dt)
-    if ring and t.kind=="fish":_fish()
+    if ring and t.kind=="fish":_fish(dt if driving else .0)
     elif ring:
         # Straw on a dirt road is hard to see, so the next bale is ringed.
         var spot:=t.next_spot()
@@ -919,20 +898,46 @@ func draw(dt:float,driving:bool) -> void:
 func _tank() -> Vector3:
     return rig.cargo.global_transform*(rig.cargo_center+Vector3.UP*1.1) if is_instance_valid(rig.cargo) else d.frame.origin
 
-func _fish() -> void:
+func _fish(dt:=.0) -> void:
     ring.visible=not t.leap.is_empty()
     if not ring.visible:return
     var u:float=clampf(t.leap.t/Twist.FLIGHT,0.,1.)
-    var land:=d.route.frame(t.leap.s+rig.cargo_home.origin.z,t.leap.x)
-    var from:=d.route.frame(t.leap.s0+rig.cargo_home.origin.z,t.leap.x0)
+    var s:=lerpf(t.leap.s0,t.leap.s,u)
+    var x:=lerpf(t.leap.x0,t.leap.x,smoothstep(0.,.85,u))
     var close:=1.+(1.-u)*1.1
-    # The ring travels with the shadow and closes as the fish comes down.
-    ring.transform=d.route.frame(lerpf(t.leap.s0,t.leap.s,u)+rig.cargo_home.origin.z,t.leap.x).translated_local(Vector3.UP*.1).scaled_local(Vector3(close,1.,close))
+    # The target follows the bed, even when the hitch is several metres back.
+    ring.transform=d.route.frame(s+tank_offset.z,t.leap.x-tank_offset.x).translated_local(Vector3.UP*.1).scaled_local(Vector3(close,1.,close))
     var fish:Node3D=rig.fish[t.leap.who]
-    var spot:=d.route.at(lerpf(t.leap.s0,t.leap.s,u)+rig.cargo_home.origin.z,lerpf(t.leap.x0,t.leap.x,smoothstep(0.,.85,u)))
-    spot.y=lerpf(from.origin.y,land.origin.y,u)+1.9+3.6*4.*u*(1.-u)*.62
-    fish.global_transform=Transform3D(land.basis*Basis(Vector3.RIGHT,lerpf(-1.1,1.2,u))*Basis(Vector3.BACK,sin(u*22.)*.4)*Basis.from_scale(Vector3.ONE*1.9),spot)
+    # Rig.pose restores the swimming pose before every draw. Ease out of
+    # that slot and back into it only when the truck can make the catch.
+    var swim:=fish.global_transform
+    var flight:=d.route.frame(s,x)
+    var spot:=flight*tank_offset+Vector3.UP*.68
+    var launch:=1.-smoothstep(.0,.22,u)
+    var projected:float=d.s+d.v*(Twist.FLIGHT-t.leap.t)
+    var reach:=maxf(absf(d.x-t.leap.x)/Twist.CATCH.x,absf(projected-t.leap.s)/Twist.CATCH.y)
+    var capture:=1. if t.leap.get("rim",false) else 1.-smoothstep(.85,1.25,reach)
+    var dock:=launch+smoothstep(.74,1.,u)*capture
+    spot=spot.lerp(swim.origin,dock)+Vector3.UP*2.3*4.*u*(1.-u)
+    # Turn broadside on the way over. Seen from the chase camera the
+    # orange flank reads against the buildings better than the tail.
+    var side:=signf(t.leap.x0-t.leap.x)
+    var yaw:=side*.94*sin(PI*u)
+    var turn:=flight.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,lerpf(-1.1,1.2,u))*Basis(Vector3.BACK,sin(u*22.)*.4)
+    var size:=(Vector3.ONE*1.9).lerp(swim.basis.get_scale(),dock)
+    var pose:=turn.slerp(swim.basis.orthonormalized(),dock).scaled(size)
+    fish.global_transform=Transform3D(pose,spot)
     wildlife.cycle(fish,u*5.)
+    if dt<=.0 or u<.09 or u>.87:return
+    # Water leaves the tail with a fraction of its forward momentum.
+    var speed:float=(t.leap.s-t.leap.s0)/Twist.FLIGHT
+    var velocity:=flight.basis.z*speed*.62+Vector3.UP*(1.-2.*u)*3.4
+    var tail:=spot-pose.z*.24
+    for n in effects.pulses(dt,22.):
+        var spread:=flight.basis.x*sin(u*67.+n)*1.1
+        effects._bit(tail,velocity+spread,.095,Color("b2eeff"),2,.31,10.)
+    for n in effects.pulses(dt,6.):
+        effects._bit(tail,velocity,.16,Color("fffbd2"),1,.28,7.)
 
 func _eye(at:Transform3D) -> Node3D:
     var eye:=Node3D.new()

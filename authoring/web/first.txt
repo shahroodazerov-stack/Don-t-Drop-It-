@@ -74,6 +74,16 @@ groom_groom_normal.jpg
 bride.glb
 bride_bride_diffuse.jpg
 bride_bride_normal.jpg
+close.ogg
+ready.ogg
+page_23.png
+page_19.png
+page_00.png
+page.ogg
+press.ogg
+write.ogg
+back.ogg
+confirm.ogg
 
 Canopy.png
 Dry_earth.png
@@ -88,11 +98,6 @@ knit_normal.png
 knit_shade.png
 yarn_normal.png
 yarn_shade.png
-close.ogg
-ready.ogg
-page_23.png
-page_19.png
-page_00.png
 0626_gravel_lane.glb
 0632_rural_bend.glb
 0639_summit_dip.glb
@@ -300,6 +305,8 @@ confetti.ogg
 chapel.ogg
 page_20.png
 page_21.png
+flop.ogg
+
 1325_golden_tier.glb
 1325_golden_tier_Print_1325.png
 0880_village_lantern.glb
@@ -634,7 +641,6 @@ biplane.ogg
 1284_firefly_amphitheater.glb
 0262_straw_bales.glb
 hairpins.ogg
-flop.ogg
 0337_ice_statue.glb
 0630_sand_ruts.glb
 0890_telephone_pole.glb
@@ -802,10 +808,6 @@ gate.ogg
 bridge.ogg
 ding.ogg
 page_03.png
-page.ogg
-press.ogg
-write.ogg
-back.ogg
 0047_rally_reservoir.glb
 buy.ogg
 socket.ogg
@@ -814,7 +816,6 @@ page_15.png
 page_05.png
 page_06.png
 denied.ogg
-confirm.ogg
 0266_prize_pumpkin.glb
 0645_eroded_edge.glb
 0654_covered_bridge.glb
