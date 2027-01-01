@@ -305,6 +305,15 @@ func _flight(seconds:float,station_m:float) -> void:
         overflight=true
         sounds.append([&"rotor" if flight_id==HELI else &"biplane",target])
 
+func reset() -> void:
+    departure=-1.
+    touchdown=-1.
+    overflight=false
+    pull_away=false
+    last_update=-100.
+    sounds.clear()
+    if aircraft and flight_id!=BALLOON:aircraft.hide()
+
 func update(seconds:float,station_m:float)->void:
     if seconds==last_update:return
     last_update=seconds

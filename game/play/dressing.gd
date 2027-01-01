@@ -3,6 +3,8 @@
 extends Node3D
 const Scenery := preload("res://play/scenery.gd")
 var scenery:Scenery
+const GroundShade:=preload("res://play/ground_shade.gd")
+var ground_shade:GroundShade
 const Skyline:=preload("res://play/high_line.gd")
 var overhead:=Skyline.new()
 const Cascade:=preload("res://play/cascade.gd")
@@ -25,7 +27,7 @@ const RangeView := preload("res://play/distance_view.gd")
 const Nature := preload("res://inspection/nature.gd")
 const Architecture := preload("res://inspection/architecture.gd")
 const WOODS := [
-    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,739,740,758],
+    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,769,740,758],
     [734,734,733,755,732,735],[840,840,843,756,757,844,758],[753,741,746,750,747,742],[754,733,756,753,735,750]
 ]
 const LEAVES := [
@@ -47,9 +49,9 @@ const HIGH := [[1270,1273,1274,1276,1277],[1281,1284,1279,1280,577,1283,1285],[1
 const PROPS := [
     [912,932,940,943,944,945,948,950,951,953,949,955,878,920],
     [980,981,982,983,985,987,989,832,837,815,988,990,759,820],
-    [901,909,910,938,963,964,966,967,968,935,903,939,889],
+    [901,909,910,938,963,964,966,967,968,935,903,939],
     [970,972,973,974,975,977,979,853,980,982,988],
-    [991,992,993,994,995,996,948,947,956,915,799,893],
+    [991,992,993,994,995,996,948,947,956,915,799],
     [894,899,900,902,903,904,905,906,907,908,909,913,915,918,919,921,926,934,936,876,879,619],
     [1000,1001,1002,1003,1004,1005,1006,1007,995,892,895,896]
 ]
@@ -74,7 +76,9 @@ var each: Dictionary = {}
 var reserved: Array[Vector3] = []
 var radii := PackedFloat32Array()
 var sheep: Array = []
-var birds: Array = []
+const FlightPath:=preload("res://play/flight_path.gd")
+var birds:Array[FlightPath]=[]
+var skins:=preload("res://play/wildlife_skin.gd").new()
 var animated: Array = []
 var lamps: Array[Dictionary] = []
 const Actor := preload("res://play/actor.gd")
@@ -123,7 +127,13 @@ func install(floor_field:Valley) -> void:
     woods=Nature.new(db)
     sky=RangeView.new()
     add_child(sky)
-    sky.setup(zone,rng.seed,scenery,valley.sky.soil,valley.plan(),valley.brink,valley.lake_height,int(job.key))
+    var plan:=valley.plan()
+    ground_shade=GroundShade.new(plan)
+    if job.key==0:
+        # The trees frame the pavilion. Keep the field behind the couple open.
+        var field:=r.at(r.finish,-62.)
+        sky.glade=Vector2(field.x,field.z)
+    sky.setup(zone,rng.seed,scenery,valley.sky.soil,plan,valley.brink,valley.lake_height,int(job.key))
     _reserve()
     _post()
     _falls()
@@ -135,13 +145,17 @@ func install(floor_field:Valley) -> void:
     _encounters()
     shore.install(self)
     _wildlife()
+    if zone in [2,4]:_cables()
     _markers()
     crowd.install(self)
     acts.build(self)
     _forest()
     _grass()
     _peaks()
+    if job.key==0:_orchard()
+    if zone==5:acts.forecourt()
     _scatter()
+    ground_shade.apply(valley.sky.soil)
 
 func _pick(sources:Array) -> int:
     return int(sources[rng.randi_range(0,sources.size()-1)])
@@ -184,6 +198,8 @@ func _reserve() -> void:
         var length := 18. if s==r.finish or int(job.origin)<1480 else 10.5
         used(r.at(s,apron*length*.77),length+3.)
         if s==r.start: used(r.at(s,-apron*6.),7.)
+    for pad in valley.platforms:
+        if pad.has("warehouse"):used(pad.point,pad.length-1.6)
     for entry in r.events:
         if int(entry.id): used(r.at(entry.s),8.)
         if entry.tag in ["flock","stag","goat","snow","rock","dust","donut","bale"]:
@@ -254,6 +270,26 @@ func _cull(model:Node3D,reach:float) -> void:
         piece.lod_bias=.69
         if quality<1: piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# Beyond the pavilion, cut a group of openings through the orchard. The
+# cake lands against a low border of lavender, between two flowering trees.
+func _orchard() -> void:
+    var setting:=r.goal_pose.translated_local(Vector3.RIGHT*(span-1.)*3.4)
+    var fence:=setting.basis*Basis(Vector3.UP,-PI*.5)
+    for place in [
+        [738,23.,-14.,1.13,.3],[737,24.5,-9.,1.23,.0],
+        [737,22.5,6.6,1.02,.5],[738,24.,11.,1.2,.82],[747,21.,16.6,.95,1.4],
+        [770,18.8,-12.3,.85,.0],[770,18.8,10.3,.85,.0],
+        [771,18.7,-8.,1.,.0],[771,18.7,6.,1.,.0],
+    ]:
+        var p:=setting*Vector3(place[1],0.,place[2])
+        p.y=valley.elevation(p)
+        var pose:Basis=fence*Basis(Vector3.UP,place[4])
+        _stamp(place[0],Transform3D(pose.scaled_local(Vector3.ONE*float(place[3])),p),92.)
+    for i in 7:
+        var p:=setting*Vector3(17.4,0.,-11.1+i*3.35)
+        p.y=valley.elevation(p)
+        _stamp(765,Transform3D(fence,p),71.)
+
 func _post() -> void:
     # Planning flags, spectators and the final arch sit on both sides of a
     # generous rolling gate. The taller freight gets extra headroom.
@@ -293,7 +329,10 @@ func _post() -> void:
             var stop := last-22.5-n2*4.
             var x := 3.86*span*side
             var mark := valley.ground(stop,x)
-            _stamp(887 if job.night else 1018,Transform3D(_face(stop),mark),84.)
+            # Each bank of confetti tubes is 3.7 m wide. Stand it along
+            # the kerb to keep the ends out of the traffic.
+            var turn:=.0 if job.night else side*PI*.5
+            _stamp(887 if job.night else 1018,Transform3D(_face(stop,turn),mark),84.)
     if job.event=="vows":
         for z in [39.,46.]:
             if r.road(last-z).kind!="lane": continue
@@ -422,6 +461,7 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
     if id in [592,1314,1310] and gap>.3:
         _steps(center,dir,half)
     var building:=_single(id,center-dir*offset,pose,184.)
+    ground_shade.oval(center,dir,Vector2(half.x,half.z)*1.54+Vector2.ONE,.84)
     building.set_meta("frontage",id)
     if job.night: _windows(id,building)
     buildings+=1
@@ -440,18 +480,11 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
 ## The glass of a building as one lit sheet. It stays when the far model takes over.
 func _windows(id:int,building:Node3D) -> void:
     if not panes.has(id):
-        var tool:=SurfaceTool.new()
-        var any:=false
-        for m:MeshInstance3D in building.find_children("*","MeshInstance3D",true,false):
-            if not m.mesh: continue
-            for k in m.mesh.get_surface_count():
-                var glass:=m.mesh.surface_get_material(k)
-                if glass and "Clear glazing" in glass.resource_name:
-                    tool.append_from(m.mesh,k,Motion.transform_in_asset(building,m))
-                    any=true
-        panes[id]=tool.commit() if any else null
+        panes[id]=preload("res://play/windows.gd").collect(building)
     if not panes[id]: return
-    if not lamplight.shader: lamplight.shader=preload("res://play/window_light.gdshader")
+    if not lamplight.shader:
+        lamplight.shader=preload("res://play/window_light.gdshader")
+        lamplight.set_shader_parameter("laboratory",1. if zone==6 else .0)
     var sheet:=MeshInstance3D.new()
     sheet.mesh=panes[id]
     sheet.material_override=lamplight
@@ -497,6 +530,12 @@ func _falls() -> void:
         break
 
 func _town() -> void:
+    # The chapel should be visible above the first bend. Give it first choice
+    # of the plots before the houses on either side of the orchard move in.
+    if job.event=="vows":
+        for offset in [118.,109.,125.,102.]:
+            if _house(1270,r.start+offset,-24.,1.14,false):break
+        _house(485,r.start+116.,-12.,.78,false)
     if zone==5: acts.street(self,VILLAGE[5]+[517,519,520,518])
     var stride := 13. if zone in [2,5] or job.cargo==314 else (19. if zone in [0,6] else 32.)
     var size := maxi(1,floori((r.distance-46.)/stride))
@@ -529,9 +568,6 @@ func _town() -> void:
         if id in [job.end,job.origin]: continue
         if not _house(id,s,side*(25.+5.*span),.916,false):
             _house(id,s+7.,-side*24.,.825,false)
-    if job.event=="vows":
-        _house(1270, r.start+118.,-24.,1.14,false)
-        _house(485, r.start+116.,-12.,.78,false)
     # A quarry road or a deep pass can lose every large lot to a slope,
     # cableway or road bend. Try short frontages along the walkable bank.
     if buildings<2:_outpost()
@@ -599,14 +635,37 @@ func _encounters() -> void:
 func _animal(id:int,s:float,x:float) -> bool:
     var p := valley.ground(s,x)
     if not space(p,.57) or p.y<valley.lake_height: return false
-    if p.y<r.at(s).y-2.4: return false
+    if p.y<r.at(s).y-2.4:return false
+    # Both pairs of feet should be on dry, reasonably level ground.
+    var size:=Library.vector(db.assets[id].size)
+    var step:=minf(1.,.43*maxf(size.x,size.z))
+    var up:=Vector3.UP
+    for axis:Vector3 in [Vector3.RIGHT,Vector3.BACK]:
+        var ahead:=valley.elevation(p+axis*step)
+        var behind:=valley.elevation(p-axis*step)
+        if maxf(absf(ahead-p.y),absf(behind-p.y))>.36*step:return false
+        up+=axis*((behind-ahead)/(2.*step))
+    for w in valley.waters:
+        if absf(s-w.at)<w.length*.5+2.:return false
     var node := wildlife.animal(id)
     if not node: return false
-    _cull(node,57.)
     var face := _face(s,-signf(x)*rng.randf_range(.41,1.96))
+    face=Basis(Quaternion(Vector3.UP,up.normalized()))*face
+    # Stand on the slope. Where two field triangles meet, bed the lowest
+    # hoof into the felt as well instead of balancing on a single point.
+    var anchors:Dictionary=db.assets[id].anchors
+    var rest:=.0
+    for key:String in anchors:
+        if key.begins_with("Foot"):
+            var toe:=p+face*Library.vector(anchors[key])
+            rest=minf(rest,valley.elevation(toe)-toe.y)
+    p.y+=maxf(-.12,rest)-.009
     node.transform=Transform3D(face,p)
     add_child(node)
+    if id==1020:skins.dress(node,db.assets[id])
+    _cull(node,57.)
     scenery.watch(id,node,20.,57.)
+    ground_shade.oval(p,face,Vector2(size.x,size.z)*.61+Vector2.ONE*.36,1.)
     sheep.append([node,p,rng.randf(),id])
     used(p,.96)
     return true
@@ -631,10 +690,52 @@ func _wildlife() -> void:
             var s := r.start+r.distance*(.133+n*.288)+i*1.71
             var bird := wildlife.animal(bird_id)
             if not bird: continue
-            _cull(bird,94.)
             add_child(bird)
-            scenery.watch(bird_id,bird,19.,94.,true)
-            birds.append([bird,r.at(s),rng.randf()*TAU,rng.randf_range(2.13,3.63),rng.randf_range(5.38,8.66),n*2.7+i*.23])
+            skins.dress(bird,db.assets[bird_id])
+            _cull(bird,94.)
+            birds.append(FlightPath.new(bird,bird_id,r.at(s),_face(s),n,i,rng))
+            var close:bool=job.key==0 and n==0
+            scenery.watch(bird_id,bird,43. if close else 19.,94.,true)
+
+# A string of lamps on the harbour road, a run of telephone wire in the
+# desert. Find room along the shoulder for both supports and their span.
+func _cables() -> void:
+    var lights:=zone==2
+    var half:=4. if lights else 9.
+    var steps:=floori((r.distance-78.)/11.)
+    for i in steps:
+        var s:=r.start+38.+float((int(job.key)*3+i)%steps)*11.
+        if absf(r.bend(s,half*2.))>.015:continue
+        if r.is_bridge(s) or r.road(s).id in Course.TUNNELS:continue
+        for side:float in [-1.,1.]:
+            var x:=side*(3.5*span+(2.39 if lights else 4.26))
+            var a:=valley.ground(s-half,x)
+            var b:=valley.ground(s+half,x)
+            var mid:=(a+b)*.5
+            if absf(a.y-b.y)>1.32 or minf(a.y,b.y)<valley.lake_height+.21:continue
+            if absf(valley.elevation(mid)-mid.y)>.97:continue
+            if not space(a,.9) or not space(b,.9) or not space(mid,.96):continue
+            var line:=b-a
+            line.y=.0
+            var dir:=Basis.looking_at((Vector3.UP.cross(line) if lights else line).normalized())
+            var start:=_single(880 if lights else 890,a,dir,112.)
+            var end:=_single(880 if lights else 891,b,dir,112.)
+            var cables:Node3D
+            if lights:
+                var eyes:Dictionary=db.assets[880].anchors
+                cables=street.festoon(start.transform*Library.vector(eyes.EyeR),end.transform*Library.vector(eyes.EyeL))
+                if job.night and cables:
+                    street.lights(cables,"On",false)
+                    lamps.append({"body":start,"s":s-half})
+                    lamps.append({"body":end,"s":s+half})
+            else:cables=street.wires(start,end)
+            if cables:
+                add_child(cables)
+                _cull(cables,112.)
+            used(a,.9)
+            used(b,.9)
+            used(mid,1.14)
+            return
 
 func _markers() -> void:
     for part in r.stretches:
@@ -656,9 +757,10 @@ func _markers() -> void:
             var side := _coin()
             var width := maxf(.44,float(db.assets[id].size[0])*.48)
             var x := side*(rng.randf_range(4.27,6.95)*span+width)
-            var pt := valley.ground(s,x)
+            var dir:=_face(s,-side*1.36)
+            var pt:=verge(id,s,x,dir,.47)
             if space(pt,width) and pt.y>r.at(s).y-.61:
-                _stamp(id,Transform3D(_face(s,-side*1.36),pt),82.,width)
+                _stamp(id,Transform3D(dir,pt),82.,width)
         var rails := int(RAILS[zone])
         var side := _coin()
         if part.id in [625,626,627,628,629,630]:
@@ -684,6 +786,7 @@ func _junction(part:Dictionary) -> void:
             _stamp([861,862,876,871][int(part.index)%4],Transform3D(facing,at+back*2.2+facing.x*3.3),90.)
 
 func _fence(id:int,s:float,x:float) -> void:
+    if id==686:x+=signf(x)*.37
     var p := valley.ground(s,x)
     if p.y<r.at(s).y-.47: return
     if not space(p,.19) or valley.corners.inside(p,3.2): return
@@ -692,6 +795,11 @@ func _fence(id:int,s:float,x:float) -> void:
     if minf(a.y,b.y)<p.y-.68 or _taken(a,.43) or _taken(b,.43): return
     var tr := Basis.looking_at((b-a).normalized()).scaled_local(Vector3(1.,.88 if id==680 else 1.,span))
     _stamp(id,Transform3D(tr,p),86.,.19)
+    if job.key==0 and id==680 and x>.0 and s<r.start+22. and birds.size()>=2:
+        # These are the two middle post caps on the timber rail.
+        for i in 2:
+            var post:=p+tr*Vector3(.0,1.141,.96-1.92*i)
+            birds[i].perch(post,tr.orthonormalized(),r.start_pose.origin,i)
 
 func _forest() -> void:
     var species: Array = WOODS[zone]
@@ -733,7 +841,17 @@ func _forest() -> void:
                 var posture := Basis(Vector3.UP,rng.randf()*TAU)
                 var taper := rng.randf_range(.86,1.13)
                 posture=posture.scaled_local(Vector3(taper,rng.randf_range(.95,1.17),taper)*scale_factor)
-                p.y-=minf(.26,radius*.094)
+                if band==0:
+                    var edged:=verge(id,depth,x,posture,.68)
+                    if edged.distance_squared_to(p)>.01:
+                        if not space(edged,radius) or edged.y<valley.lake_height:continue
+                        p=edged
+                p.y-=minf(.35,radius*.16)
+                # Leave the first avenue in pairs, free of a second tree
+                # right behind the camera as the truck goes over the crest.
+                if job.key==0 and id==746 and depth<r.start+85.:
+                    used(p,radius)
+                    continue
                 # Keep an open sightline from the approaching bend to the water.
                 if side>0. and springs and depth>springs[0].station-42. and depth<springs[0].station+5.:
                     used(p,radius)
@@ -751,57 +869,96 @@ func _forest() -> void:
                 var tr := Basis(Vector3.UP,n*3.816).scaled_local(Vector3.ONE*rock_scale)
                 _stamp(id,Transform3D(tr,p-Vector3.UP*radius*(.29 if id not in [809,818] else .85)),87.,radius)
 
+## Project the real (sometimes off-centre) footprint towards the road.
+## A long windblown branch or snowbank may reach several metres past its pivot.
+func verge(id:int,s:float,x:float,dir:Basis,margin:=.21) -> Vector3:
+    var side:=signf(x)
+    var axis:=r.at(s,side)-r.at(s)
+    axis.y=.0
+    var local:=dir.transposed()*axis.normalized()
+    var half:=Library.vector(db.assets[id].size)*.5
+    var middle:=Library.vector(db.assets[id].minimum)+half
+    var reach:=local.abs().dot(half)-local.dot(middle)
+    # An end knot can inherit the narrow bridge that plugs into it.
+    # Keep the whole plant outside the full-width lane on either side.
+    var edge:=maxf(3.*span,r.width(s))
+    return valley.ground(s,side*maxf(absf(x),edge+margin+reach))
+
+# Paired tufts frame the first sheep and pick up the buttercup-yellow
+# stitching on the approach sign. Keep the loading apron free on the left.
+func _buttercups() -> void:
+    # Station from the start, offset from centre, little or full bloom.
+    for bunch in [[2.8,4.23,.73],[7.3,-4.57,.93],[9.75,5.13,.89],[13.37,-5.46,1.17],[16.2,4.79,1.04]]:
+        var s:=r.start+float(bunch[0])
+        var x:=float(bunch[1])
+        var side:=signf(x)
+        var scale_factor:=float(bunch[2])
+        for plant in [[791,.05,-.16,.61,1.42],[790,.67,.15,.76,-.15],[775,.31,-.09,.79,.38],[780,-.52,.33,.88,-1.22]]:
+            var id:=int(plant[0])
+            var at:=s+float(plant[1])
+            var posture:=_face(at,side*float(plant[4])).scaled_local(Vector3.ONE*float(plant[3])*scale_factor)
+            var pos:=verge(id,at,x+side*float(plant[2]),posture)
+            _stamp(id,Transform3D(posture,pos-Vector3.UP*.018),39.)
+
 func _grass() -> void:
-    var gap := 1.68 if quality>0 else 3.1
-    var count_row := ceili(r.total/gap)
+    if job.key==0:_buttercups()
+    var gap:=1.79 if quality>0 else 3.1
+    if zone in [4,6]:gap*=1.42
+    var count_row:=ceili(r.total/gap)
     for sign_row in [-1.,1.]:
-        var side := float(sign_row)
+        var side:=float(sign_row)
         for n in count_row:
-            var s := (n+rng.randf()*.36)*gap
-            var part := r.road(s)
-            if part.kind!="lane" or part.id in [694,1238,1269] or s>r.finish+21.: continue
+            var s:=(n+rng.randf()*.46)*gap
+            var part:=r.road(s)
+            if part.kind!="lane" or part.id in [694,1238,1269] or s>r.finish+21.:continue
             # Leave both the soft shoulder and the trailer's transfer arc clear.
-            if absf(s-r.start)<13. or absf(s-r.finish)<17.: continue
-            var species: Array= LEAVES[zone]
-            var flag := 790 if zone!=3 else 797
-            if zone==4: flag=792
-            if zone==5: continue
-            var limb := n%4==0
-            var angle := rng.randf_range(.0,TAU)
-            var x := side*(3.47*span+rng.randf_range(.18,1.16))
-            var p := valley.ground(s,x)
-            var d := r.at(s).y
-            if p.y<d-1. or p.y>d+.78 or valley.from_path(p)<3.21*span: continue
+            if absf(s-r.start)<13. or absf(s-r.finish)<17. or zone==5:continue
+            var flag:=797 if zone==3 else 792 if zone==4 else 790
+            if zone==0 and n%3==1:flag=791
+            var limb:=n%4==0
+            var angle:=rng.randf_range(.0,TAU)
+            var x:=side*(3.47*span+rng.randf_range(.18,1.16))
+            var posture:=_face(s,.5*PI) if flag==791 else Basis(Vector3.UP,angle)
+            var scale_factor:=rng.randf_range(.69,1.21)*(.72 if flag in [791,792] else 1.)
+            posture=posture.scaled_local(Vector3.ONE*scale_factor)
+            var p:=verge(flag,s,x,posture)
+            var d:=r.at(s).y
+            if p.y<d-1. or p.y>d+.78 or valley.from_path(p)<3.21*span:continue
             if _taken(p,.4) or shore.in_view(p,.35):continue
-            var posture := Basis(Vector3.UP,angle)
-            var scale_factor := rng.randf_range(.69,1.21)
-            if zone==0 and n%3==1: flag=791
-            if flag==791:
-                posture=_face(s,.5*PI)
-                scale_factor*=.72
-            _stamp(flag,Transform3D(posture.scaled_local(Vector3.ONE*scale_factor),p),38.)
-            if quality==0 and not limb: continue
+            var planted:bool=job.key==0 and s<r.start+18.9
+            if not planted:_stamp(flag,Transform3D(posture,p),38.)
+            if quality==0 and not limb:continue
             if rng.randf()<.74 or limb:
-                var id := _pick(species)
-                if zone==0 and limb: id=775
-                for bunch in (3 if limb else 1):
-                    var sx := s+rng.randf_range(-.8,.8)
-                    var dx := side*(3.51*span+rng.randf_range(.27,3.1))
-                    var pos := valley.ground(sx,dx)
-                    if pos.y<d-1.13 or pos.y>d+1.72 or valley.from_path(pos)<3.32*span: continue
-                    if id in [746,732] and absf(dx)<4.63: continue
+                var id:=_pick(LEAVES[zone])
+                if zone==0 and limb:id=775
+                var box:=Library.vector(db.assets[id].size)
+                var large:=maxf(box.x,box.z)>2.35
+                for bunch in (3 if limb and not large else 1):
+                    var sx:=s+rng.randf_range(-.8,.8)
+                    var dx:=side*(3.51*span+rng.randf_range(.27,3.1))
+                    if id==732 and absf(dx)<4.63:continue
+                    var tint:=rng.randf_range(.45,1.07)*(.68 if id in [732,848,849,765] else 1.)
+                    var yaw:=rng.randf()*TAU
+                    var tr:=Basis(Vector3.UP,yaw)
+                    if id in [765,791,848,849]:
+                        # Lay a long tuft or drift along the verge, following the road.
+                        tr=_face(sx,(.5*PI if box.x>box.z else .0)+.1*sin(yaw))
+                    tr=tr.scaled_local(Vector3.ONE*tint)
+                    var pos:=verge(id,sx,dx,tr,.36 if large else .19)
+                    if pos.y<d-1.13 or pos.y>d+1.72 or valley.from_path(pos)<3.32*span:continue
                     if _taken(pos,.68) or shore.in_view(pos,1.):continue
-                    var tint := rng.randf_range(.45,1.07) * (.68 if id in [746,732,848,849,765] else 1.)
-                    var tr := Basis(Vector3.UP,rng.randf()*TAU).scaled_local(Vector3.ONE*tint)
+                    if planted:continue
+                    if (large or box.y>1.56) and not space(pos,.64*tint):continue
                     _stamp(id,Transform3D(tr,pos-Vector3.UP*.029),45. if id<800 else 62.)
     for w in valley.waters:
         var id := 817 if zone==3 else (804 if zone in [4,6] else 803)
         for j in range(11 if quality>0 else 6):
-            var point := r.at(w.s+(.45 if j%2 else w.length-.68),(.86*j+3.46)*_coin())
-            point.y=valley.elevation(point)
-            var factor := rng.randf_range(.227,.55)
-            if point.y < w.level or shore.in_view(point,1.15):continue
-            var tr := Basis(Vector3.UP,j).scaled_local(Vector3.ONE*factor)
+            var at:float=w.s+(.45 if j%2 else w.length-.68)
+            var side:=(.86*j+3.46*span)*_coin()
+            var factor :=rng.randf_range(.227,.55)
+            var tr:=Basis(Vector3.UP,j).scaled_local(Vector3.ONE*factor)
+            var point:=verge(id,at,side,tr,.42)
+            if point.y<w.level or shore.in_view(point,1.15):continue
             _stamp(id,Transform3D(tr,point-Vector3.UP*.26),106.)
 
 func _peaks() -> void:
@@ -825,6 +982,7 @@ func _scatter() -> void:
     for key:Vector3i in pots:
         var id := key.y
         var poses: Array=pots[key]
+        ground_shade.props(id,db.assets[id],poses)
         if not templates.has(id):
             var source := db.instance(id)
             var parts := []
@@ -833,8 +991,9 @@ func _scatter() -> void:
                     if m.mesh==null or not m.visible: continue
                     var pose := Motion.transform_in_asset(source,m)
                     var shape:Mesh=m.mesh
+                    if m.name=="Hull" and shape is ArrayMesh:shape=scenery.treetop(id,shape)
                     if id>=730 and id<800 and quality>0 and db.assets[id].has("foliage"):
-                        shape=_moving(m,pose,id)
+                        shape=_moving(shape,pose,id)
                     parts.append([shape,pose])
                 source.free()
             templates[id]=parts
@@ -858,7 +1017,18 @@ func _scatter() -> void:
             piece.multimesh=group
             piece.position=at
             piece.lod_bias=.23 if quality>1 else .156
-            if id in [730,731,732,734,736,745,746] or id>=800: piece.lod_bias=.35 if quality else .22
+            # The birches have particularly thin branches. Keep their crowns
+            # attached to the trunks, even at the lower graphics level.
+            if id in [730,731,734,736,746] or id>=800:piece.lod_bias=.35 if quality else .22
+            if id==732:piece.lod_bias=.56 if quality else .42
+            if id==745:piece.lod_bias=.72 if quality else .49
+            if id in [737,738,741,742,743,744,747,751,752,753,755,756,757]:
+                piece.lod_bias=.37 if quality else .28
+            if id==747:piece.lod_bias=.47 if quality else .39
+            if id==739:piece.lod_bias=1.21 if quality else .91
+            if id in [740,758]:piece.lod_bias=.73 if quality else .55
+            if id in [748,749,750,769]:piece.lod_bias=.67 if quality else .51
+            if id in [900,902,907,909]:piece.lod_bias=.64 if quality else .48
             piece.visibility_range_end=float(limits[key])*(.78 if not quality else 1.)
             piece.visibility_range_end_margin=3.41
             if not quality or (id>=775 and id<=800) or id==831:
@@ -868,8 +1038,7 @@ func _scatter() -> void:
     pots.clear()
     limits.clear()
 
-func _moving(m:MeshInstance3D,pose:Transform3D,id:int) -> ArrayMesh:
-    var mesh := m.mesh as ArrayMesh
+func _moving(mesh:ArrayMesh,pose:Transform3D,id:int) -> ArrayMesh:
     var flexible := mesh.duplicate() as ArrayMesh
     var flex:Dictionary = db.assets[id].foliage
     for k in mesh.get_surface_count():
@@ -880,20 +1049,13 @@ func _moving(m:MeshInstance3D,pose:Transform3D,id:int) -> ArrayMesh:
     return flexible
 
 func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
+    if last_tick<.0:scenery.reset_focus()
     for spring in springs:spring.tick(seconds)
     var gusts := Vector3(.24+gust*.24,seconds*2.3,.17)
     for material in breeze: material.set_shader_parameter("wind",gusts)
-    for entry in birds:
-        var bird:Node3D=entry[0]
-        var near:Vector3=entry[1]
-        if origin.distance_squared_to(near)>12200.: continue
-        var t := seconds*.216+float(entry[5])
-        var off := Vector3(sin(t)*14.,entry[4]+sin(seconds*1.41+entry[2])*.18,cos(t)*11.)
-        var face := Vector3(cos(t),.02,-sin(t))
-        bird.transform=Transform3D(Basis.looking_at(face,Vector3.UP,true),near+off)
-        if bird.visible:
-            if job.night:wildlife.cycle(bird,seconds*1.17+entry[2])
-            else:wildlife.flight(bird,.92,seconds*2.415+entry[2])
+    for path in birds:
+        path.tick(wildlife,seconds,origin)
+        skins.pose(path.bird)
     for actor in guests:
         if origin.distance_squared_to(actor.position)<3600.: actor.advance(clampf(seconds-guest_time,0.,.1))
     guest_time=seconds
@@ -908,8 +1070,24 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
         var anchor:Vector3=entry[1]
         if entry[0].visible and origin.distance_squared_to(anchor)<1730.:
             var phase := seconds*.188+float(entry[2])
-            wildlife.cycle(entry[0],phase)
+            if not wildlife.cycle(entry[0],phase):
+                _watch_truck(entry[0],db.assets[entry[3]],origin,phase*TAU)
             wildlife.blink(entry[0],maxf(.0,1.-absf(fmod(phase*5.6,3.797)-2.86)*11.))
+            skins.pose(entry[0])
     for l in lamps:
         for bulb:Light3D in l.body.find_children("*","Light3D",true,false):
             bulb.visible=origin.distance_squared_to(l.body.position)<1600.
+
+# In the near view the flock turns to follow a passing truck. Those with
+# authored cycles keep their own motion instead.
+func _watch_truck(model:Node3D,row:Dictionary,driver:Vector3,t:float) -> void:
+    var local:=model.basis.transposed()*(driver-model.position)
+    var glance:=(1.-smoothstep(6.,18.,local.length()))*smoothstep(-.78,.04,local.normalized().z)
+    var aim:=clampf(rad_to_deg(atan2(local.x,absf(local.z)+1.2)),-23.,23.)
+    var rest:=8.5*sin(t+.47*sin(2.*t))
+    if row.motion.has("Head"):Motion.pose(model,row,"Head",lerpf(rest,aim,glance))
+    if row.motion.has("Ear_L"):
+        Motion.pose(model,row,"Ear_L",-15.*smoothstep(.94,1.,cos(t*2.1)))
+        Motion.pose(model,row,"Ear_R", 13.*smoothstep(.95,1.,cos(t*2.1-.38)))
+    if row.motion.has("Tail"):
+        Motion.pose(model,row,"Tail",sin(t*5.)*smoothstep(-.4,.45,cos(t*.91))*16.)

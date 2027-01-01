@@ -22,6 +22,9 @@ const LOADING := [
     Vector3(.96,.44,.58)
 ]
 
+# Keep the true subject before moving the picture to make room for a receipt.
+var subject:=Vector3.ZERO
+
 func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: float, comfort: float) -> void:
     if not stop or not is_instance_valid(stop.item):
         return
@@ -29,23 +32,22 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
     var bounds := get_box(stop)
     var viewport := camera.get_viewport().get_visible_rect().size
     var aspect := clampf(viewport.x/maxf(1.,viewport.y),.9,3.)
+    var sway := clampf(comfort,.0,1.)
     if stop.porter:
-        if _porter(camera,stop,t,aspect):return
-        if t<1.: t = lerpf(.86,1.,smoothstep(Porter.CUT/Porter.DROP,.97,t))
+        _porter(camera,stop,t,time,aspect,sway)
+        return
     if stop.toss and t<1.:
         # Close on the people for the throw or the catch, then ease into the portrait.
         var late := smoothstep(.80,.995,t) if stop.inbound else 0.
         if late>0.:aim(camera,stop,d,rig,1.,0.,comfort)
-        var last := [camera.position,camera.target,camera.fov]
-        _toss(camera,stop,t*stop.length(),aspect)
-        if late>0.:camera.set_shot(camera.position.lerp(last[0],late),camera.target.lerp(last[1],late),lerpf(camera.fov,last[2],late))
+        var last := [camera.position,camera.target,camera.fov,subject]
+        _toss(camera,stop,t*stop.length(),aspect,sway)
+        if late>0.:
+            subject=subject.lerp(last[3],late)
+            camera.set_shot(camera.position.lerp(last[0],late),camera.target.lerp(last[1],late),lerpf(camera.fov,last[2],late))
         return
-    elif stop.porter and stop.inbound:
-        # The bandstand is small. Frame the table, not the cake on its way there.
-        bounds = stop.global_transform*stop._shelf*AABB(stop._base-Vector3(stop._size.x,0,stop._size.z)*.5,stop._size+Vector3.UP*.5)
     var center := bounds.get_center()
     var size := bounds.size
-    var sway := clampf(comfort,.0,1.)
     var frame := stop.global_basis
     var phase := (smoothstep(.0,1.,t)-.5)*sway
     var arrive := stop.inbound
@@ -119,8 +121,8 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
         if stop.reception:
             var together:=smoothstep(.69,1.,t)
             target=target.lerp(stop.reception.portrait(together),together)
-            radius=lerpf(radius,(8.9 if stop.porter else 6.16)*maxf(1.,1.58/aspect),together)
-            aperture=lerpf(aperture,41. if stop.porter else 37.,together)
+            radius=lerpf(radius,6.16*maxf(1.,1.58/aspect),together)
+            aperture=lerpf(aperture,37.,together)
         if stop.final_pad and stop.final_pad.connected and t>=1.:
             _launch(camera,stop,aspect,center,bounds,dir,time,sway)
             return
@@ -130,31 +132,50 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
     _place(camera,axes,target,back,aperture,aspect,offset)
 
 ## Watch the courier work. The camera drifts, the action does the moving.
-func _porter(camera: Lens, stop: Dock, t: float, aspect: float) -> bool:
+func _porter(camera: Lens, stop: Dock, t: float, time: float, aspect: float, sway: float) -> void:
     var frame := stop.global_transform
     if not stop.inbound:
-        var u := smoothstep(.12,.86,t)
+        var u := lerpf(.5,smoothstep(.12,.86,t),sway)
         var eye := Vector3(5.6,2.05,-1.9).lerp(Vector3(5.3,2.35,-4.3),u)
         var aim := Vector3(.2,1.42,-3.6).lerp(Vector3(-.1,1.5,-1.9),u)
         # Look up with the cake, so the lens needs to back off less.
-        var rise := maxf(0.,(frame.affine_inverse()*get_box(stop).get_center()).y-aim.y)*.62
+        var rise := maxf(0.,(frame.affine_inverse()*get_box(stop).get_center()).y-aim.y)*.51
         _hold(camera,stop,frame*(eye+Vector3.UP*rise*.5),frame*(aim+Vector3.UP*rise),aspect)
-        return true
-    if t>=Porter.CUT/Porter.DROP: return false
-    var k := t*Porter.DROP/Porter.CUT
+        return
+    if t>=Porter.CUT/Porter.DROP:
+        # The lanterns and roses hang over the front edge of the dance
+        # floor at z=5.1. Use a wider lens from just inside the tent.
+        var walk:=t*Porter.DROP-Porter.CUT
+        var step:=smoothstep(.0,2.47,walk)
+        var set_down:=smoothstep(1.52,2.36,walk)
+        var present:=smoothstep(.87,3.03,walk)
+        var drift:=sin(time*.317)*sway if t>=1. else .0
+        var tent:=stop.model.global_transform
+        var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75,4.8)
+        var couple:=tent*Vector3(.3*present,lerpf(2.36,1.78,set_down),-1.79)
+        var offset:=lerpf(.08,.407,present)
+        var lens:=lerpf(56.,54.5,step)
+        var axes:=_axes(eye-couple,lens,aspect,offset)
+        # _place measures distance along the lens axis.
+        _place(camera,axes,couple,axes.z.dot(eye-couple),lens,aspect,offset)
+        return
+    var k := lerpf(.5,t*Porter.DROP/Porter.CUT,sway)
     var side := stop.side()
     _hold(camera,stop,frame*Vector3(side*(4.3+.35*k),1.9,-4.6),frame*Vector3(-side*.35,1.35,-2.1-.15*k),aspect)
-    return true
 
-func _toss(camera: Lens, stop: Dock, time: float, aspect: float) -> void:
+func _toss(camera: Lens, stop: Dock, time: float, aspect: float, sway: float) -> void:
     var play := stop.toss
     var side := stop.side()
     var u := (1.-smoothstep(Toss.POP+.12,Toss.CATCH+.15,time)) if stop.inbound else smoothstep(play.fly()-.14,play.fly()+.5,time)
-    var push := 1.-.07*smoothstep(Toss.CATCH,Toss.DOWN,time) if stop.inbound else 1.-.09*smoothstep(.2,1.9,time)
+    var inside:=play.path.is_valid()
+    var push := 1.-.07*sway*smoothstep(Toss.CATCH,Toss.DOWN,time) if stop.inbound else 1.-.09*sway*smoothstep(.2,1.9,time)
     var ground := Vector3(play.b.x,play.people.deck.y,play.b.z)
     var mid := play.a.lerp(ground,.42)
     var aim := (ground+Vector3(side*.12,1.22,0.)).lerp(Vector3(mid.x,maxf(play.a.y,ground.y)+.85,mid.z),u)
-    var eye := aim+(Vector3(side*1.75,.42,-4.3)*push).lerp(Vector3(side*1.5,1.25,-5.6),u)
+    # See past a wide load to the host, without crossing the line of the throw.
+    var close := Vector3(side*(4.3 if play.heavy else (3.56 if inside else 2.18)),1.02,-4.1)
+    var wide := Vector3(side*(2.84 if play.heavy else 1.83),1.67,-5.4)
+    var eye := aim+(close*push).lerp(wide,u)
     var people := AABB(ground+Vector3(-.9,0.,-.4),Vector3(1.8,1.9,.8))
     var truck := AABB(play.a+Vector3(-.8,-.3,-1.),Vector3(1.6,1.4,2.))
     _hold(camera,stop,stop.global_transform*eye,stop.global_transform*aim,aspect,stop.global_transform*people if u<.5 else stop.global_transform*people.merge(truck),absf(u-.5)*2.)
@@ -178,6 +199,7 @@ func _axes(direction: Vector3, aperture: float, aspect: float, offset: float) ->
     return Basis.looking_at(-axis,Vector3.UP)
 
 func _place(camera: Lens, axes: Basis, target: Vector3, distance: float, aperture: float, aspect: float, offset: float) -> void:
+    subject=target
     var center := target-axes.x*(distance*offset*aspect*tan(deg_to_rad(.5*aperture)))
     camera.set_shot(center+axes.z*distance,center,aperture)
 
@@ -227,11 +249,20 @@ func _launch(camera: Lens, stop: Dock, aspect: float, center: Vector3, bounds: A
     var pad:=stop.model.global_transform
     if time>=Pad.RETURN:
         # The returning camera catches the person who ordered this cargo.
-        var seat:=pad*(rig.watch+Vector3(.0,1.16,-.22))
-        var eye:=Vector3(1.,.142,.21+.122*sway*sin(time*.434))
-        var axis:=_axes(pad.basis*eye,39.,aspect,.407)
-        var distance:=lerpf(4.21,3.84,smoothstep(Pad.RETURN,Pad.RETURN+2.25,time))
-        _place(camera,axis,seat,distance,39.,aspect,.407)
+        # Keep the engineer to the far side of the waving hand. The
+        # console and boots have to share this shot with the prize tray.
+        var seat:=pad*(rig.watch+Vector3(.0,1.16,-.31))
+        var eye:=Vector3(1.,.153,.085-.15*maxf(.0,aspect-1.6)+.025*sway*sin(time*.434))
+        var offset:=.292+.054*(1.-smoothstep(1.1,1.7,aspect))
+        var axis:=_axes(pad.basis*eye,39.,aspect,offset)
+        var distance:=lerpf(4.28,4.02,smoothstep(Pad.RETURN,Pad.RETURN+2.25,time))
+        _place(camera,axis,seat,distance,39.,aspect,offset)
+        # A print has space for both the pilot and the engineer. Aim
+        # between their sightlines so the closer pilot stays in front.
+        var ray_to_pilot:=seat-camera.position
+        var engineer:=stop.greeters.host.global_position+Vector3.UP*1.15
+        var pair:=ray_to_pilot.normalized().slerp(camera.position.direction_to(engineer),.31)
+        subject=camera.position+pair*ray_to_pilot.length()
         rig.focus=seat
         return
     var from:=_axes(stop.global_basis*dir,42.,aspect,.407)

@@ -1,5 +1,5 @@
-// Bake the stationary outer-distance representation for houses, spectators
-// and grazing animals. The original, articulated V4 models remain untouched.
+// Bake the stationary outer-distance representation for houses, spectators,
+// trees and grazing animals. The original, articulated V4 models remain untouched.
 // Node 22+, meshoptimizer 1.3.0 and gltf-validator 2.0.0-dev.3.10.
 "use strict";
 const fs = require("node:fs");
@@ -86,11 +86,130 @@ function read(model) {
     return {pos:new Float32Array(coords),normal:new Float32Array(normals),colors,indices:new Uint32Array(indices)};
 }
 
+// wool.py gives each pompom a dark inner ball and hundreds of little
+// disconnected ends. Keep the actual lobes, branches and fruit. Inflate
+// the cores to the cut ends and undo the dark dye before simplifying.
+const pompoms=new Map([
+    [734,228],[737,124],[738,124],[741,150],[742,112],[743,112],
+    [745,182],[747,125],[751,125],[752,124],[753,150],[756,142],[757,150]
+]);
+function comb(model,source) {
+    const {pos,normal,colors,indices}=source;
+    const parent=Uint32Array.from({length:pos.length/3},(_,i)=>i);
+    function root(i) {
+        while(parent[i]!==i) i=parent[i];
+        return i;
+    }
+    for(let i=0;i<indices.length;i+=3) {
+        const a=root(indices[i]), b=root(indices[i+1]), c=root(indices[i+2]);
+        parent[a]=parent[b]=parent[c]=Math.min(a,b,c);
+    }
+    const groups=new Map();
+    for(const i of indices) {
+        const part=root(i);
+        if(!groups.has(part)) groups.set(part,[]);
+        groups.get(part).push(i);
+    }
+    const keep=[];
+    for(const group of groups.values()) {
+        if(group.length<(model.id===745?40:80)*3) continue;
+        keep.push(...group);
+        // The twelve-meridian, eight-row ellipsoid in wool.pompom.
+        if(group.length!==168*3) continue;
+        const ids=new Set(group);
+        if(ids.size!==86) continue;
+        for(const axis of xyz) {
+            const coords=Array.from(ids,i=>pos[3*i+axis]);
+            const center=(Math.min(...coords)+Math.max(...coords))*.5;
+            for(const i of ids) {
+                const j=i*3+axis;
+                pos[j]=center+(pos[j]-center)*1.30;
+                colors[j]=Math.min(1,colors[j]*(2.47+.34*normal[3*i+1]));
+            }
+        }
+    }
+    source.indices=new Uint32Array(keep);
+}
+
+// Thin individual fibres disappear when a simplifier prunes islands. For
+// these trees, take cross sections of the original crown. The rows follow
+// the real branch collars, the skirt, the shoulders and the tip.
+const crowns=new Map([
+    [732,[0,.10,.13,.30,.64,.90,1]],
+    [750,[0,.15,.38,.57,.74,.88,1]],
+    [843,[0,.12,.30,.45,.57,.78,1]]
+]);
+const trees=new Set([730,731,733,735,746,840,...pompoms.keys(),...crowns.keys()]);
+
+function profile(model,source) {
+    const {pos,colors,indices}=source;
+    const rows=crowns.get(model.id), sides=6;
+    const low=model.minimum[1], height=model.maximum[1]-low;
+    const ring=(i,k)=>i*sides+(k+sides)%sides;
+    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+    const points=[],rgb=[],faces=[];
+    for(let i=0;i<rows.length;i++) {
+        const step=rows[i], y=low+height*step;
+        const bottom=i>0?low+height*(rows[i-1]+step)*.5:-Infinity;
+        const top=i+1<rows.length?low+height*(rows[i+1]+step)*.5:Infinity;
+        for(let k=0;k<sides;k++) {
+            const angle=k*2*Math.PI/sides+.17*(i%2);
+            const x=Math.cos(angle), z=Math.sin(angle);
+            let best=-Infinity, r=0, tilt=0, dy=0;
+            const tint=[0,0,0];
+            let count=0;
+            for(let j=0;j<pos.length;j+=3) {
+                if(pos[j+1]<=bottom || pos[j+1]>top) continue;
+                const radial=x*pos[j]+z*pos[j+2], side=x*pos[j+2]-z*pos[j];
+                const score=radial-.5*Math.abs(side)-.37*Math.abs(pos[j+1]-y);
+                if(score>best) {
+                    best=score;
+                    r=Math.max(.033,radial);
+                    tilt=.13*side;
+                    if(step>0 && step<1) dy=.45*(pos[j+1]-y);
+                }
+                if(radial<Math.abs(side)) continue;
+                for(const c of xyz) tint[c]+=colors[j+c];
+                count++;
+            }
+            assert(count && best>-Infinity, model.file+" ring "+i);
+            const p=[x*r-z*tilt,y+dy,z*r+x*tilt];
+            for(const c of xyz) {
+                min[c]=Math.min(min[c],p[c]);
+                max[c]=Math.max(max[c],p[c]);
+            }
+            points.push(p);
+            rgb.push(...tint.map(v=>Math.round(v*65535/count)),65535);
+            if(i) faces.push(ring(i-1,k),ring(i,k),ring(i-1,k+1),
+                ring(i-1,k+1),ring(i,k),ring(i,k+1));
+        }
+    }
+    const last=rows.length-1;
+    for(let k=1;k<sides-1;k++) faces.push(0,k,k+1,ring(last,0),ring(last,k+1),ring(last,k));
+    const directions=[];
+    const span=(from,to)=>xyz.map(c=>points[to][c]-points[from][c]);
+    for(let i=0;i<rows.length;i++) for(let k=0;k<sides;k++) {
+        const a=span(ring(Math.max(0,i-1),k),ring(Math.min(i+1,last),k));
+        const b=span(ring(i,k-1),ring(i,k+1));
+        const n=xyz.map(c=>a[(c+1)%3]*b[(c+2)%3]-a[(c+2)%3]*b[(c+1)%3]);
+        const norm=Math.hypot(...n);
+        directions.push(...n.map(v=>v/norm));
+    }
+    return {id:model.id,min,max,vertices:new Float32Array(points.flat()),directions:new Float32Array(directions),
+        ink:new Uint16Array(rgb),ix:new Uint16Array(faces),before:indices.length/3,error:0};
+}
+
 function build(model,opt) {
-    const {pos,normal,colors,indices}=read(model);
+    const source=read(model);
+    if(crowns.has(model.id)) return profile(model,source);
+    const initial=source.indices.length/3;
+    const wool=pompoms.has(model.id);
+    if(wool) comb(model,source);
+    const {pos,normal,colors,indices}=source;
+    const tree=trees.has(model.id);
     const person=model.id>=1020 && model.id<=1111;
     const small=model.id>=860 && model.id<=1019;
-    const target=Math.min(indices.length/3,person ? 470 : small ? 580 : 1220);
+    const target=Math.min(indices.length/3,tree ? (pompoms.get(model.id)||84) : person ? 470 : small ? 580 : 1220);
     const attrib=new Float32Array(pos.length*2);
     for(let j=0;j<pos.length;j++) {
         const i=6*Math.floor(j/3)+j%3;
@@ -111,11 +230,12 @@ function build(model,opt) {
         }
     }
     const diagonal=Math.hypot(...xyz.map(k=>high[k]-low[k]));
-    let tolerance=person ? .028 : model.id<600 ? .026 : .019;
+    let tolerance=tree ? .3 : person ? .028 : model.id<600 ? .026 : .019;
     let ix, err;
     for (let pass=0;pass<6;pass++) {
         [ix,err]=opt.simplifyWithAttributes(indices,pos,3,attrib,6,
-            [.12,.12,.12,.62,.62,.62],null,target*3,tolerance,["Permissive","Prune","RegularizeLight"]);
+            tree ? [.012,.012,.012,.06,.06,.06] : [.12,.12,.12,.62,.62,.62],null,target*3,tolerance,
+            wool ? ["Permissive","RegularizeLight"] : ["Permissive","Prune","RegularizeLight"]);
         const a=[Infinity,Infinity,Infinity], b=[-Infinity,-Infinity,-Infinity];
         for(const i of ix) for (const k of xyz) {
             const v=pos[i*3+k];
@@ -143,7 +263,7 @@ function build(model,opt) {
             max[axis]=Math.max(max[axis],pos[old]);
         }
     }
-    return {id:model.id,min,max,vertices,directions,ink,ix:new Uint16Array(ix),before:indices.length/3,error:err};
+    return {id:model.id,min,max,vertices,directions,ink,ix:new Uint16Array(ix),before:initial,error:err};
 }
 
 function group(items) {
@@ -206,7 +326,7 @@ async function main() {
     let before=0,after=0,count=0,bytes=0;
     for(const model of models) {
         const i=model.id;
-        if(!((i>=485 && i<=594)||(i>=932 && i<=937)||(i>=1020 && i<=1111)||(i>=1270 && i<=1324))) continue;
+        if(!(trees.has(i)||(i>=485 && i<=594)||(i>=932 && i<=937)||(i>=1020 && i<=1111)||(i>=1270 && i<=1324))) continue;
         const pack=Math.floor(i/10);
         if(!sets.has(pack)) sets.set(pack,[]);
         const mesh=build(model,opt);

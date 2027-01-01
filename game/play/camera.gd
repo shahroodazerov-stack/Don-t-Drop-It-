@@ -1,5 +1,6 @@
 ## Inertial chase, wider trailer view, look-back and orbit.
 extends Camera3D
+const Spring := preload("res://play/spring.gd")
 const Drive := preload("res://play/drive.gd")
 const Rig := preload("res://play/rig.gd")
 const Course := preload("res://play/course.gd")
@@ -11,7 +12,7 @@ var facing := Vector3.ZERO
 var ideal := Vector3.ZERO
 var pivot := Vector3.ZERO
 var shift := Vector2.ZERO
-var lens := .0
+var lens := .0 ## Chase lens before a short zoom. Never feed the zoom back into it.
 var trauma := .0
 var mode := 0
 var roll := .0
@@ -21,6 +22,9 @@ var snap := true
 var orbit_angle := .0
 var orbit_pitch := .0
 var orbit_radius := 1.
+var orbit_fov := 41.
+var orbit_floor := -.92
+var orbit_low := -.49
 var tripod := Vector3.ZERO
 var base_distance := .0
 var comfort := 1.
@@ -41,7 +45,6 @@ func _init() -> void:
 
 func set_shot(eye:Vector3, aim:Vector3, aperture:float, tilt:=0.) -> void:
     position=eye
-    lens=aperture
     fov=aperture
     target=aim
     var vec := target-eye
@@ -54,7 +57,18 @@ func shake(amount:float) -> void:
 
 ## The operator's knees. A landing drops the view and it springs back.
 func jolt(amount:float) -> void:
-    kick_rate-=amount
+    kick_rate=clampf(kick_rate-amount,-5.,5.)
+
+## Damped spring x'' + 13x' + 170x = 0. Take the exact step so a slow frame
+## cannot turn a landing into a growing bounce or skip the initial dip.
+func _settle(dt:float) -> void:
+    if absf(kick)+absf(kick_rate)<.0001:
+        kick=0.
+        kick_rate=0.
+        return
+    var state:=Spring.response(dt,170.,13.)*Vector2(kick,kick_rate)
+    kick=state.x
+    kick_rate=state.y
 
 func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     var route := d.route
@@ -98,10 +112,29 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         back+=.4
         aim+=.12
     if mode==0 and not reverse:
-        # A quarter of the picture is country and sky.
-        aim+=.74*compact
+        # Leave room below the hitch for the phone's home indicator at a
+        # standstill, then lift our gaze up the road as speed builds.
+        aim+=.74*compact*smoothstep(.03,.92,speed)
         aperture+=3.4
         back+=.45
+    if d.twist and d.twist.wide_fuse and not reverse:
+        # Keep the launch lane in view over a long deck. The shallow
+        # chase angle hides a cooling pool directly behind the rocket.
+        elevation+=length*.365
+        if mode==1:
+            elevation+=1.65
+            aim-=.43
+            aperture+=3.
+        elif low:
+            # The cargo camera still favours the load, with room above
+            # it for the approaching shower.
+            aim-=1.25
+            aperture+=16.5
+            back+=.4
+        else:
+            aim-=.68
+            back+=.85
+            aperture+=3.8
     var tight := .0
     for g in route.stretches:
         if int(g.id) not in Course.TUNNELS and int(g.id) not in [652,661]: continue
@@ -154,6 +187,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         kick=.0
         kick_rate=.0
         punch=.0
+        trauma=.0
     if force or snap or reverse!=(glance>0.):
         pivot=follow
         facing=focus
@@ -170,24 +204,27 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     phase+=dt*72.
     var shake_amount := comfort*trauma*trauma
     var bump := Vector3(sin(phase*1.14),cos(phase*.83),sin(phase*.533))*.168*shake_amount
-    kick_rate-=(kick*170.+kick_rate*13.)*dt
-    kick=clampf(kick+kick_rate*dt,-.3,.3)
+    _settle(dt)
     punch*=exp(-7.*dt)
     set_shot(pivot+bump+Vector3.UP*kick*comfort,facing,lens-punch*comfort,roll+sin(phase)*.034*shake_amount)
 
-func swivel(at:Vector3, eye:Vector3) -> void:
+func swivel(at:Vector3, eye:Vector3, aperture:=41.) -> void:
     tripod=at
+    orbit_fov=aperture
     var off := eye-at
     base_distance=maxf(1.,off.length())
     orbit_angle=atan2(off.x,off.z)
     orbit_pitch=asin(clampf(off.y/base_distance,-.97,.97))
     orbit_radius=1.
+    # A shot looking up at the rocket can begin far below its subject.
+    orbit_floor=minf(-.92,off.y)
+    orbit_low=minf(-.49,orbit_pitch)
 
 func orbit(pan:Vector2, zoom:float, height:=.0) -> void:
     orbit_angle -= pan.x
-    orbit_pitch=clampf(orbit_pitch+pan.y,-.49,1.48)
+    orbit_pitch=clampf(orbit_pitch+pan.y,orbit_low,1.48)
     orbit_radius=clampf(orbit_radius*exp(zoom),.38,4.86)
     tripod.y+=height
     var eye := tripod+Vector3(sin(orbit_angle)*cos(orbit_pitch),sin(orbit_pitch),cos(orbit_angle)*cos(orbit_pitch))*base_distance*orbit_radius
-    eye.y=maxf(eye.y,tripod.y-.92)
-    set_shot(eye,tripod,41.)
+    eye.y=maxf(eye.y,tripod.y+orbit_floor)
+    set_shot(eye,tripod,orbit_fov)

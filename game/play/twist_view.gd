@@ -9,7 +9,12 @@ const Effects := preload("res://play/effects.gd")
 const Mixer := preload("res://audio/mixer.gd")
 const Actor := preload("res://play/actor.gd")
 const Animals := preload("res://inspection/animals.gd")
+const Coin := preload("res://play/coin.gd")
+const Contact := preload("res://play/contact.gd")
+const Spring := preload("res://play/spring.gd")
 const GRAVITY := 13.
+const JET_DROPS := 32
+const SPLASH_DROPS := 6 ## at each end of the jet
 const CLOSED := [5,9,14,18,83,91]
 const ICING := [Color("fff5e4"),Color("f79bb0"),Color("fff5e4"),Color("f3d293")]
 const YOLKS := [Color("ffc93c"),Color("fff3d6"),Color("ffb52e")]
@@ -32,10 +37,13 @@ var goose_run:=0.
 var cloud:Node3D
 var shade:Node3D
 var ring:Node3D
+var shower:MultiMesh
 var bales:Array[Node3D]=[]
 var cones:Array[Node3D]=[] ## one beside each pothole, seen long before the hole is
 var flag:Node3D
 var coins:MultiMesh
+var coin_shade:MultiMesh
+var coin_ground:Array[Transform3D]=[]
 var coin_home:Array[Transform3D]=[]
 var grabbed:Array[Vector2]=[] ## coin and the moment it was taken
 var first_coin:=0
@@ -47,7 +55,9 @@ var spill_time:=9.
 var regained:={} ## coin and the moment it was taken
 var burn:=0. ## how bright the boost is, for the eye
 var streaks:MultiMesh
+var gusts:=PackedVector3Array()
 var hero:Node3D
+var shadow:MeshInstance3D
 var eyes:Array[Node3D]=[] ## Maple opens one, then the other
 var awake:=0. ## and then lifts her head
 var focus:=Vector3.ZERO
@@ -85,9 +95,12 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
             ring=_ring(.78,.12,Color("ffe04d"))
             ring.hide()
         "fuse":
-            ring=_ring(1.15,.09,Color("7fe3ff"))
+            if t.wide_fuse:
+                ring=_ring(1.53,.21,Color("98edff"))
+                _make_shower()
+            else:ring=_ring(1.15,.09,Color("7fe3ff"))
             for pool in t.hay:
-                var water:=_splat(.95,Color("3d9cc6"))
+                var water:=_splat(Twist.POOL_RADIUS,Color("3d9cc6"))
                 (water.material_override as StandardMaterial3D).roughness=.06
                 water.transform=d.route.frame(pool.s,pool.x).scaled_local(Vector3(1.,.14,1.2))
                 bales.append(water)
@@ -126,40 +139,24 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
 
 ## All the coins are one mesh drawn many times. A few near ones move each frame.
 func _treasure() -> void:
-    var st:=SurfaceTool.new()
-    for spec:Array in [[.37,.09,"d9811f"],[.31,.12,"ffd23f"],[.16,.15,"fff3a6"]]:
-        var disc:=CylinderMesh.new()
-        disc.top_radius=spec[0]
-        disc.bottom_radius=spec[0]
-        disc.height=spec[1]
-        disc.radial_segments=18
-        disc.rings=1
-        var part:=SurfaceTool.new()
-        part.create_from(disc,0)
-        var arrays:=part.commit_to_arrays()
-        var tint:=PackedColorArray()
-        tint.resize(arrays[Mesh.ARRAY_VERTEX].size())
-        tint.fill(Color(spec[2]))
-        arrays[Mesh.ARRAY_COLOR]=tint
-        var solid:=ArrayMesh.new()
-        solid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-        st.append_from(solid,0,Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.ZERO))
-    var shine:=StandardMaterial3D.new()
-    shine.vertex_color_use_as_albedo=true
-    shine.vertex_color_is_srgb=true
-    shine.roughness=.35
-    shine.metallic=.15
-    shine.emission_enabled=true
-    shine.emission=Color("ffab1f")
-    shine.emission_energy_multiplier=.32
-    st.set_material(shine)
-    var disc0:=st.commit()
-    coins=_many(disc0,t.coins.size())
-    loose_coins=_many(disc0,Twist.SPILL)
+    var token:=Coin.mesh()
+    coins=_many(token,t.coins.size())
+    loose_coins=_many(token,Twist.SPILL)
     loose_coins.visible_instance_count=0
-    for i in t.coins.size():
-        coin_home.append(d.route.frame(t.coins[i].s,t.coins[i].x))
-        _coin(i)
+    var oval:=PlaneMesh.new()
+    oval.size=Vector2(1.02,.72)
+    var ink:=ShaderMaterial.new()
+    ink.shader=Contact.Shade
+    ink.set_shader_parameter("strength",.34)
+    oval.material=ink
+    coin_shade=_many(oval,t.coins.size())
+    for coin in t.coins:
+        var at:=d.route.frame(coin.s,coin.x)
+        at.origin.y=d.route.height(coin.s,coin.x)
+        coin_home.append(at)
+        at.origin+=at.basis.y*.022
+        coin_ground.append(at)
+    _tokens()
     for pad in t.pads:
         var model:=d.route.db.instance(377)
         add_child(model)
@@ -175,12 +172,16 @@ func _treasure() -> void:
     dash.material=glow
     streaks=_many(dash,28)
     streaks.visible_instance_count=1 # one stays drawn, so its shader is ready before the first boost
-    for i in 28:streaks.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(rng.randf_range(1.9,4.6)*(1. if i%2 else -1.),rng.randf_range(.4,3.6),rng.randf_range(-6.,16.))))
+    for i in streaks.instance_count:
+        var side:=1. if i%2 else -1.
+        var width:=rng.randf_range(1.93,4.48)+maxf(.0,rig.width-2.1)*.53
+        gusts.append(Vector3(width*side,rng.randf_range(.47,3.26),i+rng.randf()))
 
-func _many(mesh:Mesh,count:int) -> MultiMesh:
+func _many(mesh:Mesh,count:int,colours:=false) -> MultiMesh:
     var item:=MultiMeshInstance3D.new()
     var batch:=MultiMesh.new()
     batch.transform_format=MultiMesh.TRANSFORM_3D
+    batch.use_colors=colours
     batch.mesh=mesh
     batch.instance_count=count
     item.multimesh=batch
@@ -188,57 +189,119 @@ func _many(mesh:Mesh,count:int) -> MultiMesh:
     add_child(item)
     return batch
 
-func _coin(i:int,size:=1.,rise:=0.) -> void:
+## At a roll the star lingers face-on, then turns quickly through the edge.
+func _token(i:int,collected:=-1.) -> Transform3D:
     var coin:Dictionary=t.coins[i]
     var pose:=coin_home[i]
-    # Each one turns a little after the last, so the line ripples.
-    pose.basis=pose.basis*Basis(Vector3.UP,clock*3.4-coin.s*.32)*Basis.from_scale(Vector3.ONE*maxf(size,.001))
-    pose.origin.y+=.72+coin.up+rise+.07*sin(clock*3.+coin.s*.5)
-    coins.set_instance_transform(i,pose)
+    var spin:=clock*3.16-float(coin.s)*.32
+    var yaw:=spin-.33*sin(2.*spin)
+    var bob:=sin(clock*3.+float(coin.s)*.5)
+    var size:=1.
+    pose.origin.y+=.74+coin.up+.064*bob
+    var gap:=float(coin.s)-d.s
+    var across:=float(coin.x)-d.x
+    var reachable:=i>=t.next_coin or collected>=0.
+    if t.boost>0. and reachable and gap<5.6 and absf(across)<=d.width*.5+1.7:
+        # Only the boost can pull a coin off its line. Keep a little air
+        # under it until it reaches the cab, even over a jump.
+        var pull:=1.-smoothstep(.8,5.6,gap)
+        var near:=d.frame*Vector3(-across*.28,1.28,maxf(.8,gap))
+        pose.origin=pose.origin.lerp(near,pull)
+        pose.origin.y+=sin(PI*pull)*.41
+    if collected>=0.:
+        size=(1.+.29*sin(collected*PI))*(1.-smoothstep(.41,1.,collected))
+        pose.origin.y+=1.62*collected
+        yaw+=collected*PI
+    pose.basis=pose.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,.1*bob)
+    pose.basis=pose.basis.scaled_local(Vector3.ONE*maxf(.001,size))
+    return pose
 
-func _shine(dt:float) -> void:
-    while first_coin<t.coins.size() and t.coins[first_coin].s<d.s-12.:first_coin+=1
+## Pack the visible section into the front of the same multimesh. Distant
+## coins, missed rows and expired pickups cost no geometry. The window can
+## slide backwards as well as forwards, including on a new lap.
+func _tokens() -> void:
+    if hero:
+        coins.visible_instance_count=0
+        coin_shade.visible_instance_count=0
+        return
+    var far:=d.s+float([68.,90.,118.][effects.level])
+    var near:=d.s-(82. if effects.camera.glance>0. else 15.)
+    while first_coin>0 and t.coins[first_coin-1].s>=near:first_coin-=1
+    while first_coin<t.coins.size() and t.coins[first_coin].s<near:first_coin+=1
     var i:=first_coin
-    while i<t.coins.size() and t.coins[i].s<d.s+75.:
-        if not t.coins[i].hit:_coin(i)
+    var visible_count:=0
+    var spots:=0
+    while i<t.coins.size() and t.coins[i].s<far:
+        if not t.coins[i].hit:
+            var pose:=_token(i)
+            var reveal:=smoothstep(.0,12.,far-float(t.coins[i].s))
+            if reveal<1.:pose.basis=pose.basis.scaled_local(Vector3.ONE*maxf(.001,reveal))
+            coins.set_instance_transform(visible_count,pose)
+            visible_count+=1
+            # A short oval gives the eye a ground reference for airborne rows.
+            var distance:=absf(float(t.coins[i].s)-d.s)
+            if distance<38.:
+                var ground:=coin_ground[i]
+                var scale_by:=(1.-smoothstep(26.,38.,distance))*(1.-.48*smoothstep(.9,2.6,pose.origin.y-ground.origin.y))
+                ground.origin=Plane(ground.basis.y,ground.origin).project(pose.origin)
+                ground.basis=ground.basis.scaled_local(Vector3.ONE*maxf(.001,scale_by))
+                coin_shade.set_instance_transform(spots,ground)
+                spots+=1
         i+=1
     for k in range(grabbed.size()-1,-1,-1):
-        var u:=(clock-grabbed[k].y)/.24
-        _coin(int(grabbed[k].x),(1.+.25*sin(minf(u,1.)*PI))*(1.-smoothstep(.5,1.,u)),1.5*u)
-        if u>=1.:grabbed.remove_at(k)
+        var u:=(clock-grabbed[k].y)/.23
+        if u>=1.:
+            grabbed.remove_at(k)
+            continue
+        coins.set_instance_transform(visible_count,_token(int(grabbed[k].x),maxf(.0,u)))
+        visible_count+=1
+    coins.visible_instance_count=visible_count
+    coin_shade.visible_instance_count=spots
+
+func _shine(dt:float,driving:bool) -> void:
+    _tokens()
     for p in pads.size():
         if sprung[p]>1.:continue
         sprung[p]+=dt
         # Pushed flat, then a wobble back to rest.
         var give:=-.55*exp(-5.*sprung[p])*cos(sprung[p]*30.)
         pads[p].transform=d.route.frame(t.pads[p].s,t.pads[p].x).scaled_local(Vector3(1.05-give*.2,.62*(1.+give),1.05-give*.2))
-    burn=move_toward(burn,1. if t.boost>0. else 0.,dt*(7. if t.boost>0. else 2.5))
-    streaks.visible_instance_count=maxi(1,int(28*burn))
-    if burn<=0.:
+    # The simulation holds its finish-line state during the handoff. Let
+    # the last wind streaks die away and keep the parked exhaust quiet.
+    var lit:=driving and t.boost>0.
+    burn=move_toward(burn,1. if lit else 0.,dt*(7. if lit else 2.5))
+    var motion:=effects.camera.comfort
+    var gust_count:=int(gusts.size()*burn*lerpf(.35,1.,motion)) if motion>0. else 0
+    streaks.visible_instance_count=maxi(1,gust_count)
+    if not gust_count:
         streaks.set_instance_transform(0,Transform3D(Basis.from_scale(Vector3.ONE*.002),d.frame*Vector3(0.,.5,0.)))
-        return
-    for k in streaks.visible_instance_count:
-        var pose:=streaks.get_instance_transform(k)
-        var local:=d.frame.affine_inverse()*pose.origin if pose.basis!=Basis.IDENTITY else pose.origin
-        if local.z< -9. or absf(local.x)>9. or local.z>20.:
-            local=Vector3(rng.randf_range(1.9,4.6)*(1. if k%2 else -1.),rng.randf_range(.4,3.6),rng.randf_range(10.,18.))
-        streaks.set_instance_transform(k,Transform3D(d.frame.basis*Basis.from_scale(Vector3(1.,1.,2.6)),d.frame*local))
-    # Hot air and sparks from the back.
-    if t.boost>0.:
-        for n in 2:_flame()
+    # Travel in the truck's local frame, with a clean entrance and exit.
+    # The GPU never has to read last frame's matrices back to the CPU.
+    for k in gust_count:
+        var local:=gusts[k]
+        local.z=wrapf(local.z-d.trip-clock*7.,-9.,19.)
+        var size:=burn*smoothstep(-9.,-4.8,local.z)*(1.-smoothstep(9.,19.,local.z))
+        var axes:=d.frame.basis*Basis(Vector3.BACK,signf(local.x)*.45)
+        streaks.set_instance_transform(k,Transform3D(axes.scaled_local(Vector3(size,1.,2.35*size)),d.frame*local))
+    if lit:
+        var count:=effects.pulses(dt,76. if effects.level==0 else 120.)
+        for n in count:_flame(1.,dt*float(n)/count)
 
-func _flame(size:=1.) -> void:
+func _flame(size:=1.,age:=.0) -> void:
     var side:=1. if rng.randf()<.5 else -1.
-    effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6))*size,
+    effects._bit(d.frame*Vector3(side*rig.width*.32,.42,rig.rear-d.v*age*.45),d.frame.basis.z*(d.v*.55)+Vector3(rng.randf_range(-.6,.6),rng.randf_range(.2,1.1),rng.randf_range(-.6,.6))*size,
         rng.randf_range(.3,.55)*size,Color("ff7a1a").lerp(Color("ffe14d"),rng.randf()),1 if rng.randf()<.55 else 0,rng.randf_range(.2,.42),-1.,-99.)
 
-## A held slide throws sparks off the back wheels: blue, then orange when the big kick is ready.
-func _sparks() -> void:
+## The rear wheels throw blue sparks, turning gold and then orange.
+func _sparks(dt:float) -> void:
     if t.slide<.35 or d.airborne:return
-    var hue:=Color("ff8a24") if t.slide>Twist.LONG else (Color("ffe36b") if t.slide>.65 else Color("7fdcff"))
-    for side in [-1.,1.]:
-        effects._bit(d.frame*Vector3(side*rig.width*.42,.12,d.axles.y),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
-            rng.randf_range(.12,.26)*(1.4 if t.slide>Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
+    var hue:=Color("ff8a24") if t.slide>=Twist.LONG else (Color("ffe36b") if t.slide>=Twist.SHORT else Color("7fdcff"))
+    var count:=effects.pulses(dt,32. if effects.level==0 else 52.)
+    for n in count:
+        var back:=d.v*dt*float(n)/count*.55
+        for side in [-1.,1.]:
+            effects._bit(d.frame*Vector3(side*d.axles.z,.12,d.axles.y-back),d.frame.basis*Vector3(-signf(d.drift)*rng.randf_range(-1.,3.5),rng.randf_range(1.,3.4),d.v*.45),
+                rng.randf_range(.12,.26)*(1.4 if t.slide>=Twist.LONG else 1.),hue.lightened(rng.randf()*.35),1,rng.randf_range(.18,.4),7.,-99.)
 
 func _scatter() -> void:
     spill_from=_tank()
@@ -251,18 +314,23 @@ func _spilt(dt:float) -> void:
         loose_coins.visible_instance_count=0
         return
     spill_time+=dt
-    loose_coins.visible_instance_count=Twist.SPILL
+    var shown:=0
     for i in t.spilled.size():
         var coin:=t.spilled[i]
+        var size:=.82
+        if coin.hit:
+            if not regained.has(i):continue
+            size*=1.-(clock-float(regained[i]))/.16
+            if size<=.001:continue
         var home:=d.route.frame(coin.s,coin.x)
         var u:=clampf(spill_time/(.42+.03*i),0.,1.)
         var pose:=Transform3D(home.basis*Basis(Vector3.UP,clock*5.+i),spill_from.lerp(home.origin+Vector3.UP*.62,u)+Vector3.UP*(sin(u*PI)*2.6))
         var after:=spill_time-.42-.03*i
         if after>0.:pose.origin.y+=absf(sin(after*9.))*.55*exp(-3.*after)
-        var size:=.82
-        if coin.hit:size*=maxf(.001,1.-(clock-float(regained[i]))/.16) if regained.has(i) else .001
         pose.basis=pose.basis*Basis.from_scale(Vector3.ONE*size)
-        loose_coins.set_instance_transform(i,pose)
+        loose_coins.set_instance_transform(shown,pose)
+        shown+=1
+    loose_coins.visible_instance_count=shown
 
 static func _flat(hue:Color) -> StandardMaterial3D:
     var mat:=StandardMaterial3D.new()
@@ -353,6 +421,48 @@ func _ring(radius:float,thick:float,hue:Color) -> MeshInstance3D:
     add_child(item)
     return item
 
+## A cooling jet rises high enough to see over the rocket. One batch
+## serves the whole route, always over the currently marked pool.
+func _make_shower() -> void:
+    var drop:=SphereMesh.new()
+    drop.radius=1.
+    drop.height=2.
+    drop.radial_segments=7
+    drop.rings=4
+    var tint:=_flat(Color.WHITE)
+    tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    tint.vertex_color_use_as_albedo=true
+    drop.material=tint
+    shower=_many(drop,JET_DROPS+2*SPLASH_DROPS,true)
+    for i in shower.instance_count:
+        var foam:=i%5==0 if i<JET_DROPS else i%2==0
+        shower.set_instance_color(i,Color("edffff") if foam else Color("3bd6fa"))
+
+## Stretch each drop along its velocity. The same gravity shapes
+## the continuous arch and the shorter splashes at the waterline.
+func _droplet(i:int,start:Vector3,reach:Vector3,life:float,phase:float,radius:float) -> void:
+    var u:=fposmod(clock/life+phase,1.)
+    var rise:=.5*GRAVITY*life*life
+    var pos:=start+reach*u+Vector3.UP*rise*u*(1.-u)
+    var flow:=reach+Vector3.UP*rise*(1.-2.*u)
+    var size:=Vector3(radius,radius,radius+.021*flow.length())
+    var basis:=Basis.looking_at(flow,Vector3.BACK,true).scaled_local(size)
+    shower.set_instance_transform(i,ring.transform*Transform3D(basis,pos))
+
+func _spray() -> void:
+    shower.visible_instance_count=shower.instance_count if ring.visible else 0
+    if not ring.visible:return
+    var source:=Vector3(-1.45,0.,0.)
+    for i in JET_DROPS:
+        var foam:=i%5==0
+        var offset:=Vector3(.11 if i%2 else -.11,.16,.11) if foam else Vector3.ZERO
+        _droplet(i,source+offset,-2.*source,1.35,float(i)/JET_DROPS,.10 if foam else .155)
+    for i in SPLASH_DROPS:
+        var phase:=float(i)/SPLASH_DROPS
+        var reach:=Vector3(.56 if i%2 else -.56,.0,.64 if i%3==0 else -.84)
+        _droplet(JET_DROPS+i,source,reach,.54,phase,.125)
+        _droplet(JET_DROPS+SPLASH_DROPS+i,-source,-reach,.63,phase+.25,.14)
+
 func _cloud() -> Node3D:
     var puff:=Node3D.new()
     add_child(puff)
@@ -378,13 +488,14 @@ func _cloud() -> Node3D:
 func _smoulder(dt:float) -> void:
     if not is_instance_valid(rig.cargo):return
     var top:=rig.cargo.global_transform*Vector3(rig.cargo_center.x,float(rig.item.minimum[1])+float(rig.item.size[1])*.9,rig.cargo_center.z)
-    if rng.randf()<dt*(5.+30.*t.melt):
+    for n in effects.pulses(dt,35.):
+        if rng.randf()>(5.+30.*t.melt)/35.:continue
         effects._bit(top+Vector3(rng.randf_range(-.4,.4),0.,rng.randf_range(-.4,.4)),d.frame.basis.z*d.v*.55+Vector3.UP*rng.randf_range(.8,2.),
             rng.randf_range(.16,.3)*(1.+t.melt),Color("f4ede4").lerp(Color("5a4a4c"),t.melt),0,1.1,-.6,-99.)
-    if t.melt>.45 and rng.randf()<dt*60.*(t.melt-.4):
+    for n in effects.pulses(dt,36.):
+        if t.melt<=.45 or rng.randf()>(t.melt-.4)/.6:continue
         effects._bit(top,d.frame.basis.z*d.v*.9+Vector3(rng.randf_range(-2.,2.),rng.randf_range(1.5,4.),rng.randf_range(-2.,2.)),
             rng.randf_range(.08,.16),Color("ffb52e"),1,.6,9.,d.frame.origin.y)
-    if t.melt>.6:rig.cargo.position+=Vector3(rng.randf_range(-1.,1.),0.,rng.randf_range(-1.,1.))*.02*t.melt
 
 func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
     if mixer:mixer.play(key,db,pitch)
@@ -581,12 +692,15 @@ func _throw(node:Node3D,kick:Vector3,spin:Vector3,stuff:String) -> void:
     node.reparent(self)
     var box:=_box(node)
     # Children that already left have their own box.
-    var scale0:=node.global_basis.get_scale().x
     var pose:=node.global_transform
     var middle:=pose*box.get_center()
-    var half:=box.size*.5*scale0
+    var half:=box.size*.5*pose.basis.get_scale().abs()
     if stuff in ["icing","couple"]:half*=.94
-    loose.append({"node":node,"p":middle,"b":pose.basis.orthonormalized(),"scale":pose.basis.get_scale(),
+    var radius:=clampf(half.length()*.93,.32,2.1)
+    var patch:=Contact.footprint(Vector2.ONE*radius*2.6,.0)
+    add_child(patch)
+    patch.hide()
+    loose.append({"node":node,"patch":patch,"radius":radius,"p":middle,"b":pose.basis.orthonormalized(),"scale":pose.basis.get_scale(),
         "center":box.get_center(),"half":half,"v":d.frame.basis.z*d.v*.86+kick,"w":spin,
         "s":d.s,"stuff":stuff,"still":0.,"age":0.,"hit":false,"give":0.,"rate":0.,"slump":0.})
 
@@ -603,72 +717,113 @@ func _box(node:Node3D) -> AABB:
         first=false
     return out if not first else AABB(Vector3.ONE*-.15,Vector3.ONE*.3)
 
-func _floor(b:Dictionary) -> float:
+## Project onto the surveyed road in plan view. Height must not push a
+## flying parcel farther up a hill or out over the edge of a banked corner.
+func _floor(b:Dictionary) -> Plane:
     var route:=d.route
     var spot:Vector3=b.p
     for i in 2:
-        b.s=clampf(b.s+(spot-route.at(b.s)).dot(route.tangent(b.s)),1.,route.total-1.)
-    var x:=(spot-route.at(b.s)).dot((route.at(b.s,1.)-route.at(b.s)).normalized())
-    if absf(x)<route.width(b.s):return route.height(b.s,x)
-    # Nothing rolls out of the picture: the verge pushes it back.
-    var aside:Vector3=(route.at(b.s,1.)-route.at(b.s)).normalized()*signf(x)
-    var off:float=(b.v as Vector3).dot(aside)
-    if off>0.:b.v-=aside*off*1.35
-    var land:=earth.elevation(spot)
-    return land if land>-90. else route.at(b.s).y
+        var along:=route.tangent(b.s).slide(Vector3.UP)
+        var advance:=(spot-route.at(b.s)).dot(along)/maxf(.1,along.length_squared())
+        b.s=clampf(b.s+advance,1.,route.total-1.)
+        if absf(advance)<.005:break
+    var center:=route.at(b.s)
+    var across:=route.at(b.s,1.)-center
+    var side:=across.slide(Vector3.UP)
+    var x:=(spot-center).dot(side)/maxf(.1,side.length_squared())
+    if absf(x)>route.width(b.s):
+        var aside:=side.normalized()*signf(x)
+        var off:float=(b.v as Vector3).dot(aside)
+        if off>0.:b.v-=aside*off*1.35
+        if earth and not route.is_bridge(b.s):
+            var y:=earth.elevation(spot)
+            if y> -90.:
+                var dx:=earth.elevation(spot+Vector3.RIGHT*.25)-earth.elevation(spot-Vector3.RIGHT*.25)
+                var dz:=earth.elevation(spot+Vector3.BACK*.25)-earth.elevation(spot-Vector3.BACK*.25)
+                if absf(dx)+absf(dz)<1.:
+                    return Plane(Vector3(-dx,.5,-dz).normalized(),Vector3(spot.x,y,spot.z))
+                return Plane(Vector3.UP,y)
+    var forward:=route.tangent(b.s)
+    var on_road:=route.at(b.s,x)
+    if route.road(b.s).id in [1238,1242,1254]:
+        # Moving and corrugated sections have a deck above the centreline.
+        forward=route.at(b.s+.4,x)-route.at(b.s-.4,x)
+        forward.y=route.height(b.s+.4,x)-route.height(b.s-.4,x)
+        on_road.y=route.height(b.s,x)
+    return Plane(across.cross(forward).normalized(),on_road)
 
 ## A box on rough ground: gravity, eight corners, bounce and friction.
 func _bounce(b:Dictionary,dt:float) -> void:
     b.age+=dt
     if b.still>.35:return
     var half:Vector3=b.half
-    var level:=_floor(b)
     b.v.y-=GRAVITY*dt
     b.p+=b.v*dt
+    var deck:=_floor(b)
+    var up:=deck.normal
     var w:Vector3=b.w
     if w.length()>.001:b.b=(Basis(w.normalized(),w.length()*dt)*(b.b as Basis)).orthonormalized()
-    var inertia:=(half.length_squared())*.62
+    var inertia:=maxf(.002,half.length_squared()*.62)
     var soft:bool=b.stuff in ["icing","egg"]
     var deep:=0.
+    var nearest:=INF
     var hardest:=0.
     for i in 8:
         var arm:Vector3=b.b*(half*Vector3(1. if i&1 else -1.,1. if i&2 else -1.,1. if i&4 else -1.))
-        var under:float=level-(b.p.y+arm.y)
+        var under:=-deck.distance_to(b.p+arm)
+        nearest=minf(nearest,-under)
         if under<=0.:continue
         deep=maxf(deep,under)
         var speed:Vector3=b.v+(b.w as Vector3).cross(arm)
-        if speed.y>=0.:continue
-        hardest=maxf(hardest,-speed.y)
-        var lever:=arm.cross(Vector3.UP)
-        var hit:=-speed.y*(1.+(.12 if soft else .34) if speed.y< -1.2 else 1.)/(1.+lever.length_squared()/inertia)*.5
-        var flat:=Vector3(speed.x,0.,speed.z)
-        var grip:=flat.limit_length(hit*(.75 if soft else .55))
-        var push:=Vector3.UP*hit-grip
+        var approach:=-speed.dot(up)
+        if approach<=0.:continue
+        hardest=maxf(hardest,approach)
+        var lever:=arm.cross(up)
+        var rebound:=(.12 if soft else .34) if approach>1.2 else .0
+        var hit:=approach*(1.+rebound)/(1.+lever.length_squared()/inertia)*.5
+        var grip:=speed.slide(up).limit_length(hit*(.75 if soft else .55))
+        var push:=up*hit-grip
         b.v+=push
         b.w+=arm.cross(push)/inertia
-    b.p.y+=deep
+    b.p+=up*deep
     if deep>0.:
         b.w*=exp(-2.2*dt)
         if hardest>2.4:
-            _land(b,hardest,level)
+            _land(b,hardest,deck)
             if soft:
                 b.rate=minf(hardest*1.5,9.)
                 b.slump=minf(b.slump+hardest*.035,.38)
-        if b.v.length()<.45 and b.w.length()<.7:b.still+=dt
+        if b.v.length()<.45 and b.w.length()<.7:
+            # Static friction once an entire face has landed. Let edges
+            # keep tipping until the next face touches.
+            var normal:Vector3=(b.b as Basis).transposed()*up
+            if up.y>.84 and normal.abs()[normal.abs().max_axis_index()]>.998:
+                b.v=Vector3.ZERO
+                b.w=Vector3.ZERO
+            b.still+=dt
         else:b.still=0.
     var basis0:=(b.b as Basis)*Basis.from_scale(b.scale)
     var pose:=Transform3D(basis0,b.p-basis0*b.center)
-    if soft:
-        # Cake gives where it lands and never quite gets its shape back.
-        b.rate+=((b.slump-b.give)*210.-b.rate*11.)*dt
-        b.give=clampf(b.give+b.rate*dt,-.18,.55)
-        var squash:=Basis.from_scale(Vector3(1.+b.give*.55,1.-b.give,1.+b.give*.55))
-        var foot:=Vector3(b.p.x,level,b.p.z)
+    if soft and b.hit:
+        # The icing gives along the surface normal, keeping its foot planted.
+        var give:=Spring.response(dt,210.,11.)*Vector2(b.give-b.slump,b.rate)
+        b.give=clampf(b.slump+give.x,-.18,.55)
+        b.rate=give.y
+        var local:=Basis(Quaternion(Vector3.UP,up))
+        var squash:=local*Basis.from_scale(Vector3(1.+b.give*.55,1.-b.give,1.+b.give*.55))*local.transposed()
+        var foot:=deck.project(b.p)
         pose=Transform3D(squash,foot-squash*foot)*pose
     (b.node as Node3D).global_transform=pose
+    # A soft contact patch anchors a dropped load even without sun shadows.
+    var shade_amount:=1.-smoothstep(.02,b.radius*1.3,nearest)
+    var patch:MeshInstance3D=b.patch
+    patch.visible=shade_amount>.01
+    if patch.visible:
+        patch.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,up)),deck.project(b.p)+up*.014)
+        (patch.material_override as ShaderMaterial).set_shader_parameter("strength",shade_amount*.39)
 
-func _land(b:Dictionary,speed:float,level:float) -> void:
-    var spot:=Vector3(b.p.x,level,b.p.z)
+func _land(b:Dictionary,speed:float,deck:Plane) -> void:
+    var spot:=deck.project(b.p)
     var hues:=[]
     match b.stuff:
         "icing":hues=ICING
@@ -693,11 +848,11 @@ func _land(b:Dictionary,speed:float,level:float) -> void:
         for i in many:
             var a:=rng.randf()*TAU
             effects._bit(spot+Vector3.UP*.08,Vector3(cos(a),0.,sin(a))*rng.randf_range(.8,speed*.6)+Vector3.UP*rng.randf_range(1.,speed*.7)+b.v*.3,
-                rng.randf_range(.05,.15),hues[rng.randi()%hues.size()],2,rng.randf_range(.5,1.1),12.,level+.02)
+                rng.randf_range(.05,.15),hues[rng.randi()%hues.size()],2,rng.randf_range(.5,1.1),12.,spot.y+.02)
         if mess.size()<40:
             var blot:=_splat(rng.randf_range(.2,.4)*(1.+speed*.05),hues[rng.randi()%hues.size()])
-            var way:=d.route.frame(b.s,0.)
-            blot.transform=Transform3D(way.basis*Basis(Vector3.UP,rng.randf()*TAU),spot)
+            var way:=Basis(Quaternion(Vector3.UP,deck.normal))
+            blot.transform=Transform3D(way*Basis(Vector3.UP,rng.randf()*TAU),spot)
             mess.append(blot)
         if not b.hit or speed>4.5:_sound(&"splat",-6.,rng.randf_range(.85,1.15))
     b.hit=true
@@ -710,10 +865,9 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
-    coins.visible_instance_count=0 if hero else -1 # not over the wreck
-    _shine(dt)
+    _shine(dt,driving)
     _spilt(dt)
-    if driving:_sparks()
+    if driving:_sparks(dt)
     for b in loose:
         if b.stuff=="fish" and b.age<9.:
             # It is not happy about this.
@@ -721,11 +875,6 @@ func draw(dt:float,driving:bool) -> void:
                 b.still=0.
                 b.v=Vector3(rng.randf_range(-.6,.6),2.1,rng.randf_range(-.6,.6))
                 b.w=Vector3(rng.randf_range(-4.,4.),rng.randf_range(-3.,3.),rng.randf_range(-6.,6.))
-        elif b.stuff=="couple":
-            for doll in rig.toppers:
-                if not is_instance_valid(doll):continue
-                doll.mood="Gasp"
-                doll.play("worry",.1,1.6)
     if goose:_goose(dt)
     if eyes and is_instance_valid(rig.cargo):_waking(dt)
     if cloud:
@@ -736,7 +885,7 @@ func draw(dt:float,driving:bool) -> void:
         var size:=1.-.62*t.melt
         if is_instance_valid(rig.cargo):
             rig.cargo.scale=Vector3(lerpf(1.12,1.,size),size,lerpf(1.12,1.,size))
-            if driving and not t.shaded and rng.randf()<dt*26.:
+            for n in (effects.pulses(dt,26.) if driving and not t.shaded else 0):
                 effects._bit(rig.cargo.global_transform*Vector3(rng.randf_range(-.8,.8),rng.randf_range(.3,1.7),rng.randf_range(-.9,.9)),
                     d.frame.basis.z*d.v*.8,rng.randf_range(.06,.13),Color("bdeeff"),2,.7,12.,d.frame.origin.y+.02)
     if t.kind=="piano":
@@ -745,12 +894,10 @@ func draw(dt:float,driving:bool) -> void:
     if ring and t.kind=="fish":_fish()
     elif ring:
         # Straw on a dirt road is hard to see, so the next bale is ringed.
-        ring.visible=false
-        for bale in t.hay:
-            if bale.hit or bale.s<d.s+d.nose:continue
-            ring.visible=true
-            ring.transform=d.route.frame(bale.s,bale.x).translated_local(Vector3.UP*.1)
-            break
+        var spot:=t.next_spot()
+        ring.visible=not spot.is_empty()
+        if ring.visible:ring.transform=d.route.frame(spot.s,spot.x).translated_local(Vector3.UP*.1)
+        if shower:_spray()
     flag.visible=t.tries>0 and not t.rush and t.best_s>d.route.start+12.
     if flag.visible:
         flag.transform=d.route.frame(t.best_s,d.route.width(t.best_s)-.25)
@@ -764,6 +911,7 @@ func draw(dt:float,driving:bool) -> void:
         var land:=clampf((hero_time-.42)/.3,0.,1.)
         var dip:=sin(land*PI)*(1.-land)*.34
         hero.scale=Vector3(1.+dip*.5,1.-dip,1.+dip*.5)
+        (shadow.material_override as ShaderMaterial).set_shader_parameter("strength",.49*smoothstep(.64,1.,u))
         hero.advance(dt)
         if loose and hero.position.distance_to(loose[-1].p)<9.:
             focus=focus.lerp(hero.position.lerp(loose[-1].p,.5)+Vector3.UP*.9,1.-exp(-4.*dt))
@@ -837,6 +985,7 @@ func _goose(dt:float) -> void:
 ## The courier gets out to look at it.
 func mourn() -> void:
     if is_instance_valid(hero):hero.free()
+    if is_instance_valid(shadow):shadow.free()
     hero=Actor.make("courier",3)
     add_child(hero)
     var far:Vector3=loose[-1].p if loose else rig.cargo.global_position
@@ -844,10 +993,15 @@ func mourn() -> void:
     var spot:Vector3=d.frame.affine_inverse()*far
     var side:=1. if spot.x>0. else -1.
     var at:=d.frame*Vector3(side*(rig.width*.5+.75),0.,clampf(spot.z+2.7,-3.,d.nose))
+    var deck:=_floor({"p":at,"s":d.s,"v":Vector3.ZERO})
+    at.y-=deck.distance_to(at)/maxf(deck.normal.y,.1)
     var look:=(far-at).slide(Vector3.UP)
     if look.length()<.3:look=-d.frame.basis.z
     hero.global_transform=Transform3D(Basis.looking_at(look.normalized(),Vector3.UP,true),at)
     hero_home=hero.transform
+    shadow=Contact.footprint(Vector2(1.26,.84),.0)
+    add_child(shadow)
+    shadow.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,deck.normal))*hero.global_basis,at+deck.normal*.016)
     hero_time=0.
     hero.mood="Gasp"
     hero.play(["drop","rage","kneel"].pick_random(),0.)
@@ -857,12 +1011,12 @@ func mourn() -> void:
 func _refill() -> void:
     first_coin=0
     grabbed.clear()
-    for i in t.coins.size():_coin(i)
+    _tokens()
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
-    _refill()
     burn=0.
+    for b in loose:(b.patch as MeshInstance3D).free()
     loose.clear()
     var order:=homes.keys()
     order.reverse() # parents were taken last
@@ -876,4 +1030,7 @@ func reset() -> void:
     while homes_fish:rig.fish.append(homes_fish.pop_back())
     if is_instance_valid(hero):hero.free()
     hero=null
+    if is_instance_valid(shadow):shadow.free()
+    shadow=null
     goose_run=0.
+    _refill()

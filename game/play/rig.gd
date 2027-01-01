@@ -2,6 +2,7 @@
 ## Root's +Z is forward. Screen-right for the chase camera is local -X.
 extends Node3D
 
+const Spring := preload("res://play/spring.gd")
 const Library := preload("res://inspection/library.gd")
 const Motion := preload("res://inspection/motion.gd")
 const Handmade := preload("res://inspection/handmade.gd")
@@ -33,6 +34,10 @@ var handmade := false
 const WINDOWS := [1,4,6,7]
 var toppers: Array[Node3D] = []
 var scared := 0.
+var _clinging := false
+var _cheer := 0.
+var _topper_time := 0.
+var _delivered := 0.
 const OPEN := [2,8,17,20,21] ## nothing overhead, so arms can go up
 var flex := 0. ## stretch above zero, squash below
 var flex_rate := 0.
@@ -44,6 +49,7 @@ var _act_time := 0.
 var _act_left := 0.
 var _jolt := 0.
 var _out := 0.
+var _wheel_turn := 0.
 var _throw := Vector3.ZERO
 var _throw_rate := Vector3.ZERO
 ## Secondary motion from the balance: the trailing top, the hop and the squash.
@@ -346,24 +352,83 @@ static func couple(stand: MeshInstance3D) -> Array[Node3D]:
 
 ## Faces and small bodies, once per presented frame. risk 1 is a lost load.
 func animate(dt: float, risk: float, d = null) -> void:
-    dt = minf(dt,.05) # a long frame would wind the springs up instead of down
     # The whole truck is a soft toy: it stretches in the air and squashes on landing.
-    flex_rate += (((clampf(d.lift*.12,0.,.05) if d else 0.)-flex)*240.-flex_rate*13.)*dt
-    flex = clampf(flex+flex_rate*dt,-.10,.08)
-    buck_rate += (-buck*95.-buck_rate*7.5)*dt
-    buck = clampf(buck+buck_rate*dt,-.17,.10)
+    var tall := clampf(d.lift*.12,0.,.05) if d else 0.
+    var up := Spring.response(dt,240.,13.)*Vector2(flex-tall,flex_rate)
+    flex = clampf(tall+up.x,-.10,.08)
+    flex_rate = up.y
+    var back := Spring.response(dt,95.,7.5)*Vector2(buck,buck_rate)
+    buck = clampf(back.x,-.17,.10)
+    buck_rate = back.y
     chug = .007*(1.-smoothstep(.5,5.,absf(d.v))) if d else 0.
     scared = lerpf(scared,risk,1.-exp(-7.*dt))
-    for i in toppers.size():
-        var doll := toppers[i]
-        if not is_instance_valid(doll): continue
-        doll.play("cling" if scared>.42 else "idle",.22,lerpf(.8,1.5,scared))
-        doll.mood = "Gasp" if scared>.72 else ("Worry" if scared>.42 else "Happy")
-        doll.advance(dt)
+    if toppers: _couple(dt)
     if courier and is_instance_valid(courier.actor) and courier.row==Cab.SKIN: _drive_along(dt,d)
+
+## One animation decision per figure, even after the icing breaks away.
+## The two react at different speeds and glance back at one another between
+## bumps. Hysteresis keeps small steering corrections from restarting a clip.
+func _couple(dt: float) -> void:
+    _topper_time += dt
+    _cheer = maxf(0.,_cheer-dt)
+    _clinging = scared > (.27 if _clinging else .41)
+    if not is_instance_valid(cargo): _delivered += dt
+    for index in toppers.size():
+        var doll := toppers[index] as Actor
+        if not is_instance_valid(doll): continue
+        var side := 1. if index==0 else -1.
+        var ahead := .86 if index==0 else 1.06
+        if is_instance_valid(cargo) and not cargo.is_ancestor_of(doll):
+            doll.turn = Vector2(side*.34,.24)
+            doll.play("worry",.1,ahead*1.32)
+            doll.mood = "Gasp"
+        elif _delivered>0.:
+            # Echo the dance of the full-size couple at the bandstand.
+            doll.turn = Vector2(side*.5,-.05)
+            doll.play("sway" if _delivered>3.8 else ("cheer" if index else "clap"),.2,ahead)
+            doll.mood = "Smile" if _delivered>3.8 else "Grin"
+        elif _clinging:
+            doll.turn = Vector2(clampf(whip.x*.34,-.5,.5),.3)
+            doll.play("cling" if index else "worry",.13,ahead*lerpf(.98,1.56,scared))
+            doll.mood = "Gasp" if scared>.62 else "Worry"
+        elif _cheer>0.:
+            doll.turn = Vector2(side*.28,-.16)
+            doll.play("cheer" if index else "clap",.14,ahead*1.1)
+            doll.mood = "Grin"
+        else:
+            var glance := smoothstep(.32,.86,sin(_topper_time*1.4-.4*index))
+            doll.turn = Vector2(side*glance*.73,.08+.07*glance)
+            doll.play("idle",.26,ahead)
+            doll.mood = "Smile"
+        doll.advance(dt)
+
+## The same truck is reused on retry. A crash reaction can last several
+## seconds, long enough to hide the next save or horn wave.
+func reset_motion() -> void:
+    scared = 0.
+    _clinging = false
+    _cheer = 0.
+    _topper_time = 0.
+    _delivered = 0.
+    flex = 0.
+    flex_rate = 0.
+    buck = 0.
+    buck_rate = 0.
+    _act = ""
+    _act_left = 0.
+    _act_time = 0.
+    _jolt = 0.
+    _out = 0.
+    _throw = Vector3.ZERO
+    _throw_rate = Vector3.ZERO
+    for doll: Actor in toppers:
+        if is_instance_valid(doll): doll.settle()
+    if courier and is_instance_valid(courier.actor) and courier.row==Cab.SKIN:
+        courier.actor.settle()
 
 ## Something worth a gesture happened on the road.
 func cue(key: String) -> void:
+    if toppers and key in ["boost","saved","arrived","horn"]: _cheer = 1.3
     match key:
         "tip","saved","greeting","bank": _gesture("fist",.95)
         "bust": _gesture("aghast",1.3)
@@ -375,9 +440,10 @@ func cue(key: String) -> void:
             # Up on the back wheels for a moment.
             buck_rate -= 2.1 if key=="boost" else .8
         "horn": _gesture("wave",1.3)
-        "lose","failure": _gesture("aghast",9.)
+        "lose": _gesture("aghast",1.25)
+        "failure": _gesture("aghast",9.)
         "land":
-            flex_rate -= 2.1
+            flex_rate -= 1.77
             buck_rate += .7
         "rut": flex_rate -= .28
         "collision","hay","gate","edge":
@@ -404,8 +470,10 @@ func _drive_along(dt: float, d) -> void:
     if d:
         var load := Vector3(clampf(d.lateral*.028,-.30,.30),clampf(d.lift*.5,0.,.16)+clampf(-d.bounce*1.1,-.05,.08),clampf(-d.longitudinal*.022,-.14,.16))
         # A loose spring, so the body arrives late and rocks back.
-        _throw_rate += ((load-_throw)*95.-_throw_rate*9.)*dt
-        _throw += _throw_rate*dt
+        var loose := Spring.response(dt,95.,9.)
+        var offset := _throw-load
+        _throw = load+loose.x.x*offset+loose.y.x*_throw_rate
+        _throw_rate = loose.x.y*offset+loose.y.y*_throw_rate
     var show_off := 1. if _act else 0.
     var goal := maxf(smoothstep(.35,.62,scared),show_off*.75)
     _out = lerpf(_out,goal,1.-exp(-dt*8.))
@@ -423,6 +491,10 @@ func _drive_along(dt: float, d) -> void:
     var worry := smoothstep(.35,.62,scared) if _act in ["","aghast"] else 0.
     var bend := clampf(-d.steering*1.6,-.55,.55) if d else 0.
     pilot.turn = Vector2(lerpf(bend,side*2.1 if side!=0. else -1.15,worry),clampf(-_throw.y*1.6,-.25,.1))
+    # The hands need the updated seat transform on every presented frame,
+    # including frames between two simulation ticks. A gesture blends from
+    # the actual wheel, never from the last raised-hand pose.
+    courier.steer(_wheel_turn)
     if free and _act: _arms(pilot,side)
     pilot.advance(dt)
 
@@ -637,8 +709,8 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
         var unit:Node3D=shock.unit
         unit.position=shock.origin-Vector3.UP*amount*float(shock.scale)
         Motion.pose(unit,shock.row,"Stroke",amount)
-    if courier:
-        courier.steer(steering)
+    _wheel_turn = steering
+    if courier and courier.row!=Cab.SKIN: courier.steer(steering)
     match vehicle_id:
         2:
             Motion.pose(vehicle,r,"Steerer",rad_to_deg(angle))
@@ -668,7 +740,9 @@ func roll(trip: float, steering: float, clock: float, bounce := 0., pitch := 0.,
 
 ## 'sway' is normalized. Positive X tips the payload toward local +X.
 func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := false) -> void:
-    if not is_instance_valid(cargo): return
+    # A loose load still belongs to this rig for instant retry, but its new
+    # parent simulates the fall. A late truck pose must not yank it back.
+    if not is_instance_valid(cargo) or not is_ancestor_of(cargo): return
     var a := clampf(sway.x,-2.1,2.1)
     var b := clampf(sway.y,-2.1,2.1)
     var top := clampf(whip.x,-2.4,2.4) if whip!=Vector2.ZERO else a

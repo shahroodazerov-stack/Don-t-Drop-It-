@@ -26,7 +26,8 @@ var near:=.5 ## and along it
 var heavy:=false ## too much for one person
 var clear:=APEX ## how high it has to fly, over stakes and rails
 var path:=Callable() ## at a landmark: the load's way in through the opening, 0 to 1
-const SHOVE:=.44 ## seconds along it
+var shove:=.44 ## seconds to push the load in past the threshold
+var _marks:=PackedFloat32Array()
 var rest:=Vector3.ZERO ## where the two of them end up
 var boards:Node3D ## the boardwalk, which gives under a stomp or a landing
 var _boards_y:=0.
@@ -36,8 +37,35 @@ func _init(who:Greeters,planks:Node3D) -> void:
     boards=planks
     if boards:_boards_y=boards.position.y
 
+# A snow globe goes much further into the igloo than a tray into a hatch.
+# Retime the fitted path by distance without cutting corners at either jamb.
+func set_path(route:Callable) -> void:
+    path=route
+    var at:Transform3D=path.call(0.)
+    var distances:=PackedFloat32Array([0.])
+    const SAMPLES:=160
+    for k in range(1,SAMPLES+1):
+        var next:Transform3D=path.call(float(k)/SAMPLES)
+        distances.append(distances[-1]+at.origin.distance_to(next.origin))
+        at=next
+    var metres:=distances[-1]
+    shove=maxf(.44,metres/8.85)
+    _marks.clear()
+    if metres<.01:return
+    # Leave some time for the turn in place and the final gentle set-down.
+    for i in distances.size():
+        _marks.append(lerpf(distances[i]/metres,float(i)/(distances.size()-1),.16))
+
+func push_in(u:float) -> Transform3D:
+    if not _marks.is_empty():
+        var p:=lerpf(u,smoothstep(0.,1.,u),.24)
+        var k:=clampi(_marks.bsearch(p),1,_marks.size()-1)
+        var local:=inverse_lerp(_marks[k-1],_marks[k],p)
+        u=(k-1+local)/(_marks.size()-1)
+    return path.call(u)
+
 func length(inbound:bool) -> float:
-    var more:=SHOVE if path.is_valid() else 0.
+    var more:=shove if path.is_valid() else 0.
     if heavy:return (2.35 if inbound else 3.05)+more
     return IN+more if inbound else OUT
 
@@ -71,9 +99,15 @@ func _hero(at:Vector3,yaw:float) -> void:
 
 func _host(load:Vector3,clip:String,mood:String,up:=0.) -> void:
     var host:=people.host
-    var from:=Vector3(b.x-people.side*(people.span.x*.5+.5),0.,b.z+.35)
-    if path.is_valid():from=rest+Vector3(0.,0.,near+.95)
-    host.position=from.lerp(Vector3(rest.x-people.side*.1,people.deck.y,b.z+near+.42),up)+Vector3.UP*.35*sin(up*PI)
+    # Keep the two silhouettes apart. At a fitted door the greeter
+    # stands just clear of the truck, otherwise on the far end of the skids.
+    var feet:=people.deck.y+(boards.position.y-_boards_y if boards else 0.)
+    var from:=Vector3(b.x+people.side*(people.span.x*.5-.35),feet,b.z+near+.72)
+    if path.is_valid():
+        var line:=maxf(absf(b.x)-half-.19,people.kerb+.42)
+        from=Vector3(-people.side*line,.0,b.z+near+.97)
+    host.hop=.35*sin(up*PI)
+    host.position=from.lerp(Vector3(rest.x-people.side*.1,feet,b.z+near+.42),up)+Vector3.UP*host.hop
     var way:Vector3=load-host.position
     # Watching the load, but never with their back to you.
     host.rotation.y=lerp_angle(atan2(way.x,way.z),_viewer(),.45)
@@ -106,7 +140,8 @@ func _launch(t:float) -> Transform3D:
         p=_arc(b,a,u)
         pose=stand.slerp(truck,over(u,.15,.9))
     var at:=Vector3(b.x,feet,b.z-near-lerpf(.40,.62,over(t,.88,1.02)))
-    at.y+=_hop(t,1.12,STOMP,.95)
+    hero.hop=_hop(t,1.12,STOMP,.95)
+    at.y+=hero.hop
     _hero(at,lerp_angle(0.,_viewer(),over(t,.90,1.08)*(1.-over(t,1.72,1.9)*.55)+over(t,2.3,2.5)*.55))
     if t<.16:hero.play("idle",.1)
     elif t<.88:hero.play("heave",.08,.7)
@@ -117,7 +152,9 @@ func _launch(t:float) -> Transform3D:
     hero.mood="Happy" if t<.2 else ("Grit" if t<STOMP+.1 else ("Wide" if t<land() else "Cheer"))
     _shove(over(t,.16,.30)*(1.-over(t,.84,.92)))
     _host(b if t<STOMP else p,"idle" if t<1. else ("gasp" if t<land()+.1 else "cheer"),"Happy" if t<1. else ("Gasp" if t<land()+.1 else "Cheer"))
-    people.host.position.y+=_hop(t,STOMP,STOMP+.34,.30)
+    var leap:=_hop(t,STOMP,STOMP+.34,.30)
+    people.host.hop+=leap
+    people.host.position.y+=leap
     return Transform3D(pose,p)
 
 func _shove(weight:float) -> void:
@@ -140,7 +177,7 @@ func _crash(t:float) -> Transform3D:
         p.y+=feet-people.deck.y
         if path.is_valid():
             # Bounces off the pavement and in through the opening.
-            late=SHOVE
+            late=shove
             var up:=clampf((t-CATCH)/.36,0.,1.)
             p.y=lerpf(p.y,b.y,1.-(1.-up)*(1.-up))
             if up>=1.:return _enter(t,CATCH+.36,_crash_people.bind(t,p,feet,late))
@@ -149,19 +186,22 @@ func _crash(t:float) -> Transform3D:
 
 func _enter(t:float,from:float,act:Callable) -> Transform3D:
     act.call()
-    return path.call(clampf((t-from)/SHOVE,0.,1.))
+    return push_in(clampf((t-from)/shove,0.,1.))
 
 func _crash_people(t:float,p:Vector3,feet:float,late:float) -> void:
     var hero:=people.hero
     var back:=over(t,.42,.80)
-    _hero(Vector3(rest.x-people.side*.1,feet+_hop(t,.42,.80,.18)+_hop(t,CATCH,CATCH+.46,.55),b.z-near-lerpf(.35,.45,back)),
+    hero.hop=_hop(t,.42,.80,.18)+_hop(t,CATCH,CATCH+.46,.55)
+    _hero(Vector3(rest.x-people.side*.1,feet+hero.hop,b.z-near-lerpf(.35,.45,back)),
         lerp_angle(people.side*PI*.42,_viewer(),over(t,CATCH+.42,CATCH+.72)))
     if t<.3:hero.play("shoo",.1)
     elif t<CATCH+.5:hero.play("gasp",.08)
     else:hero.play("dust",.12)
     hero.mood="Happy" if t<.3 else ("Gasp" if t<CATCH+.5 else "Cheer")
     _host(p,"idle" if t<POP else ("gasp" if t<CATCH+.5 else "cheer"),"Happy" if t<POP else ("Gasp" if t<CATCH+.5 else "Cheer"),over(t,CATCH+.62,CATCH+.98))
-    people.host.position.y+=_hop(t,CATCH,CATCH+.40,.42)
+    var leap:=_hop(t,CATCH,CATCH+.40,.42)
+    people.host.hop+=leap
+    people.host.position.y+=leap
 
 func out(t:float) -> Transform3D:
     if heavy:return _launch(t)
@@ -225,13 +265,14 @@ func inside(t:float) -> Transform3D:
         tilt*=1.-u
     var lower:=over(t,2.02,2.22)
     var indoors:=path.is_valid()
-    var late:=SHOVE if indoors else 0.
+    var late:=shove if indoors else 0.
     # At a landmark the courier comes round to the road side and shoves it in.
     var way:=-1. if indoors else 1.
     _hero(Vector3(b.x+dither*.13+sway*.30,feet,b.z)-Vector3(way*side*(half+.24)*lower,0.,0.),lerp_angle(side*PI*.5*(1.-2.*lower if indoors else 1.),_viewer(),.3*over(t,CATCH,1.3)*(1.-lower)))
     # A skip round to the front, so the load never hides the celebration.
     var skip:=over(t,DOWN+late+.12,DOWN+late+.42)
-    hero.position=hero.position.lerp(Vector3(rest.x-side*.1,feet,b.z-near-.45),skip)+Vector3.UP*.30*sin(skip*PI)
+    hero.hop=.30*sin(skip*PI)
+    hero.position=hero.position.lerp(Vector3(rest.x-side*.1,feet,b.z-near-.45),skip)+Vector3.UP*hero.hop
     if t>DOWN+late+.1:hero.rotation.y=lerp_angle(way*side*PI*.5,_viewer(),over(t,DOWN+late+.1,DOWN+late+.36))
     if t<.56:hero.play("gasp" if t>.12 else "idle",.1)
     elif t<1.62:hero.play("snatch",.07)
@@ -242,7 +283,7 @@ func inside(t:float) -> Transform3D:
     var hold:=over(t,CATCH-.10,CATCH)*(1.-over(t,DOWN+late*.4,DOWN+late*.4+.1))
     var there:=Transform3D(Basis(Vector3.BACK,tilt)*pose,p)
     if indoors and t>DOWN:
-        there=path.call(clampf((t-DOWN)/SHOVE,0.,1.))
+        there=push_in(clampf((t-DOWN)/shove,0.,1.))
         p=there.origin
     if lower<=0. or not indoors:_palms(p,hold,over(t,2.06,2.28))
     else:
@@ -254,4 +295,26 @@ func inside(t:float) -> Transform3D:
 func settle(till:float,joy:int) -> void:
     people.hero.rotation.y=_viewer()
     if till>.22:Porter.party(people.hero,till-.22,joy)
-    _host(b,["clap","cheer","flag"][joy-1] if till<4. else ("clap" if joy>2 and till<7. else "sway"),"Cheer" if till<4. else "Happy",1.)
+    var clip:String=["clap","cheer","flag"][joy-1] if till<4. else ("clap" if joy>2 and till<7. else "sway")
+    if people.launch and till>1.64:
+        _lookout(till,clip)
+    else:_host(b,clip,"Cheer" if till<4. else "Happy",1.)
+
+## When the nose cone clears the deck, walk to the courier's end to
+## watch the launch. Ease into a steady stride, then back out to a stop.
+func _lookout(till:float,clip:String) -> void:
+    var t:=clampf((till-1.88)/4.6,.0,1.)
+    var walking:=t>.0 and t<1.
+    _host(b,"walk" if walking else clip,"Happy",1.)
+    var host:=people.host
+    var travel:=Vector3(-.78,.0,people.hero.position.z+1.34-host.position.z)
+    var ease:=.08
+    var progress:=t-ease*.5
+    if t<ease:progress=t*t/(2.*ease)
+    elif t>1.-ease:progress=1.-ease-(1.-t)*(1.-t)/(2.*ease)
+    host.position+=travel*progress/(1.-ease)
+    var turn:=smoothstep(1.64,2.,till)*(1.-smoothstep(6.29,6.72,till))
+    host.rotation.y=lerp_angle(host.rotation.y,atan2(travel.x,travel.z),turn)
+    if walking:
+        var speed:=travel.length()/(4.6*(1.-ease))*minf(1.,minf(t,1.-t)/ease)
+        host.player.speed_scale=maxf(.38,speed/Greeters.Actor.STRIDE)

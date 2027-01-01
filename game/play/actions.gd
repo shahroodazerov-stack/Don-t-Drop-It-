@@ -123,9 +123,11 @@ func shutter_release() -> void:
         number+=1
     shutter=true
     ui.hide()
+    _print_frame(creature)
     await RenderingServer.frame_post_draw
     var picture:=get_viewport().get_texture().get_image()
-    var saved:=picture.save_png(filename)
+    _clear_frame()
+    var saved:=picture.save_png(filename) if picture and not picture.is_empty() else ERR_UNAVAILABLE
     ui.show()
     shutter=false
     if saved==OK:
@@ -230,6 +232,9 @@ func center_camera() -> void:
         barn.distance=1.
     mix.varied(&"press",-12.)
 
+func settings_pages() -> int:
+    return 3 if OS.has_feature("mobile") else 4
+
 func flip(tag:String,delta:int) -> void:
     match tag:
         "zone":change_district(zone+delta)
@@ -250,7 +255,7 @@ func flip(tag:String,delta:int) -> void:
         "filter":change_filter(delta)
         "tools":parts_page(delta)
         "exhibit":exhibit(matches[posmod(matches.find(showing)+delta,matches.size())])
-        "tab":settings_tab=posmod(settings_tab+delta,4)
+        "tab":settings_tab=posmod(settings_tab+delta,settings_pages())
         "song":
             var list:=Bank.SONGS.keys()
             mix.music(list[posmod(list.find(mix.song)+delta,list.size())])
@@ -328,6 +333,7 @@ func command(tag:String) -> void:
             popup("help","lesson+1")
             mix.varied(&"page",-8.)
         "tab":
+            if id<0 or id>=settings_pages():return
             settings_tab=id
             mix.varied(&"page",-8.)
         "opt","more","less","slider":adjust(value, -1 if tag.begins_with("less") else 1)
@@ -340,6 +346,7 @@ func command(tag:String) -> void:
             ui.notice("Original keys restored")
         "credits":credits()
         "licenses":
+            if licenses.is_empty():build_licenses()
             license_page=0
             popup("licenses","license+1")
         "photo":toggle_photo()
@@ -361,11 +368,27 @@ func command(tag:String) -> void:
             profile.save()
             mix.varied(&"latch" if kept else &"back",-10.)
         "subject":return_to_subject()
+        "download_print":
+            if view!="print" or not OS.has_feature("web"):return
+            var data:=album.selected_png()
+            if data.is_empty():
+                deny("This postcard is no longer available.")
+                return
+            var name_hint:String=album.entries[album.selected].name
+            JavaScriptBridge.download_buffer(data,"Dont-Drop-It-"+name_hint,"image/png")
+            mix.play(&"snap",-7.)
+        "find_print":
+            if view=="print" and OS.has_feature("ios"):
+                ui.notice("Files  ›  On My iPhone  ›  Don’t Drop It!  ›  postcards",Paper.SEA,6.)
         "folder":
             var folder:=ProjectSettings.globalize_path(album.directory)
             if qa:return
             if DirAccess.make_dir_recursive_absolute(folder)!=OK or OS.shell_show_in_file_manager(folder,false)!=OK:
                 ui.notice("Saved in "+folder,Paper.SEA,6.)
+        "frame_photo":
+            if view=="photo":
+                framed_print=not framed_print
+                mix.varied(&"page",-9.)
         "snap":shutter_release()
         "hide":
             ui.toast=""

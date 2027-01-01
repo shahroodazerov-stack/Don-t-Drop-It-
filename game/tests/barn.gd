@@ -29,6 +29,49 @@ func shot(label:String) -> void:
     print("Shot ",label," ",b.camera.position," ",b.camera.target)
     shots+=1
 
+func check_cover(depot:Depot) -> void:
+    var viewport:=SubViewport.new()
+    viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+    root.add_child(viewport)
+    var opening:=Barn.new()
+    viewport.add_child(opening)
+    var save:=Profile.new(depot,"")
+    save.build.paint=4
+    var keep:=save.build.duplicate()
+    check(opening.install(save,true),"Title assembled")
+    check(opening.yard==null and opening.door==1.,"No outdoor scenery behind the closed doors")
+    check(opening.cargo==210 and opening.preview.paint==4,"First load and saved pickup colour")
+    for size in [Vector2i(1024,768),Vector2i(1136,640),Vector2i(844,390),Vector2i(960,400)]:
+        viewport.size=size
+        for stage in [0.,.8,1.9,3.9,7.7]:
+            opening.day=stage
+            opening.snap=true
+            opening.tick(.016)
+            var lens:=opening.camera
+            var soles:=lens.unproject_position(opening.hero.global_position)/Vector2(size)
+            check(soles.x>.57 and soles.x<.92 and soles.y<.964,"Boots on screen %s %s"%[size,soles])
+            for doll in opening.vehicle.toppers:
+                var head:=lens.unproject_position(doll.to_global(Vector3.UP*1.85))/Vector2(size)
+                check(head.x>.49 and head.x<.80 and head.y>.042,"Topper clear of lettering %s %s"%[size,head])
+    save.prefs.shake=0.
+    opening.tick(.1)
+    var still:=opening.camera.transform
+    opening.tick(1.)
+    check(still.is_equal_approx(opening.camera.transform),"No camera sway with motion off")
+    save.prefs.shake=1.
+    check(opening.rebuild(save.build),"Reassemble personal truck")
+    opening.goto(Barn.HOME)
+    opening.tick(.17)
+    check(opening.yard!=null and 0.<opening.door and opening.door<1.,"Garage reveal")
+    var last:=opening.door
+    opening.goto(Barn.BOARD)
+    opening.tick(.04)
+    check(opening.door<last,"Changing pages never shuts the doors")
+    opening.tick(.85)
+    check(opening.door==0. and opening.cargo==0 and save.build==keep,"Return to the saved truck")
+    check(not opening.footfall.visible,"No floating shadow at the board")
+    viewport.free()
+
 func run() -> void:
     args=OS.get_cmdline_user_args()
     root.mesh_lod_threshold=1.64
@@ -37,6 +80,7 @@ func run() -> void:
     var depot:=Depot.new(db)
     var save:=Profile.new(depot,"")
     var board:=Board.new(db,depot)
+    check_cover(depot)
     b=Barn.new()
     root.add_child(b)
     var before:=Time.get_ticks_msec()

@@ -89,7 +89,12 @@ func reset() -> void:
     hot=0.
     fright=0.
     horn=0.
+    roar=false
     _roared=-1
+    for one in cast:
+        one.till=.0
+        one.skip=.0
+        one.back=.0
 
 func event(key:String) -> void:
     match key:

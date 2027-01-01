@@ -145,6 +145,11 @@ func event(key:String,data) -> void:
         "coin":bus.play(&"ping1",-13.,.62*pow(2.,SCALE[mini(data[1]-1,SCALE.size()-1)]/12.),0.)
         "boost":say("Boost",2)
         "charged":say("Boost ready",2)
+        "slide_ready":
+            # A wooden click at the first notch, a firmer one at full charge.
+            # Reserve the whoosh for actually releasing the steering.
+            bus.play(&"tick" if data==1 else &"confirm",-8. if data==1 else -6.,1.18 if data==1 else 1.46)
+            say("Kick ready" if data==1 else "Big kick ready",2,.62)
         "bust":say("Coins spilling",3)
         "whoosh":say("Near miss",1)
         "ramp":say("Trampoline",1)

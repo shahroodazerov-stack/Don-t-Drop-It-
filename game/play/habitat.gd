@@ -10,6 +10,7 @@ const People:=preload("res://inspection/people.gd")
 const Motion:=preload("res://inspection/motion.gd")
 const Valley:=preload("res://play/valley.gd")
 const Course:=preload("res://play/course.gd")
+const Weather:=preload("res://play/weather.gd")
 const WAKE:=preload("res://play/wake.gdshader")
 # ID, distance along the job, preferred bank, pose in degrees.
 const VISITORS:={
@@ -161,7 +162,8 @@ func _pond(town,id:int)->void:
     var line:=float(r.db.assets[id].get("waterline",.212))
     var draft:=line-float(r.db.assets[id].minimum[1])+.21
     var radius:=padding+circle
-    for w in ground.waters:
+    for i in ground.waters.size():
+        var w:Dictionary=ground.waters[i]
         if w.has("lane") or int(w.id)==1254:continue
         var h:=maxf(w.level,ground.lake_height)
         var forward:Vector3=w.direction
@@ -180,7 +182,8 @@ func _pond(town,id:int)->void:
                     if not town.space(p,radius+.14) or not _clear_water(p,radius,draft):continue
                     _install(town,id,{"point":p,"s":float(w.at)+at,"side":side,"size":size,
                         "forward":forward,"across":across,"radius":radius,"circle":circle,
-                        "draft":draft,"line":line,"id":id,"water":true})
+                        "draft":draft,"line":line,"id":id,"water":true,
+                        "surface":ground.ponds[i if w.level>=ground.lake_height else -1]})
                     return
 
 func _clear_water(p:Vector3,radius:float,draft:float)->bool:
@@ -216,6 +219,7 @@ func _install(town,id:int,entry:Dictionary)->void:
     else:
         actor=wildlife.animal(id)
         wildlife.waterline(actor,entry.point.y)
+        if id in [1028,1029,1042,1045,1057]:_bow_wave(town,entry)
     entry.node=actor
     entry.beat=pool.size()*2.11+.57
     town.add_child(actor)
@@ -224,6 +228,70 @@ func _install(town,id:int,entry:Dictionary)->void:
     _clear_view(town,entry.point,entry.s)
     pool.append(entry)
     exhibits.append(entry)
+
+# Bow waves for the surface swimmers. The hull in the animal record spans the
+# body, excluding the head, tail, feet and any outstretched flippers.
+func _bow_wave(town,entry:Dictionary)->void:
+    var hull:Dictionary=r.db.assets[entry.id].bodies[0]
+    var size:=Library.vector(hull.size)
+    # Flippers ride low and the crocodile carries its snout at the surface.
+    match int(entry.id):
+        1028,1029:size.x*=1.17
+        1042:size.x*=1.48
+        1045:size.z*=1.82
+        1057:size.x*=1.26
+    var shade:=MeshInstance3D.new()
+    var patch:=PlaneMesh.new()
+    patch.size=Vector2(size.x*2.98,size.z*2.64)
+    shade.mesh=patch
+    var wet:=ShaderMaterial.new()
+    wet.shader=preload("res://play/contact.gdshader")
+    wet.set_shader_parameter("ink",Color("103448"))
+    wet.set_shader_parameter("strength",.85)
+    shade.material_override=wet
+    shade.visibility_range_end=33.
+    shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    town.add_child(shade)
+    var edge:=MeshInstance3D.new()
+    var tool:=SurfaceTool.new()
+    tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    # Taper both ends of the crest into the trailing wake. Break the
+    # second, finer line in two where the breast is cutting the current.
+    var leading:=0
+    for arc in [[-1.,1.,.0],[-.93,-.45,.19],[.22,.77,.17]]:
+        var first:=float(arc[0])
+        var last:=float(arc[1])
+        var shift:=float(arc[2])
+        var steps:=ceili((last-first)*23.)
+        for i in steps+1:
+            var t:=float(i)/steps
+            var a:=lerpf(first,last,t)
+            var angle:=a*1.72
+            var tip:=sqrt(maxf(.0,sin(t*PI)))
+            var width:=.053*tip*(1.+sin(16.*a+.3)*.23)*(1.-shift*2.4)
+            for side in [-1.,1.]:
+                var u:=.722+shift+sin(14.*a)*.011+width*float(side)
+                var x:=(u+.23*a*a)*sin(angle)
+                var z:=u*cos(angle)-1.15*a*a
+                tool.set_uv(Vector2(.5,.5+.44*float(side)))
+                tool.set_color(Color(1.,1.,1.,tip*(.9+.09*cos(24.*a)-shift*1.8)))
+                tool.add_vertex(Vector3(x*size.x,.0,z*size.z))
+            if i:
+                for k:int in [0,2,3,0,3,1]:tool.add_index(leading-2+k)
+            leading+=2
+    edge.mesh=tool.commit()
+    var foam:=ShaderMaterial.new()
+    foam.shader=wet.shader
+    foam.render_priority=1
+    foam.set_shader_parameter("ink",Color("d8ffff"))
+    foam.set_shader_parameter("strength",.84)
+    edge.material_override=foam
+    edge.visibility_range_end=33.
+    edge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    shade.add_child(edge)
+    entry.shade=shade
+    entry.crest=edge
+    entry.center=float(hull.p[2])
 
 func update(seconds:float,eye:Vector3,force:=false)->void:
     for entry in banks:
@@ -256,8 +324,20 @@ func update(seconds:float,eye:Vector3,force:=false)->void:
             p.y+=.943*arc*arc
             tilt=-.66*sin(TAU*clampf((t-.27)/.55,0.,1.))
         var frame:=Basis.looking_at(face,Vector3.UP,true)
+        var rise:=up*.044
+        if entry.has("crest"):
+            var surface:MeshInstance3D=entry.surface
+            var level:=Weather.stream_level(surface,p,seconds)
+            p.y+=level.x
+            rise=up*.012-.016
+            var plane:=frame
+            plane.x.y=level.y*plane.x.dot(surface.basis.z)
+            plane.z.y=level.y*plane.z.dot(surface.basis.z)
+            var center:=p+plane.z*float(entry.center)+Vector3.UP*.009
+            entry.shade.transform=Transform3D(plane,center)
+            entry.crest.scale=Vector3(1.+up*.063,1.,1.+up*.031)
         actor.transform=Transform3D(frame*Basis(Vector3.RIGHT,tilt+up*.024),
-            p+Vector3.UP*(up*.044-float(entry.line)))
+            p+Vector3.UP*(rise-float(entry.line)))
         if boat:
             fleet.drive(actor,seconds*speed,.0,seconds)
             for rider:Node3D in entry.riders:

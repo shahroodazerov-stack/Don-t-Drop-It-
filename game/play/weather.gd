@@ -8,18 +8,18 @@ const WATER := preload("res://play/stream.gdshader")
 const Clouds := preload("res://play/clouds.gd")
 const Handmade := preload("res://inspection/handmade.gd")
 const FIELDS := [
-    ["5f7f3f","bcb75c","8b7d6c","c9a878"],
-    ["47693f","a9a04e","86776a","b58f60"],
-    ["6a8f52","c9c070","bcab90","dcc295"],
-    ["b9c9d2","f1ece0","8694a0","d9dcd8"],
-    ["bd7a4c","e6b66e","9d5a49","d9a066"],
-    ["64855a","b9b46c","957565","b39f86"],
-    ["6b7d66","bba872","8d6a5e","ab8768"]
+    ["497d52","b4bf5c","8c827a","c5a276"],
+    ["326355","a8ab4e","86776a","b58f60"],
+    ["3c8a6e","b9c878","bcab90","dcc295"],
+    ["9ebed2","dfeaf0","7489a0","d9dcd8"],
+    ["b06a51","e7ae6e","9d5a49","d9a066"],
+    ["4b7963","a6b875","957565","b39f86"],
+    ["526979","ada574","8d6a5e","ab8768"]
 ]
 const SKIES := [
-    ["5b9ac4","dcebe4","fbf5e6","b3c3d2","dde8e2"],
+    ["438ec8","c8ecee","fff3d9","a4bfd6","d1e3ee"],
     ["7684b4","f5d3ab","fbeacb","c79a9b","ecc9aa"],
-    ["4f9fc0","dcefe6","fbf5e6","a9bfd0","d3e9e4"],
+    ["319dcb","c9f0ea","fff5de","a7bfd0","c3e8e9"],
     ["6d92b8","e6f0f2","fbf8f0","b8ccd9","dce9ee"],
     ["6a9cc0","f6d8a8","fbe9c8","d3a294","f0cda2"],
     ["7291bd","f7dfc5","fbf3e4","c9b0b2","f2d6bd"],
@@ -42,6 +42,8 @@ var zone := 0
 var garage := false
 var quality := 2
 var weather_clock := 0.
+var sunlight_energy:=0.
+var ambient_energy:=0.
 
 func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -> void:
     zone=district
@@ -71,11 +73,13 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     soil.shader=GRASS
     for n in 4: soil.set_shader_parameter(["low","high","stone","verge"][n],Color(field[n]))
     soil.set_shader_parameter("paved",[0.,0.,0.,0.,0.,3.3,0.][zone])
-    for stuff in ["felt","knit"]:
-        soil.set_shader_parameter(stuff+"_shade",Handmade.shade(stuff))
-        soil.set_shader_parameter(stuff+"_normal",Handmade.normal(stuff))
+    for map in ["stuffs_shade","stuffs_normal"]:
+        soil.set_shader_parameter(map,Handmade.MIXED.get_shader_parameter(map))
     stream.shader=WATER
     stream.set_shader_parameter("cloth",Handmade.shade("weave"))
+    if zone==2:
+        stream.set_shader_parameter("deep",Color("176984"))
+        stream.set_shader_parameter("shallows",Color("6acaba"))
     if snow or dark:
         stream.set_shader_parameter("deep",Color("2f4f78"))
         stream.set_shader_parameter("shallows",Color("7aa6bd"))
@@ -94,7 +98,7 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
     env.fog_enabled=true
     env.fog_light_color=Color(shades[4])
-    env.fog_density=(.009 if dark else .013) if storm else (.0056 if dark else .0029)
+    env.fog_density=(.009 if dark else .013) if storm else (.0056 if dark else .00243)
     if inside: env.fog_density=.003
     env.fog_sky_affect=.015
     env.fog_aerial_perspective=.041
@@ -119,6 +123,8 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     fill.light_color=Color("efc0d5") if dark else (Color("d9e9ff") if sunset else Color("fff3dc"))
     fill.light_specular=.32
     fill.basis=Basis.looking_at(Vector3(sunlight.x,-.51,sunlight.z).normalized())
+    sunlight_energy=sun.light_energy
+    ambient_energy=env.ambient_light_energy
     configure(quality)
 
 func _attach_sky() -> void:
@@ -130,6 +136,11 @@ func _attach_sky() -> void:
 
 func configure(mode:int) -> void:
     quality=mode
+    # GLES lights with a shadow map are drawn in a separate pass. Keep the
+    # unshadowed path close to that value without raising the sky or the HUD.
+    var direct:=mode==0 and not garage
+    sun.light_energy=sunlight_energy*(1.82 if direct else 1.)
+    env.ambient_light_energy=ambient_energy*(1.36 if direct else 1.)
     sun.shadow_enabled=mode>0
     sun.directional_shadow_max_distance=20. if garage else (48. if mode>1 else 31.)
     sun.directional_shadow_split_1=.39 if garage else .312
@@ -142,3 +153,15 @@ func tick(seconds:float) -> void:
     clouds.wool.set_shader_parameter("hours",seconds)
     soil.set_shader_parameter("hours",seconds)
     stream.set_shader_parameter("seconds",seconds)
+
+# Sample the triangles the stream shader actually draws. Interpolating the
+# displaced rows matters on the lake where one quad can span forty metres.
+static func stream_level(surface:MeshInstance3D,p:Vector3,seconds:float)->Vector2:
+    var mesh:=surface.mesh as PlaneMesh
+    var half:=mesh.size.y*.5
+    var step:=mesh.size.y/(mesh.subdivide_depth+1)
+    var z:=surface.basis.z.dot(p-surface.position)
+    var start:=floorf((z+half)/step)*step-half
+    var a:=sin(start*1.3+seconds*1.4)*.03
+    var b:=sin((start+step)*1.3+seconds*1.4)*.03
+    return Vector2(lerpf(a,b,(z-start)/step),(b-a)/step)

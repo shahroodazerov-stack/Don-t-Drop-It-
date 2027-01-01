@@ -3,6 +3,7 @@
 extends Node3D
 const Course := preload("res://play/course.gd")
 const Weather := preload("res://play/weather.gd")
+const Corners := preload("res://play/corners.gd")
 const WATER_LEVEL := {
     650:-5.4,651:-2.04,652:-3.91,653:-3.13,654:-2.55,655:-1.33,
     656:-4.86,657:-1.12,658:-10.7,659:-3.6,660:-7.,661:-3.63,
@@ -11,6 +12,7 @@ const WATER_LEVEL := {
 const UNIT := 1.132
 const TILES := 16
 const HALO := 3
+const PLATFORM_EDGE := 6.1
 const NEAR := 7.
 const Far := preload("res://play/distance_view.gd")
 var r: Course
@@ -31,11 +33,12 @@ var platforms: Array[Dictionary] = []
 var horizon := Node3D.new()
 var waters: Array[Dictionary] = []
 var turnout:=preload("res://play/turnout.gd").new()
-var corners:=preload("res://play/corners.gd").new()
+var corners:=Corners.new()
 var q := 2
 var chunks: Array = []
 var knots := PackedVector3Array()
 var lateral := PackedVector3Array()
+var directions := PackedVector3Array()
 var station := PackedFloat32Array()
 var strata := PackedInt32Array()
 var floor_value := PackedFloat32Array()
@@ -67,9 +70,22 @@ func prepare(road:Course, sky_light:Weather) -> void:
     _setup(hills,.009,3,5)
     _setup(cut,.096,3,11)
     margin=52. if q else 39.
-    for end in [r.start,r.finish]:
-        var center := r.at(end)
-        platforms.append({"point":center,"length":34. if r.wide else (30. if end==r.finish or int(r.job.origin)<1480 else 18.4),"rise":center.y})
+    for end:float in [r.start,r.finish]:
+        var center:=r.at(end)
+        var radius:=34. if r.wide else (30. if end==r.finish or int(r.job.origin)<1480 else 18.4)
+        platforms.append({"point":center,"length":radius,"rise":center.y})
+        # A hangar behind a long trailer can extend well beyond the usual
+        # loading yard. Level its side of the road without widening the
+        # whole clearing, especially on the final launch.
+        var site:=int(r.job.end if end==r.finish else r.job.origin)
+        var size:=Course.Library.vector(r.db.assets[site].size)
+        var rear:=9.6 if r.wide else 3.2
+        var setback:=11.9 if r.wide else 7.9
+        if Vector2(setback+size.z,rear+.5*size.x).length()>radius-1.5:
+            var side:=1. if int(r.job.key)%2 else -1.
+            var offset:=r.frame(end,.0)*Vector3(-side*(setback+.5*size.z),.0,-rear)
+            var depth:=.5*Vector2(size.x,size.z).length()+5.5
+            platforms.append({"point":offset,"length":depth,"rise":center.y,"warehouse":true})
     for g in r.stretches:
         if g.id in WATER_LEVEL:
             var high := r.at(g.a).y
@@ -141,12 +157,14 @@ func _survey() -> void:
     clear.resize(n)
     clear.fill(INF)
     lake_height=height_min-(1.832 if zone==2 else 6.7)
-    # Midpoint refinement plus uniform cells, bounded by the distance to the
-    # previous closest sample per row. Importantly the route may turn back.
+    # Each knot only owns ground on its side of both neighbouring
+    # perpendicular bisectors. Clip each scan line to this strip, then
+    # compare the surviving samples as usual (the road may double back).
     var radius := (HALO+1)*TILES+1
     var column := PackedFloat32Array()
     column.resize(radius*2+1)
     for i in knots.size():
+        directions.append((knots[mini(knots.size()-1,i+1)]-knots[maxi(0,i-1)]).normalized())
         var p := knots[i]
         var nx := p.x/UNIT
         var nz := p.z/UNIT
@@ -154,12 +172,38 @@ func _survey() -> void:
         var pz := floori(nz)-base.y
         var fx := nx-floorf(nx)
         var fz := nz-floorf(nz)
+        var planes := PackedVector4Array()
+        for j in [i-1,i+1]:
+            if j<0 or j>=knots.size(): continue
+            var x := (knots[j].x-p.x)/UNIT
+            var z := (knots[j].z-p.z)/UNIT
+            planes.append(Vector4(x,z,.5*(x*x+z*z),floorf(knots[j].z/UNIT)-floorf(nz)))
         for a in range(-radius,radius+1): column[a+radius]=(a-fx)*(a-fx)
-        var idx := (pz-radius)*stride+px-radius
         for a in range(-radius,radius+1):
-            var dy2 := (a-fz)*(a-fz)
-            var stop := idx+radius*2+1
-            var c := 0
+            var dy := a-fz
+            var left := -radius
+            var right := radius
+            # (sample - p) dot (neighbour - p) <= |neighbour - p|²/2
+            # Round outwards so neither precision nor ties leave a crack.
+            for plane in planes:
+                # Only a knot covering this part of our square can win it.
+                if absf(a-plane.w)>radius: continue
+                var reach := plane.z-dy*plane.y
+                if plane.x==0.:
+                    if reach<-.0001: right=-radius-1
+                    continue
+                var edge := clampf(fx+reach/plane.x,-radius-1.,radius+1.)
+                if plane.x>0.:
+                    var first := ceili(plane.x)-radius
+                    right=mini(right,maxi(ceili(edge),first-1))
+                else:
+                    var last := floori(plane.x)+radius
+                    left=maxi(left,mini(floori(edge),last+1))
+            if left>right: continue
+            var idx := (pz+a)*stride+px+left
+            var stop := idx+right-left+1
+            var c := left+radius
+            var dy2 := dy*dy
             while idx < stop:
                 var dist := dy2+column[c]
                 if distances[idx]>dist:
@@ -167,16 +211,14 @@ func _survey() -> void:
                     distances[idx]=dist
                 c+=1
                 idx+=1
-            idx+=stride-2*radius-1
 
-func _vertex(point:Vector2i,index:int) -> void:
+func _vertex(point:Vector2i,index:int,platforms_here:Array[Dictionary],sites:Array[Corners.Patch]) -> void:
     var at := nearest[index]
     if at<0: return
     var p := Vector3(point.x*UNIT,0,point.y*UNIT)
     var diff := p-knots[at]
-    var direction := (knots[mini(knots.size()-1,at+1)]-knots[maxi(0,at-1)]).normalized()
     diff.y=0.
-    var s := station[at]+diff.dot(direction)
+    var s := station[at]+diff.dot(directions[at])
     var x := diff.dot(lateral[at])
     var d := sqrt(distances[index])*UNIT
     clear[index]=d
@@ -205,9 +247,11 @@ func _vertex(point:Vector2i,index:int) -> void:
     var flowing := 1.-smoothstep(4.,22.,absf(s-r.start))
     flowing = maxf(flowing,1.-smoothstep(4.,22.,absf(s-r.finish)))
     clip_height *= 1.-flowing
-    for pad in platforms:
-        var flat_edge:float = (p.x-pad.point.x)*(p.x-pad.point.x)+(p.z-pad.point.z)*(p.z-pad.point.z)
-        clip_height = minf(clip_height,smoothstep(pad.length*pad.length,pow(float(pad.length)+6.1,2.),flat_edge))
+    for pad in platforms_here:
+        var delta_x:float=p.x-pad.point.x
+        var delta_z:float=p.z-pad.point.z
+        var flat_edge:=delta_x*delta_x+delta_z*delta_z
+        clip_height = minf(clip_height,smoothstep(pad.length*pad.length,pow(float(pad.length)+PLATFORM_EDGE,2.),flat_edge))
     if id==694:
         clip_height *= smoothstep(3.,7.,absf(s-lane.x))
     var increase := (.132+.38*bowl) if uphill else (.158*crown+.108*grass-.088)
@@ -220,6 +264,13 @@ func _vertex(point:Vector2i,index:int) -> void:
     if id==645: increase= .31 if x<0. else -.78
     if id in Course.TUNNELS and id!=654:
         increase+=.678
+    # Beyond either end the nearest knot is fixed. Without this turn the
+    # transition from the high bank to the low one is a vertical knife edge.
+    if zone<5 and (at==0 or at==knots.size()-1):
+        var beyond:=minf(38.,absf(s-station[at]))
+        if beyond>2. and absf(x)<beyond:
+            var saddle:=(-.14+.07*grass) if zone==2 else (.14+.24*crown+.08*grass)
+            increase=lerpf(saddle,increase,smoothstep(.0,beyond,absf(x)))
     var rough := .23*grass+.115*slope
     var h := ground+build*clip_height*(increase*minf(29.,depth)+rough*sqrt(depth))
     if zone==5 or (r.job.cargo==314 and s<r.start+117.): h=lerpf(ground,h,smoothstep(12.,22.,d) if zone!=5 else smoothstep(17.,30.,d))
@@ -255,7 +306,7 @@ func _vertex(point:Vector2i,index:int) -> void:
     tint=maxf(tint,smoothstep(14.,21.,absf(h)-crown*7.))
     if turnout.id and d>2.96*span and absf(s-turnout.station)<18.:
         h=turnout.level(p,d,h,span)
-    if corners.patches: h=corners.level(p,d,h,span)
+    if sites: h=corners.level(p,d,h,span,sites)
     floor_value[index]=h
     hem[index]=Vector2(s,minf(verge,99.))
     colors[index]=Color(tint,1.-smoothstep(-.02,1.27,verge),dark)
@@ -308,14 +359,36 @@ func brink(p:Vector3) -> Array:
     if k>=0 and k<nearest.size() and nearest[k]>=0:
         # Only laid tiles count as ground for the scenery, so leave no trace.
         var laid := floor_value[k]
-        if laid<-199.: _vertex(cell,k)
+        if laid<-199.: _vertex(cell,k,platforms,corners.patches)
         h=floor_value[k]
         floor_value[k]=laid
     return [best,h,(p-knots[at]).dot(lateral[at])]
 
 func paint() -> void:
-    for k:Vector2i in tiles.keys():
-        _tile(k*TILES)
+    # Fill the height field first. A border vertex needs its neighbours
+    # from the next tile as well, even if it belongs to another draw call.
+    var groups:={}
+    for k:Vector2i in tiles:
+        var corner:=k*TILES
+        groups.get_or_add(Vector2i(k.x>>1,k.y>>1),[]).append(corner)
+        # Only nearby cuttings can level ground in this tile.
+        var center:=(Vector2(corner)+Vector2.ONE*TILES*.5)*UNIT
+        var radius:=TILES*UNIT*sqrt(.5)
+        var pads:Array[Dictionary]=[]
+        for pad in platforms:
+            var p:=Vector2(pad.point.x,pad.point.z)
+            if p.distance_to(center)<=pad.length+PLATFORM_EDGE+radius:pads.append(pad)
+        var sites:=corners.overlapping(center,radius)
+        for j in TILES+1:
+            var point:=corner+Vector2i(0,j)
+            var idx:=_index(point)
+            for i in TILES+1:
+                if floor_value[idx]<-199.:_vertex(point,idx,pads,sites)
+                idx+=1
+                point.x+=1
+    var faces:=_patterns()
+    for batch:Array in groups.values():
+        _tile(batch,faces[batch.size()-1])
     for w in waters:
         var glint := MeshInstance3D.new()
         var patch := PlaneMesh.new()
@@ -351,40 +424,59 @@ func portrait(at:Vector3,clear_surface:bool)->void:
         if not pool_material:
             pool_material=ShaderMaterial.new()
             pool_material.shader=POOL
-        for key in ["seconds","deep","shallows"]:
+        for key in ["seconds","deep","shallows","cloth"]:
             var value=sky.stream.get_shader_parameter(key)
             if value!=null:pool_material.set_shader_parameter(key,value)
         pool_material.set_shader_parameter("swimmer",at)
     for surface in ponds:
         surface.material_override=pool_material if clear_surface else sky.stream
 
-func _tile(corner:Vector2i) -> void:
-    var u := TILES+1
-    var face := PackedInt32Array()
-    var verts := PackedVector3Array()
-    var hues := PackedColorArray()
-    var hems := PackedVector2Array()
-    var normals := PackedVector3Array()
-    for j in u:
-        var p := corner+Vector2i(0,j)
-        var idx := _index(p)
-        for i in u:
-            if floor_value[idx]<-199.: _vertex(p,idx)
-            var h := floor_value[idx]
-            verts.append(Vector3(p.x*UNIT,h,p.y*UNIT))
-            hues.append(colors[idx])
-            hems.append(hem[idx])
-            if i<TILES and j<TILES:
-                var a := j*u+i
-                face.append_array(PackedInt32Array([a,a+1,a+u,a+1,a+u+1,a+u]))
-            idx+=1
-            p.x+=1
-    for j in u:
-        for i in u:
-            var a := j*u+i
-            var dx := (verts[a+int(i<TILES)]-verts[a-int(i>0)])
-            var dz := (verts[a+int(j<TILES)*u]-verts[a-int(j>0)*u])
-            normals.append(dz.cross(dx).normalized())
+# Join up to four neighbouring tiles. Retain local culling bounds and
+# draw an identical surface, reusing the same four index lists throughout.
+func _patterns() -> Array[PackedInt32Array]:
+    var patterns:Array[PackedInt32Array]=[]
+    var faces:=PackedInt32Array()
+    var u:=TILES+1
+    for n in 4:
+        for j in TILES:
+            for i in TILES:
+                var a:=n*u*u+j*u+i
+                faces.append_array(PackedInt32Array([a,a+1,a+u,a+1,a+u+1,a+u]))
+        patterns.append(faces.duplicate())
+    return patterns
+
+func _tile(batch:Array,face:PackedInt32Array) -> void:
+    var u:=TILES+1
+    var size:=u*u*batch.size()
+    var verts:=PackedVector3Array()
+    var hues:=PackedColorArray()
+    var hems:=PackedVector2Array()
+    var normals:=PackedVector3Array()
+    verts.resize(size)
+    hues.resize(size)
+    hems.resize(size)
+    normals.resize(size)
+    var n:=0
+    for corner:Vector2i in batch:
+        for j in u:
+            var idx:=_index(corner+Vector2i(0,j))
+            for i in u:
+                var h:=floor_value[idx]
+                verts[n]=Vector3((corner.x+i)*UNIT,h,(corner.y+j)*UNIT)
+                hues[n]=colors[idx]
+                hems[n]=hem[idx]
+                # Central differences on the shared grid, one-sided at the perimeter.
+                var west:=floor_value[idx-1]
+                var east:=floor_value[idx+1]
+                var north:=floor_value[idx-stride]
+                var south:=floor_value[idx+stride]
+                if west< -199.:west=2.*h-east
+                if east< -199.:east=2.*h-west
+                if north< -199.:north=2.*h-south
+                if south< -199.:south=2.*h-north
+                normals[n]=Vector3(west-east,2.*UNIT,north-south).normalized()
+                idx+=1
+                n+=1
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX]=verts

@@ -8,5 +8,5 @@ void fragment() {
     float radius = length(offset * offset);
     float falloff = 1.0 - smoothstep(0.018, 0.95, radius);
     ALBEDO = ink;
-    ALPHA = strength * falloff * falloff;
+    ALPHA = strength * falloff * falloff * COLOR.a;
 }

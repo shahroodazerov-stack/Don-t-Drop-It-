@@ -24,7 +24,6 @@ const AIR:=[["fff0f4","ffc861"],["d98a35","b9502c"],["ffb3c7","fff6ea"],["ffffff
 var active:Array[Dictionary]=[]
 var clock:=.0
 var wheels := []
-var trail := .0
 var cooldown := .0
 var skid := .0
 var level := 1
@@ -39,7 +38,7 @@ var days := true
 const MARKS:=360
 var marks:MultiMesh
 var mark_at:=0
-var mark_trip:=.0
+var prints:Array[Transform3D]=[]
 
 func _cloud(limit:int,shader:Shader,custom:=false) -> MultiMeshInstance3D:
     var batch:=MultiMeshInstance3D.new()
@@ -108,10 +107,10 @@ func install(d:Drive,vehicle:Rig,cam:Camera,q:int) -> void:
 
 func reset() -> void:
     mark_at=0
+    prints.clear()
     if marks:marks.visible_instance_count=0
     if pool: pool.visible_instance_count=0
     active.clear()
-    trail=.0
     skid=.0
     cooldown=.0
 
@@ -136,26 +135,49 @@ func thud(origin:Vector3,force:float,count:=14) -> void:
         var out:=Vector3(cos(a),0.,sin(a))
         _bit(origin+out*.7+Vector3.UP*.16,out*rng.randf_range(2.,4.6)*force+Vector3.UP*rng.randf_range(.2,.9),rng.randf_range(.6,1.2)*(.5+.5*force),hue,0,rng.randf_range(.4,.75),-.4)
 
+## A pair of adjoining marks follows each wheel's actual ground contacts.
+## A change in yaw or a powerslide must follow the rubber, not the bonnet.
 func _skid() -> void:
     var d:=drive
-    var hard:=d.skidding or d.braking and d.longitudinal< -4.6 and d.v>3. or absf(d.lateral)>7.4 or absf(d.drift)>.09
-    if d.airborne or not hard:
-        mark_trip=d.trip
+    if d.airborne or d.lift>.09:
+        prints.clear()
         return
-    var run:=d.trip-mark_trip
-    if run<.16:return
-    mark_trip=d.trip
-    var shade:=Color(.93,.95,1.,.5) if snow else (Color(.3,.19,.12,.42) if d.surface==&"gravel" or d.offroad else Color(.1,.09,.1,.42))
-    for wheel in wheels:
-        var r:=float(wheel.radius)
-        var p:Vector3=wheel.node.global_position
-        var spot:Vector3=d.frame.affine_inverse()*p
-        spot.y=.022
-        spot.z-=run*.5
-        marks.set_instance_transform(mark_at,Transform3D(d.frame.basis*Basis.from_scale(Vector3(r*.26,1.,minf(run,.9)*.56)),d.frame*spot))
-        marks.set_instance_color(mark_at,shade)
-        mark_at=(mark_at+1)%MARKS
-        marks.visible_instance_count=maxi(marks.visible_instance_count,mark_at if mark_at else MARKS)
+    var hard:=d.skidding or d.braking and d.longitudinal< -4.6 and d.v>3. or absf(d.lateral)>7.4 or absf(d.drift)>.09
+    var shade:=Color(.93,.95,1.,.5) if snow else (Color(.3,.19,.12,.43) if d.surface==&"gravel" or d.offroad else Color(.1,.09,.1,.55))
+    for i in wheels.size():
+        var wheel:Dictionary=wheels[i]
+        var patch:=wheel.contact as MeshInstance3D
+        var point:=patch.global_transform
+        point.origin+=point.basis.y*.007
+        if i==prints.size():
+            prints.append(point)
+            continue
+        var start:=prints[i]
+        var path:=point.origin-start.origin
+        var span:=path.length()
+        if hard and span<.22:continue
+        prints[i]=point
+        # Do not join two laps, an instant retry or either side of a jump.
+        if not hard or span>6.5:continue
+        var width:=clampf(float(wheel.radius)*.26,.061,.18)
+        var count:=ceili(span/.72)
+        var a:=start.origin
+        for n in count:
+            var t:=float(n+1)/count
+            var b:=start.origin+path*t
+            var normal:=start.basis.y.lerp(point.basis.y,t)
+            _stroke(a,b,normal,width,shade)
+            a=b
+
+func _stroke(a:Vector3,b:Vector3,up:Vector3,width:float,shade:Color) -> void:
+    var tangent:=(b-a).normalized()
+    var side:=up.cross(tangent).normalized()
+    if side.length_squared()<.9:return
+    var axes:=Basis(side*width,tangent.cross(side),tangent*(.5*a.distance_to(b)+.009))
+    marks.set_instance_transform(mark_at,Transform3D(axes,(a+b)*.5))
+    marks.set_instance_color(mark_at,shade)
+    mark_at=(mark_at+1)%MARKS
+    marks.visible_instance_count=maxi(marks.visible_instance_count,mark_at if mark_at else MARKS)
 
 func spark(origin:Vector3,number:=13) -> void:
     for n in number:
@@ -171,11 +193,18 @@ func celebrate(point:Vector3,force:=1.,count:=48) -> void:
         _bit(point+velocity*rng.randf()*.16,velocity,rng.randf_range(.06,.19),dye,3,rng.randf_range(1.17,2.9),7.45)
     spark(point,7)
 
-func _road_dust() -> void:
+## Crossings of an emission clock over this frame. Effects use the same
+## time source, so a long frame does not swallow the next few sparks.
+func pulses(dt:float,rate:float) -> int:
+    return clampi(floori((clock+dt)*rate+.0001)-floori(clock*rate+.0001),0,12)
+
+func _road_dust(age:float) -> void:
     var d := drive
     if d.airborne or absf(d.v)<1.2 or d.s+rig.front>=d.target or d.state!=Drive.RUNNING and not d.skidding: return
     var dirt := d.surface==&"gravel" or d.offroad
-    var loose := (d.braking and absf(d.v)>4.) or d.tire_slip>.37 or absf(d.drift)>.07
+    # tire_slip is the available grip coefficient. Only a genuine slide,
+    # hard stop or locked wheels should throw smoke on a dry paved road.
+    var loose := d.skidding or (d.braking and d.longitudinal< -4.6 and absf(d.v)>4.) or absf(d.drift)>.07
     var wetness := wet or snow
     if not (dirt or loose or wetness or d.surface==&"ice"): return
     var behind:Vector3=-d.frame.basis.z*signf(d.v)
@@ -184,8 +213,8 @@ func _road_dust() -> void:
     var power:float=clampf(.41+count*.23+(.38 if loose else .0),.1,1.)
     for wheel in wheels:
         if rng.randf()>.64+level*.15: continue
-        var center:Vector3=wheel.node.global_position-Vector3.UP*(float(wheel.radius)-.066)
-        var p:=center+behind*.158
+        var foot:Transform3D=wheel.contact.global_transform
+        var p:=foot.origin+foot.basis.y*.052+behind*(.158+absf(d.v)*age)
         var v:=behind*rng.randf_range(.51,3.)+cross*signf(wheel.center.x)*rng.randf_range(-.16,.98)+Vector3.UP*rng.randf_range(.37,1.36)
         var hue:=Color(DUST[rng.randi()%4]) if dirt else Color("c9d2d3")
         if wetness: hue=Color("fffaff") if snow else Color("c8edff")
@@ -197,6 +226,8 @@ func _road_dust() -> void:
             _bit(p,velocity,rng.randf_range(.038,.106),grit,2,rng.randf_range(.24,.43),12.)
 
 func tick(dt:float) -> void:
+    var samples:=pulses(dt,22. if level==0 else 34.)
+    for n in samples:_road_dust(dt*float(n)/samples)
     clock+=dt
     var exposure := 0. if drive.route.road(drive.s).id in Course.TUNNELS else 1.
     under=move_toward(under,exposure,dt*2.2)
@@ -212,10 +243,6 @@ func tick(dt:float) -> void:
         blown+=dt*(Vector3(-1.5-drive.wind*.23,-.45,.7) if days else Vector3(-.2,0.,.15))
         drift.set_shader_parameter("blown",blown)
     _skid()
-    trail+=dt
-    if trail>(.046 if level==0 else .029):
-        trail=.0
-        _road_dust()
     cooldown=maxf(.0,cooldown-dt)
     var length := active.size()
     var i := 0
@@ -232,14 +259,19 @@ func tick(dt:float) -> void:
         var p:Vector3=item.p
         var v:Vector3=item.v
         var angle:=float(item.a)+float(item.t)*float(item.spin)
+        var previous:=v
         v.y-=float(item.g)*dt
         if kind==3:
             v.x+=dt*2.13*cos(angle)
             v.z+=dt*3.21*sin(angle)
             v.y=maxf(v.y,-2.1)
-        if p.y+v.y*dt<float(item.deck) and v.y<0.:
-            v=Vector3(v.x*.62,-v.y*.42,v.z*.62)
-        item.p=p+v*dt
+        p+=(previous+v)*(.5*dt)
+        if p.y<float(item.deck) and v.y<0.:
+            # Preserve the part of the frame spent travelling away from
+            # the floor. Repeated small bounces settle on the surface.
+            p.y=item.deck+minf(-v.y*dt,float(item.deck)-p.y)*.42
+            v=Vector3(v.x*.62,-v.y*.42 if v.y<-.38 else .0,v.z*.62)
+        item.p=p
         item.v=v
         var dye:Color=item.dye
         var size:=float(item.size)

@@ -14,6 +14,7 @@ const Journey:=preload("res://play/journey.gd")
 const Gallery:=preload("res://play/gallery.gd")
 const Mixer:=preload("res://audio/mixer.gd")
 const Bank:=preload("res://audio/bank.gd")
+const Border:=preload("res://play/print_border.gd")
 const Paper:=preload("res://ui/interface.gd")
 const STEP:=1./60.
 const PAUSED:=["settings","pause","help","photo","confirm","credits","licenses"]
@@ -37,8 +38,13 @@ var scene:Node3D
 var view:="splash"
 var qa:=false
 var touch_mode:=false
-var boot_progress:=.0
+var phone_upright:=false
+# The browser page has already brought the truck four fifths of the way.
+var boot_start:=.8 if OS.has_feature("web") else .0
+var boot_progress:=boot_start
 var boot_stage:=0
+var card_since:=0
+var original_3d_disabled:=false
 var timestamp:=.0
 var current_order:Dictionary={}
 var order_id:=0
@@ -73,6 +79,8 @@ var tip_extra:=""
 var hold_step:=.0
 var ready_to_drive:=false
 var pressed_tag:=""
+var touch_owner:=-1
+var pinch_owner:=-1
 var stars_given:=0
 var post_delay:=.0
 var settings_tab:=0
@@ -80,7 +88,14 @@ var lesson:=0
 var capture_key:=""
 var confirm_for:=""
 var resume_screen:=""
-var hide_ui:=false
+var framed_print:=false
+var border:Border
+var hide_ui:=false:
+    set(value):
+        hide_ui=value
+        if value and framed_print and view=="photo":
+            _print_frame(profile.safari.framed(journey.camera,journey.earth))
+        elif not value:_clear_frame()
 var shutter:=false
 var album:=preload("res://play/postcards.gd").new()
 var radio_last:=&"first_light"
@@ -109,13 +124,28 @@ func _ready() -> void:
     overlay.add_child(ui)
     ui.setup(self)
     ui.new_sheet("splash")
+    original_3d_disabled=get_viewport().disable_3d
+    _cover()
     if DisplayServer.get_name()!="headless":
-        get_window().min_size=Vector2i(768,432)
+        if not OS.has_feature("web") and not OS.has_feature("mobile"):
+            get_window().min_size=Vector2i(768,432)
         get_window().grab_focus()
     get_tree().auto_accept_quit=false
-    get_window().size_changed.connect(func():if profile:sharpness.apply(get_viewport(),int(profile.prefs.graphics)))
+    get_window().size_changed.connect(_resized)
+    _resized()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     _boot_options()
+
+func _print_frame(creature:int) -> void:
+    if view!="photo" or not framed_print or border:return
+    border=Border.new()
+    overlay.add_child(border)
+    border.compose(self,creature)
+
+func _clear_frame() -> void:
+    if border:
+        border.free()
+        border=null
 
 func _boot_options() -> void:
     touch_mode=DisplayServer.is_touchscreen_available() and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
@@ -126,6 +156,16 @@ func _boot_options() -> void:
         if level is float and is_finite(level):mix.volume(bus,level)
     if prefs.get_value("options","fullscreen",false) and DisplayServer.get_name()!="headless":
         get_window().mode=Window.MODE_FULLSCREEN
+
+## Both loading cards completely cover the camera. Avoid rendering the
+## half-built world underneath on every frame. Shaders and model loading
+## still count toward the minimum time someone has to read the card.
+func _cover() -> void:
+    card_since=Time.get_ticks_msec()
+    get_viewport().disable_3d=true
+
+func _reading(seconds:float) -> bool:
+    return not qa and maxf(timestamp,(Time.get_ticks_msec()-card_since)*.001)<seconds
 
 func _boot() -> void:
     match boot_stage:
@@ -150,14 +190,24 @@ func _boot() -> void:
         3:
             if not _new_home():return
         4:
-            _opening_camera()
-            build_licenses()
-        5:
-            if not qa and timestamp<.86:return
+            if _reading(.86):return
             screen("opening","start")
             ui.veil=.72
     boot_stage+=1
-    boot_progress=minf(1.,boot_stage/5.)
+    boot_progress=lerpf(boot_start,1.,minf(1.,boot_stage/4.))
+
+func _resized() -> void:
+    # Distances measured before a rotation no longer map to this page.
+    if rotating and touch_owner>=0:press_reset()
+    if OS.has_feature("web"):
+        # A phone can rotate while a route loads, or mid-corner. Check the
+        # actual hint in our web page so a plain Godot export still works.
+        var turn=JavaScriptBridge.get_interface("document").getElementById("turn")
+        phone_upright=turn!=null and turn.offsetHeight>0
+        if phone_upright:
+            press_reset()
+            if bindings:bindings.stop()
+    if profile:sharpness.start(get_viewport(),int(profile.prefs.graphics),view=="photo")
 
 func _settings() -> void:
     if not profile:return
@@ -166,7 +216,8 @@ func _settings() -> void:
     var root:=get_viewport()
     var quality:=int(prefs.graphics)
     root.mesh_lod_threshold=[3.9,1.95,1.23][quality]
-    sharpness.apply(root,quality)
+    if journey:sharpness.apply(root,quality,view=="photo")
+    else:sharpness.start(root,quality)
     root.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
     if barn:
         barn.sky.configure(quality)
@@ -184,7 +235,8 @@ func _new_home() -> bool:
     barn=Room.new()
     scene=barn
     add_child(barn)
-    if not barn.install(profile):
+    if not barn.install(profile,view=="splash"):
+        _free_scene()
         problem("The garage could not be assembled. Check the model import log.")
         return false
     _settings()
@@ -192,6 +244,9 @@ func _new_home() -> bool:
     return true
 
 func _free_scene() -> void:
+    # Keep in-flight progress on a manual restart or a return to the garage.
+    if journey and journey.phase==Journey.DRIVING and journey.started:
+        profile.save()
     if is_instance_valid(scene):scene.free()
     scene=null
     journey=null
@@ -204,19 +259,6 @@ func _ambience() -> void:
     mix.music(menu_music)
     mix.environment(&"garage",&"uplands")
 
-func _opening_camera() -> void:
-    if not barn:return
-    var sun:=sin(real_time*.231)*.176*float(profile.prefs.shake)
-    barn.vehicle.rotation.y=2.29+sun*.19
-    barn.vehicle.position=Vector3(1.52,.008,.61)
-    barn.contact.place()
-    var camera:=barn.camera
-    var wide:=clampf((barn.front-barn.rear-5.)*.63,.0,4.)
-    var at:=Vector3(-.81,1.397,-.09)
-    var from:=Vector3(.75+sun,2.3+sun*.37,7.81+wide)
-    camera.set_shot(from,at,42.+wide*.47)
-    barn.beside(1./60.)
-
 func problem(message:String) -> void:
     push_error(message)
     ui.render_error=message
@@ -226,6 +268,10 @@ func screen(key:String,primary:="") -> void:
     var prev:=view
     if prev in ["album","print"] and key not in ["album","print"]:album.release()
     view=key
+    if key=="packing":_cover()
+    elif prev=="packing" or prev=="splash":get_viewport().disable_3d=original_3d_disabled
+    if journey and (key=="photo" or prev=="photo"):
+        sharpness.apply(get_viewport(),int(profile.prefs.graphics),key=="photo")
     ui.new_sheet(key,primary)
     ui.signal_time=.0 if key!="drive" else ui.signal_time
     ui.hint=""
@@ -247,6 +293,8 @@ func screen(key:String,primary:="") -> void:
     if key=="drive" and prev!="photo":ui.incident=.0
 
 func press_reset() -> void:
+    touch_owner=-1
+    pinch_owner=-1
     drag=false
     rotating=false
     ui.down=""
@@ -286,6 +334,7 @@ func _notification(event:int) -> void:
     if event in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
         if qa:return
         if profile:profile.save()
+        press_reset()
         if bindings:bindings.stop()
         if view in ["drive","loading"] and journey:pause_game()
 
@@ -379,18 +428,24 @@ func start_rush() -> void:
     start_route()
 
 func start_route() -> void:
-    # A second go at the same job starts on the road, not at the counter.
+    # A repeat starts at the wheel. Keep the scenery if its survey still
+    # matches, but always give the driver a fresh truck and a new receipt.
     replay=view in ["paid","confirm"] and journey!=null and int(journey.job.key)==int(current_order.key)
+    var next:=Journey.new()
+    if replay and journey.detail==int(profile.prefs.graphics) and journey.spec==spec:
+        next.take_scenery(journey)
     stack.clear()
     _free_scene()
-    db.trim()
-    ready_to_drive=false
+    if not replay:db.trim()
+    hold_step=.0
+    ready_to_drive=replay
     load_ratio=.027
     screen("packing")
-    journey=Journey.new()
+    journey=next
     journey.rush=rush
     scene=journey
     add_child(journey)
+    profile.goal_fees=0
     journey.ticket(profile,current_order,spec,mix)
     journey.event_sent.connect(_event)
     journey.changed.connect(_state)
@@ -405,9 +460,12 @@ func _loading() -> void:
         if not journey.prepare():
             problem("Couldn’t assemble this route. The job is still on the board.")
             return
+        # On a repeat, retain the models until the new truck and stops
+        # have claimed them. The cache still enforces its hard limit.
+        if replay and journey.ready_stage==5:db.trim()
         load_ratio=clampf(journey.ready_stage*.196+.018,0.,1.)
         return
-    if timestamp<.58 and not qa:return
+    if _reading(.18 if replay else .58):return
     sharpness.start(get_viewport(),int(profile.prefs.graphics))
     journey.reveal()
     screen("loading","skip")
@@ -416,21 +474,16 @@ func _loading() -> void:
 
 ## Goals count the moment they happen, so a trip that ends badly still helps.
 func _tally(key:String,amount:=1) -> void:
-    var words:=profile.missions.count(key,amount)
+    var words:=profile.count_goal(key,amount)
     if not words:return
-    profile.coins+=Profile.Missions.FEE
     ui.goal(words)
     mix.play(&"award",-6.)
 
-func _rank() -> void:
-    var bonus:=0
-    if profile.missions.cleared():
-        bonus=profile.missions.promote()
-        profile.coins+=bonus
-        mix.play(&"unlock",-5.)
-    ui.rank_bonus=bonus
+func _rank(pay:Dictionary) -> void:
+    ui.rank_bonus=pay.rank_bonus
     ui.rank_time=.0
-    profile.save()
+    if ui.rank_bonus:mix.play(&"unlock",-5.)
+    elif pay.goal_at_finish:mix.play(&"award",-6.)
 
 func _event(key:String,data) -> void:
     ui.delivery_notice(key,data)
@@ -449,6 +502,7 @@ func _event(key:String,data) -> void:
         "bust","lose":bindings.rumble(.8,.25)
         "kick","whoosh","charged":bindings.rumble(.28,.08)
         "bank":bindings.rumble(.2,.06)
+        "slide_ready":bindings.rumble(.16 if data==1 else .22,.052 if data==1 else .078)
         "stamp":bindings.rumble(.18,.041)
         "coin":bindings.rumble(.07,.02)
         "ramp","smash":bindings.rumble(.5,.12)
@@ -458,20 +512,21 @@ func _event(key:String,data) -> void:
 func _state(state:int) -> void:
     match state:
         Journey.DRIVING:screen("drive","pause")
-        Journey.PARK,Journey.HANDOFF,Journey.SPILL:screen("loading","skip")
+        Journey.PARK,Journey.HANDOFF:screen("loading","skip")
+        Journey.SPILL:
+            if journey.rush:
+                rush_pay=profile.record_rush(journey.d.twist.laps,roundi(journey.d.twist.tip))
+                journey.earnings=rush_pay
+            else:journey.earnings=profile.record_spill()
+            screen("loading","skip")
         Journey.RECOVER:
             armed=false
-            if journey.rush:
-                _tally("tip",roundi(journey.d.twist.tip))
-                rush_pay=profile.record_rush(journey.d.twist.laps,roundi(journey.d.twist.tip))
-            _rank()
+            _rank(journey.earnings)
             screen("crash","again" if journey.d.twist else "rescue")
+            if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
         Journey.PAID:
             if current_order.key<56 or current_order.key>=3000:order_id=profile.selected
-            _tally("home")
-            if int(journey.stats.stars)==3:_tally("perfect")
-            _tally("tip",int(journey.stats.get("tip",0)))
-            _rank()
+            _rank(journey.earnings)
             screen("paid","next")
             if not profile.save_problem.is_empty():ui.notice(profile.save_problem,Paper.RUST)
 
@@ -524,7 +579,9 @@ func _flight(dt:float) -> void:
             if pilot.counter%5==1:pilot.read(j.d)
             j.advance(STEP,pilot.gas,pilot.brake,pilot.steer,pilot.grip,pilot.horn)
         else:
-            j.advance(STEP,gas,foot,steer,grip,honk,park,back)
+            j.advance(STEP,1. if bindings.tapped("gas") else gas,1. if bindings.tapped("brake") else foot,
+                steer if steer else bindings.tapped_axis(),grip or bindings.tapped("brace"),honk or bindings.tapped("horn"),park,back)
+        if capped==1:bindings.sampled()
     # Draw between the last two ticks, so motion stays even at any refresh rate.
     j.present(clampf(dt*j.tempo,.0004,.15),clampf(hold_step/STEP,.0,1.))
     if view=="paid":
@@ -577,6 +634,9 @@ func build_licenses() -> void:
 
 func _process(dt:float) -> void:
     if closed:return
+    # Never run a delivery behind the rotation hint. Wait for an explicit
+    # Resume after landscape is restored, as we do after losing focus.
+    if phone_upright and journey and view in ["drive","loading"]:pause_game()
     var cap:=clampf(dt,.0,.164)
     real_time+=cap
     timestamp+=cap
@@ -588,7 +648,6 @@ func _process(dt:float) -> void:
         if barn:
             barn.dragging=drag
             barn.tick(cap)
-            if view=="opening" or (stack and stack[0][0]=="opening"):_opening_camera()
         if gallery and view=="studio":gallery.tick(cap)
         if view=="album":album.fill_page()
         if journey and view in PLAYING:_flight(dt)

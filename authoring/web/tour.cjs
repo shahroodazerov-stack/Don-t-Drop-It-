@@ -45,19 +45,37 @@ function watch() {
 	const lists = await Promise.all(tours.map(async (tour) => {
 		const page = await browser.newPage({ viewport: { width: 200, height: 125 } });
 		await page.addInitScript(watch);
+		const remaining = tour.split(',').slice(1);
 		const done = new Promise((resolve, reject) => {
+			// Allow slow software renderers to make progress, but never
+			// accept a partial list from a browser stranded on one stop.
+			let timer;
+			const watchStop = () => {
+				clearTimeout(timer);
+				timer = setTimeout(() => reject(new Error('Stuck on ' + tour + ' before ' + remaining[0])), 20 * 60 * 1000);
+				timer.unref();
+			};
+			watchStop();
 			page.on('console', (message) => {
 				const text = message.text();
 				if (/^TOUR|ERROR/.test(text)) console.error(tour, text);
-				if (text === 'TOUR done') resolve();
-				if (text.startsWith('SCRIPT ERROR')) reject(new Error(text));
+				if (/^TOUR \d+$/.test(text) && text !== 'TOUR ' + remaining.shift()) reject(new Error('Unexpected stop ' + text));
+				if (text.startsWith('TOUR ')) watchStop();
+				if (text === 'TOUR done') {
+					clearTimeout(timer);
+					if (remaining.length) reject(new Error('Missing stops ' + remaining));
+					else resolve();
+				}
+				if (/^(SCRIPT )?ERROR:/.test(text)) reject(new Error(text));
 			});
 			page.on('pageerror', reject);
-			setTimeout(resolve, 9 * 60 * 1000); // Keep what it has seen.
+			page.on('crash', () => reject(new Error('Crashed on ' + tour)));
 		});
-		await page.goto(`http://127.0.0.1:${server.address().port}/?tour=${tour}`);
-		await done;
-		return page.evaluate(() => window.Programs);
+		const url = `http://127.0.0.1:${server.address().port}/?tour=${tour}`;
+		await Promise.all([page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 }), done]);
+		const list = await page.evaluate(() => window.Programs);
+		await page.close();
+		return list;
 	}));
 	await browser.close();
 	server.close();

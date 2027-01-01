@@ -1,0 +1,128 @@
+// Exercise the same file reads as Godot, including a short HTTP response.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, 'pack.js'), 'utf8');
+
+function game() {
+	const node = { stream_ops: {} };
+	const volume = { writeFile() {}, lookupPath: () => ({ node }) };
+	const received = [];
+	const requests = [];
+	const manifest = { first: 1, career: 7, size: 26, bytes: 4, parts: [0, 1, 2, 3, 4, 5, 6] };
+	const response = (bytes) => ({ ok: true, arrayBuffer: async () => Uint8Array.from(bytes).buffer });
+	const context = {
+		console, setTimeout, clearTimeout, matchMedia: () => ({ matches: true }), navigator: {},
+		document: { hidden: false, addEventListener() {} },
+		fetch(url) {
+			if (url === 'pack.json') return Promise.resolve({ ok: true, json: () => manifest });
+			return new Promise((resolve) => requests.push([url, (bytes) => resolve(response(bytes))]));
+		},
+		Shaders: { open: (done) => done() },
+		XMLHttpRequest: class {
+			open(_method, url) { received.push(url); }
+			overrideMimeType() {}
+			send() {
+				this.status = 200;
+				this.responseText = String.fromCharCode(5, 6, 7, 8);
+			}
+		},
+	};
+	const pack = vm.runInNewContext(source + '\nPack', context);
+	const start = async (bytes = [1, 2, 3, 4]) => {
+		await pack.open({ loadPromise: async () => response(typeof bytes === 'function' ? bytes() : bytes).arrayBuffer() });
+		pack.mount(volume, 'index.pck');
+	};
+	return { pack, context, start, requests, received };
+}
+
+test('a short opening download stops before the pack mounts', async () => {
+	const { start, requests } = game();
+	await assert.rejects(start([1, 2]), /stopped early/);
+	assert.equal(requests.length, 0);
+});
+
+test('a short background transfer retries on demand and spans file boundaries', async () => {
+	const { pack, start, requests, received } = game();
+	await start();
+	assert.equal(requests.length, 4);
+	requests[0][1]([5, 6]);
+	requests[1][1]([9, 10, 11, 12]);
+	await new Promise(setImmediate);
+	assert.equal(pack.parts.has(1), false);
+	const out = new Uint8Array(10);
+	assert.equal(pack.read(null, out, 1, 8, 2), 8);
+	assert.deepEqual(Array.from(out), [0, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
+	assert.deepEqual(received, ['pack/1.bin']);
+	assert.equal(pack.read(null, out, 1, 8, 2), 8);
+	assert.equal(received.length, 1);
+});
+
+test('the last part may be short and the opening stays resident', async () => {
+	const { pack, start } = game();
+	await start();
+	pack.keep = 1;
+	pack.store(4, new Uint8Array(4));
+	pack.store(6, Uint8Array.of(25, 26));
+	const out = new Uint8Array(3);
+	assert.equal(pack.read(null, out, 0, 3, 24), 2);
+	assert.deepEqual(Array.from(out), [25, 26, 0]);
+	assert.equal(pack.read(null, out, 0, 3, 26), 0);
+	assert.deepEqual(Array.from(pack.parts.keys()), [0, 6]);
+});
+
+test('no prefetch while hidden, bounded work on return and after new progress', async () => {
+	const { pack, start, context, requests } = game();
+	context.document.hidden = true;
+	pack.ahead = 2;
+	await start();
+	assert.equal(requests.length, 0);
+	context.document.hidden = false;
+	pack.follow();
+	assert.equal(requests.length, 2);
+	requests[1][1]([9, 10, 11, 12]);
+	await new Promise(setImmediate);
+	pack.part(2);
+	assert.equal(requests.length, 3);
+});
+
+test('a fresh transfer can repair a short opening response before mounting', async () => {
+	const { start, pack } = game();
+	const downloads = [[1, 2], [1, 2, 3, 4]];
+	await start(() => downloads.shift());
+	assert.equal(downloads.length, 0);
+	assert.deepEqual(Array.from(pack.part(0)), [1, 2, 3, 4]);
+});
+
+test('a jump does not prefetch the file it just read', async () => {
+	const { start, pack, requests, received } = game();
+	pack.ahead = 1;
+	await start();
+	pack.part(3);
+	assert.deepEqual(received, ['pack/3.bin']);
+	assert.deepEqual(requests.map(([url]) => url), ['pack/1.bin', 'pack/2.bin']);
+});
+
+test('damaged index stops before requests start', async () => {
+	const { start, context, requests } = game();
+	context.fetch = async () => ({
+		ok: true, json: () => ({ first: 2, bytes: 4, size: 8, career: 1, parts: ['a', 'b'] }),
+	});
+	await assert.rejects(start(), /read the delivery routes/);
+	assert.equal(requests.length, 0);
+});
+
+test('repeated short foreground reads stop and offer a reload', async () => {
+	const { start, pack, context, received } = game();
+	context.document.hidden = true;
+	let warning = '';
+	context.Opening = { showError: (message) => { warning = message; } };
+	await start();
+	// The fake server returns four bytes even for the two-byte final part.
+	assert.throws(() => pack.part(6), /Could not download game part 6/);
+	assert.equal(received.length, 4);
+	assert.match(warning, /reload/);
+	assert.equal(pack.parts.has(6), false);
+});

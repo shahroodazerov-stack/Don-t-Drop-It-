@@ -26,6 +26,8 @@ var photos := {}
 var safari:=preload("res://play/fieldbook.gd").new()
 var pace := {}
 var missions := Missions.new()
+## Only used to itemise the current receipt. Coins are credited as each goal lands.
+var goal_fees := 0
 ## The last day an order of the day was finished, and how many days in a row.
 var daily := {"day":0,"streak":0}
 ## Best number of drops and best tip in one rush, today and ever.
@@ -37,6 +39,8 @@ var best_chain := 0
 var finished := false
 var podium := 0
 var save_problem := ""
+var _revision := 0
+var _keep_backup := false
 var path := FILE
 var depot: Garage
 
@@ -46,8 +50,24 @@ func _init(garage: Garage, location := FILE) -> void:
 
 func read() -> void:
     if path.is_empty(): return
-    if _load(path): return
+    if _load(path):
+        save_problem=""
+        _keep_backup=false
+        return
+    # If the app closed between the two renames, the new garage is still
+    # waiting beside the backup. Only a fully marked file may take its place.
+    if not FileAccess.file_exists(path) and _load(path+".write",true):
+        # Reclaim the primary name before another save reuses .write.
+        var from:=ProjectSettings.globalize_path(path+".write")
+        var to:=ProjectSettings.globalize_path(path)
+        _keep_backup=true
+        if DirAccess.rename_absolute(from,to)!=OK:
+            save_problem = "Recovered the latest save. Check the save folder."
+            return
+        save_problem = "Recovered the latest save."
+        return
     if _load(path+".previous"):
+        _keep_backup=true
         save_problem = "Recovered the previous save."
         return
     if FileAccess.file_exists(path):
@@ -74,11 +94,16 @@ func _valid_times(values) -> bool:
 
 ## Verify the progress block before touching any live fields. ConfigFile
 ## accepts files truncated between keys, so a good version alone isn't enough.
-func _load(location: String) -> bool:
+func _load(location: String, pending:=false) -> bool:
     if not FileAccess.file_exists(location): return false
     var cfg := ConfigFile.new()
     if cfg.load(location) != OK: return false
     if cfg.get_value("valley","version",0) != VERSION: return false
+    # Saves made before the two markers remain readable. For later saves,
+    # require the last section even if the file ends at a valid key boundary.
+    var revision=cfg.get_value("valley","revision",0)
+    if pending or cfg.has_section_key("valley","revision"):
+        if not revision is int or revision<1 or cfg.get_value("end","revision",0)!=revision:return false
     for section in ["coins","owned","prizes","scores"]:
         if not cfg.has_section_key("valley",section):return false
     var saved_coins=cfg.get_value("valley","coins")
@@ -90,6 +115,7 @@ func _load(location: String) -> bool:
     for id in data:
         if not id is int or not _valid_score(data[id]):return false
     if not (cfg.get_value("garage","truck",null) is int):return false
+    _revision=revision
     scores=data
     coins=maxi(saved_coins,0)
     prefs=DEFAULTS.duplicate()
@@ -161,24 +187,27 @@ func _load(location: String) -> bool:
 func save() -> bool:
     if path.is_empty(): return true
     var cfg := ConfigFile.new()
-    var saved := {"version":VERSION,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
+    var revision:=1 if _revision>=2147483647 else _revision+1
+    var saved := {"version":VERSION,"revision":revision,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
         "km":km,"scores":scores,"pace":pace,"photos":photos,"wildlife":safari.seen,"podium":podium,"chain":best_chain,
         "missions":missions.saved(),"daily":daily,"rush":rush}
     for key in saved: cfg.set_value("valley",key,saved[key])
     for key in prefs: cfg.set_value("options",key,prefs[key])
     for key in build: cfg.set_value("garage",key,build[key])
     cfg.set_value("options","keys",keys)
+    cfg.set_value("end","revision",revision)
     var tmp := path+".write"
     var backup := path+".previous"
     var checked := ConfigFile.new()
-    if cfg.save(tmp)!=OK or checked.load(tmp)!=OK or checked.get_value("valley","coins",-1) != coins:
+    if (cfg.save(tmp)!=OK or checked.load(tmp)!=OK or checked.get_value("valley","coins",-1)!=coins
+            or checked.get_value("valley","revision",0)!=revision or checked.get_value("end","revision",0)!=revision):
         save_problem = "Couldn’t save. Check free space and folder permissions."
         return false
     var dir := DirAccess.open(path.get_base_dir())
     if dir == null:
         save_problem = "Couldn’t find the save folder."
         return false
-    if FileAccess.file_exists(path) and not save_problem.begins_with("Recovered"):
+    if FileAccess.file_exists(path) and not _keep_backup:
         if FileAccess.file_exists(backup): dir.remove(backup)
         if dir.rename(path,backup) != OK:
             save_problem = "Couldn’t update the save backup."
@@ -186,6 +215,8 @@ func save() -> bool:
     if dir.rename(tmp,path) != OK:
         save_problem = "Couldn’t replace the save."
         return false
+    _keep_backup=false
+    _revision=revision
     save_problem = ""
     return true
 
@@ -216,14 +247,39 @@ static func rush_order(day := today()) -> int:
 func rush_today() -> int:
     return rush.today if rush.day==today() else 0
 
+func count_goal(key:String,amount:=1) -> String:
+    var words:=missions.count(key,amount)
+    if words:
+        goal_fees+=Missions.FEE
+        coins+=Missions.FEE
+    return words
+
+## Seal the result, goals, rank and pay in the same save. The handoff and
+## receipt can be skipped, or interrupted by suspending the app at the door.
+## Price the tip before promotion. A new multiplier starts with the next job.
+func _settle(pay:Dictionary, delivered:=false, perfect:=false, tip:=0) -> Dictionary:
+    var earlier:=goal_fees
+    if delivered:count_goal("home")
+    if perfect:count_goal("perfect")
+    if tip>0:count_goal("tip",tip)
+    pay.goal_bonus=goal_fees
+    pay.goal_at_finish=goal_fees>earlier
+    pay.rank_bonus=missions.promote() if missions.cleared() else 0
+    coins+=int(pay.rank_bonus)
+    goal_fees=0
+    save()
+    return pay
+
+func record_spill() -> Dictionary:
+    return _settle({"cash":0})
+
 ## A rush always ends with a spill, so the pay is for how far it got.
 func record_rush(drops: int, tip: int) -> Dictionary:
     var beaten: bool = drops>rush.best
     var pay := roundi(tip*missions.multiplier()*.5)
     coins += pay
     rush = {"day":today(),"today":maxi(rush_today(),drops),"best":maxi(rush.best,drops),"tip":maxi(rush.tip,tip)}
-    save()
-    return {"cash":pay,"beaten":beaten}
+    return _settle({"cash":pay,"beaten":beaten},false,false,tip)
 
 func medals(key: int) -> int:
     return int(scores.get(key,{}).get("stars",0))
@@ -322,5 +378,5 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key==55: finished=true
     if key < 1000 or key >= 3000:
         selected = next_order(key)
-    save()
-    return {"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
+    var pay:={"cash":reward,"old_tip":int(old.get("tip",0)),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
+    return _settle(pay,true,gold==3,int(result.get("tip",0)))

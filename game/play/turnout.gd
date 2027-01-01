@@ -145,6 +145,16 @@ func inside(p:Vector3,radius:float) ->bool:
 func nearby(s:float) ->bool:
     return ready and allowed and not responding and station-s>=-LATE and station-s<EARLY
 
+func reset(town) -> void:
+    if responding and crew:
+        var row:=town.citizens.record(crew) as Dictionary
+        Motion.pose(crew,row,"Shoulder_L",.0)
+        Motion.pose(crew,row,"Elbow_L",.0)
+        crew.position.y=.015
+    reaction=-1.
+    responding=false
+    score=0
+
 func credit(s:float,t:float)->bool:
     if not nearby(s):return false
     reaction=t

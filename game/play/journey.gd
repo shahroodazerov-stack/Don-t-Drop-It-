@@ -81,13 +81,18 @@ var drop_from:=Transform3D()
 var path:=PackedFloat32Array()
 var comparison:=PackedFloat32Array()
 var split:=INF
+var rival_progress:=-1. ## -1 when there is no visible best to race
 var best_progress:=.0
 var passed_stamp:=-1
 var training:=false
 var camera_home:=Transform3D()
 var look_at_home:=Vector3.ZERO
 var aperture:=.0
-var snapshot_mode:=0
+# The spill camera is still moving when the shutter can open. Preserve its
+# starting point independently of the frame the player wants to photograph.
+var photo_return:=Transform3D()
+var photo_target:=Vector3.ZERO
+var photo_fov:=0.
 var _impact:=.0
 var _key:=""
 var _curtain:=.0
@@ -98,7 +103,6 @@ var _next_notice:=.0
 var _assisted:=false
 var _drove:=false
 var _skipping:=false
-var _rig_update:=false
 var _hold_clock:=.0
 var _wind:=.0
 ## Time runs slower while the load is about to go. Real seconds in, game speed out.
@@ -106,7 +110,7 @@ const SLIDE:=.55
 var tempo:=1.
 var _freeze:=.0
 var _sliding:=.0
-var _before:=[]
+var _before:=preload("res://play/ride_sample.gd").new()
 
 func pace(dt:float) -> void:
     var goal:=1.
@@ -130,6 +134,27 @@ func _attach(item:Node3D) -> Node3D:
     add_child(item)
     return item
 
+## Reuse the built terrain, village and sky on an immediate rematch. The
+## outgoing journey still owns everything that can be picked up, broken
+## or driven. It will disappear before this journey enters the tree.
+func take_scenery(last) -> void:
+    if last.ready_stage<5:return
+    route=last.route
+    for stamp in route.stamps:stamp.picked=false
+    sky=last.sky
+    earth=last.earth
+    houses=last.houses
+    for node:Node3D in [sky,earth,houses]:node.reparent(self,false)
+    _reset_scenery()
+
+func _reset_scenery() -> void:
+    earth.turnout.reset(houses)
+    houses.crowd.reset()
+    houses.overhead.reset()
+    if houses.banner:houses.banner.show()
+    houses.last_tick=-5.
+    houses.guest_time=.0
+
 func ticket(who:Profile,order:Dictionary,parts:Dictionary,sound:Mixer=null) -> void:
     name="Delivery"
     profile=who
@@ -141,16 +166,21 @@ func ticket(who:Profile,order:Dictionary,parts:Dictionary,sound:Mixer=null) -> v
     old_time=float(profile.scores.get(int(job.key),{}).get("time",INF))
     _key=str(job.key)+"-"+str(parts.truck)+"-"+str(parts.trailer)
     var record=profile.pace.get(_key,[])
-    if record is PackedFloat32Array: comparison=record
+    if not rush and record is PackedFloat32Array:comparison=record
     path.append(.0)
 
 func prepare() -> bool:
     var depot:=profile.depot
     match ready_stage:
         0:
-            route=Course.new(depot.db,job,spec)
-            sky=_attach(Weather.new())
-            sky.install(job.zone,job.night,job.rain,detail)
+            if not route:
+                route=Course.new(depot.db,job,spec)
+                sky=_attach(Weather.new())
+                sky.install(job.zone,job.night,job.rain,detail)
+            # The last sample is at the door, often less than 3 m past the
+            # previous one. Ignore records left by a longer or shorter course.
+            if comparison.size()!=ceili(route.distance/SAMPLE_STEP)+1:
+                comparison=PackedFloat32Array()
             rig=_attach(Rig.new())
             if not rig.build(depot,spec,job.cargo,true):
                 push_error("Could not prepare truck for order "+str(job.key))
@@ -182,10 +212,11 @@ func prepare() -> bool:
                 push_error("Missing stop on order "+str(job.key))
                 return false
             end.visible=not end.blocks_road() and not end.occludes_chase()
-            effects=_attach(Effects.new())
-            effects.install(d,rig,camera,detail)
             contact=_attach(Contact.new())
             contact.install(rig,route)
+            contact.sun_shadows=sky.sun.shadow_enabled
+            effects=_attach(Effects.new())
+            effects.install(d,rig,camera,detail)
             if d.twist:
                 twist=_attach(TwistView.new())
                 twist.install(d,rig,earth,effects,mixer)
@@ -195,7 +226,7 @@ func prepare() -> bool:
             if houses.springs:audio.waterfall=houses.springs[0].station
             start.sample(.0)
             if start.length()>0.:pickup_time=start.length()
-            # Draw the road once behind the loading card, so the drive starts with it prepared.
+            # Stage actors, camera and scenery before the first visible frame.
             camera.chase(d,rig,0.,false,true)
             sky.tick(.01)
             houses.tick(.01,d.frame.origin)
@@ -203,6 +234,8 @@ func prepare() -> bool:
             contact.place(d.s)
             _change(LOADING)
     ready_stage+=1
+    if ready_stage==1 and earth:ready_stage=2
+    if ready_stage==3 and houses:ready_stage=4
     return true
 
 ## The loading card is about to go.
@@ -214,6 +247,7 @@ func options() -> void:
     camera.mode=int(profile.prefs.camera)
     camera.comfort=float(profile.prefs.shake)
     sky.configure(profile.prefs.graphics)
+    if contact:contact.sun_shadows=sky.sun.shadow_enabled
     sky.env.fog_enabled=profile.prefs.mist
     if d and phase<PARK and not training:d.steering_assist=profile.prefs.assist
 
@@ -241,7 +275,7 @@ func _launch() -> void:
     tempo=1.
     _freeze=.0
     _sliding=.0
-    _before.clear()
+    _before.active=false
     camera.snap=true
     started=false
     reverse=false
@@ -266,11 +300,11 @@ func rescue() -> void:
         crash.restore()
         crash.free()
     d.rescue()
+    rig.reset_motion()
     _impact=.0
     effects.reset()
     road.reset()
     houses.crowd.reset()
-    _rig_update=true
     _launch()
     _events()
 
@@ -279,16 +313,17 @@ func again() -> void:
     if not twist or phase not in [RECOVER,SPILL,DRIVING]:return
     twist.reset()
     d.again()
-    rig.scared=.0
+    rig.reset_motion()
     effects.reset()
     road.reset()
-    houses.crowd.reset()
+    _reset_scenery()
     passed_stamp=-1
     best_progress=.0
+    split=INF
+    rival_progress=-1.
     path=PackedFloat32Array([.0])
     progress=.0
     _impact=.0
-    _rig_update=true
     _launch()
     _events()
 
@@ -367,21 +402,23 @@ func _arrive() -> void:
 func toggle_photo() -> void:
     if photo:
         photo=false
-        camera.set_shot(camera_home.origin,look_at_home,aperture)
-        camera.transform=camera_home
-        camera.snap=true
+        camera.set_shot(photo_return.origin,photo_target,photo_fov)
+        camera.transform=photo_return
         return
     if phase not in [DRIVING,RECOVER,PAID,LOADING,HANDOFF]: return
     photo=true
-    camera_home=camera.transform
-    look_at_home=camera.target
-    aperture=camera.fov
+    photo_return=camera.transform
+    photo_target=camera.target
+    photo_fov=camera.fov
     var focus:=rig.position+Vector3.UP*rig.height*.48
-    if phase==PAID or phase==HANDOFF: focus=end.focus()
-    if phase==PAID and launch:focus=end.final_pad.focus
-    if phase==LOADING: focus=start.focus()
-    if phase==RECOVER: focus=crash.focus()
-    camera.swivel(focus,camera.position)
+    var lens:=41.
+    if phase in [LOADING,HANDOFF,PAID]:
+        # Removing the receipt should centre the group from this same
+        # vantage point, including the wide shot inside the wedding tent.
+        focus=station.subject if station else camera.target
+        lens=camera.fov
+    elif phase==RECOVER:focus=twist.focus if twist else crash.focus()
+    camera.swivel(focus,camera.position,lens)
     camera.orbit(Vector2.ZERO,0.)
 
 func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbrake:=false,back:=false) -> void:
@@ -407,9 +444,8 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 if gas<.05 and brake<.1 and not horn: return
                 started=true
             reverse=back or (spec.assist==179 and d.v<-.4)
-            _before=[d.s,d.x,d.trip,d.frame]
+            _before.record(d)
             d.tick(dt,gas,brake,stick,grip,horn,handbrake)
-            _rig_update=true
             progress=d.progress()
             _trace()
             _events()
@@ -427,7 +463,7 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 start.free()
         SPILL:
             if _sliding>.0:
-                _before=[d.s,d.x,d.trip,d.frame]
+                _before.record(d)
                 d.slide(dt)
                 _sliding-=dt
                 if twist:
@@ -468,13 +504,27 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
                 effects.celebrate(pilot.global_position+Vector3(sin(angle)*1.55,1.64,cos(angle)*1.55),.46,14)
                 if mixer and _spark_stage%2:mixer.varied(&"confetti",-12.,.11)
 
+## Invert the recorded split times to show where the previous best would
+## be now. A stationary or reversing truck still has a moving rival.
+static func pace_at(times:PackedFloat32Array,seconds_elapsed:float,distance:float) -> float:
+    if times.size()<2 or distance<=0.:return -1.
+    if seconds_elapsed<=times[0]:return 0.
+    if seconds_elapsed>=times[-1]:return 1.
+    var next:=mini(times.size()-1,times.bsearch(seconds_elapsed,false))
+    var a:=(next-1)*SAMPLE_STEP
+    var b:=minf(distance,next*SAMPLE_STEP)
+    var fraction:=inverse_lerp(times[next-1],times[next],seconds_elapsed)
+    return clampf(lerpf(a,b,fraction)/distance,0.,1.)
+
 func _trace() -> void:
+    if rush:return
     var along:=clampf(d.s-route.start,0.,route.distance)
     if along>best_progress:
         while along>=SAMPLE_STEP*path.size() and SAMPLE_STEP*path.size()<route.distance:
             path.append(d.time)
         best_progress=along
     if not comparison.is_empty():
+        rival_progress=pace_at(comparison,d.time,route.distance) if profile.prefs.ghost else -1.
         var index:=mini(comparison.size()-2,int(along/SAMPLE_STEP))
         if index<0: return
         var span:=route.distance-index*SAMPLE_STEP if index==comparison.size()-2 else SAMPLE_STEP
@@ -558,15 +608,12 @@ func _events() -> void:
                 effects.spark(d.frame*Vector3(0,rig.height*.66,rig.rear+.29),7)
     d.requests.clear()
 
-func _update_rig() -> void:
-    rig.transform=d.frame
-    rig.roll(d.trip,d.steering*2.35,d.time,d.bounce,d.pitch,d.lean,d.tractor_angle,d.trailer_pitch)
-    rig.brake(d.braking)
-    var cargo:=d.load_state
-    _flourish(1.)
-    rig.pose(cargo.sway,cargo.wave,d.time,cargo.risk,cargo.holding)
+func _update_rig(alpha:=1.) -> void:
+    _before.draw(rig,d,alpha)
+    if twist and d.twist.kind=="fuse" and d.twist.melt>.6 and is_instance_valid(rig.cargo) and rig.is_ancestor_of(rig.cargo):
+        # Apply once to a freshly posed load, preserving its lean and hop.
+        rig.cargo.position+=Vector3(sin(rig.elapsed*67.),0.,cos(rig.elapsed*83.))*.02*d.twist.melt
     rig.metal(d.world.metal)
-    _rig_update=false
 
 func _flourish(amount:float) -> void:
     var l:=d.load_state
@@ -626,20 +673,30 @@ func _failure_view() -> void:
 ## between the previous tick and the latest one.
 func present(dt:float,alpha:=1.) -> void:
     if phase==OFF or photo: return
-    var exact:=[d.s,d.x,d.trip,d.frame]
-    if alpha<1. and _before and (phase==DRIVING or _sliding>.0) and absf(_before[0]-d.s)<1.:
-        d.s=lerpf(_before[0],d.s,alpha)
-        d.x=lerpf(_before[1],d.x,alpha)
-        d.trip=lerpf(_before[2],d.trip,alpha)
-        d.frame=(_before[3] as Transform3D).interpolate_with(d.frame,alpha)
-        _rig_update=true
-    _draw(dt)
-    d.s=exact[0]
-    d.x=exact[1]
-    d.trip=exact[2]
-    d.frame=exact[3]
+    if not _before.active or not (phase==DRIVING or _sliding>.0):
+        _draw(dt)
+        return
+    # The camera, wheels and roadside effects share one interpolated root.
+    # Snap for teleports and refresh even when a full tick follows a fraction.
+    if alpha>=1. or absf(_before.s-d.s)>=1.:
+        _draw(dt)
+        return
+    var s:=d.s
+    var x:=d.x
+    var trip:=d.trip
+    var frame:=d.frame
+    alpha=maxf(alpha,.0)
+    d.s=lerpf(_before.s,s,alpha)
+    d.x=lerpf(_before.x,x,alpha)
+    d.trip=lerpf(_before.trip,trip,alpha)
+    d.frame=_before.frame.interpolate_with(frame,alpha)
+    _draw(dt,alpha)
+    d.s=s
+    d.x=x
+    d.trip=trip
+    d.frame=frame
 
-func _draw(dt:float) -> void:
+func _draw(dt:float,alpha:=1.) -> void:
     _impact=move_toward(_impact,.0,dt*1.6)
     sky.tick(day)
     houses.tick(day,rig.position,d.wind)
@@ -654,8 +711,8 @@ func _draw(dt:float) -> void:
             _station_view(start if pickup else end,seconds/(pickup_time if pickup else drop_time))
             camera.position.y+=_impact*camera.comfort*sin(64.*seconds)*.16
         DRIVING:
-            if _rig_update or not started: _update_rig()
-            road.step(dt,d.time)
+            _update_rig(alpha)
+            road.step(dt,rig.elapsed)
             for evt in road.events:
                 audio.event(evt[0],evt[1])
                 event_sent.emit(evt[0],evt[1])
@@ -664,7 +721,7 @@ func _draw(dt:float) -> void:
             camera.chase(d,rig,dt,reverse)
         SPILL,RECOVER:
             if _sliding>.0:
-                _update_rig()
+                _update_rig(alpha)
                 camera.chase(d,rig,dt)
             elif twist:_aftermath()
             else:_failure_view()
@@ -695,7 +752,11 @@ func _draw(dt:float) -> void:
             houses.crowd.roar=false
             if mixer:mixer.varied(&"cheer",-15.,.12)
     if twist:twist.draw(dt,phase==DRIVING)
-    rig.animate(dt,d.load_state.risk if phase==DRIVING else (1. if phase in [SPILL,RECOVER] else 0.),d)
+    var alarm:=1. if phase in [SPILL,RECOVER] else .0
+    if phase==DRIVING:alarm=lerpf(_before.risk,d.load_state.risk,alpha)
+    elif phase==LOADING and start.porter:alarm=start.porter.stumble
+    elif phase==HANDOFF and end.porter:alarm=end.porter.stumble
+    rig.animate(dt,alarm,d)
     if is_instance_valid(crash):crash.animate(dt)
     if rig.courier and is_instance_valid(rig.courier.actor):
         # One courier. Never in the cab and on foot at once.
@@ -705,7 +766,7 @@ func _draw(dt:float) -> void:
     # On a long truck the reward is filmed from behind the finish banner.
     if houses.banner:houses.banner.visible=not (phase==PAID or phase==HANDOFF and (end.toss or seconds>=Dock.Porter.CUT))
     houses.scenery.focus(camera.position)
-    contact.place(d.s,d.lift,not job.night)
+    contact.place(d.s,lerpf(_before.lift,d.lift,alpha),not job.night)
     effects.tick(dt)
 
 func veil() -> float:

@@ -2,6 +2,7 @@
 ## arrives is a star. Losing one never stops the run, losing the last one does.
 ## Belongs to the simulation: no scene nodes and no input polling.
 extends RefCounted
+const Customers := preload("res://play/customers.gd")
 ## goal and how are read before the first metre. lost is said as each one goes.
 const TEXT := {
     "cake":{"goal":"Get the wedding cake to the party","how":"Cake leaning? Steer the same way",
@@ -68,14 +69,18 @@ const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],6:["glass"],8:["bear"],9
 ## Jobs that borrow a rule but not its words.
 const OWN := {
     1:{"goal":"Don't spill the milk","how":"Every pothole spills some. Weave between them",
-        "lost":["There goes a pint!","The cats are following us!","No use crying over it"],
-        "said":["","Black coffee it is, then.","Enough for porridge.","Full to the brim."]},
+        "lost":["There goes a pint!","The cats are following us!","No use crying over it"]},
     6:{"goal":"Bring the cello with all four strings","how":"Every pothole costs a string. Weave between them",
-        "lost":["There goes the A!","That was the G!","Four strings, none of them attached"],
-        "said":["","A very short concert.","We'll skip the high part.","In tune. How?"]}}
+        "lost":["There goes the A!","That was the G!","Four strings, none of them attached"]},
+    55:{"goal":"Keep the rocket cool to the pad","how":"Run the front wheels through the blue pools",
+        "lost":["First fuse gone!","One fuse left!","Launch scrubbed!"]}}
 const PESTS := [1023,1033,1061,1025,1049,1058,1035]
 const FULL := 3
 const LANE := 1.6 ## how far from the middle a ring, a bale or the shade can sit
+const POOL_RADIUS := .95
+## Glass Sheets. The line around the first hole leads to the ramp.
+## Two on the left, two on the right, then a switch at the last bend.
+const GLASS_SHEETS := [1.2,-.7,-.9,1.1,1.1,-.9]
 const FLIGHT := 1.35 ## seconds a fish is in the air
 const CATCH := Vector2(.92,2.4) ## how near the tank must be, across and along
 const SHADE := Vector2(1.42,4.2)
@@ -90,18 +95,25 @@ const PAD := .95
 ## can go wrong while it burns.
 const BOOST_TIME := 3.6
 const EASE := .8 ## the last part of it slows down again
-var d
+## Drive owns these rules. A strong link back would retain the whole route,
+## its encounters and its coins after every trip to the garage.
+var _driver:WeakRef
+var d:
+    get:return _driver.get_ref()
 var kind := ""
 var left := FULL
 var tip := 0.
 var best_s := 0. ## furthest point of any attempt, for the flag
 var tries := 0
 var leaps: Array[float] = []
+var next_leap := 0
 var leap := {}
 var hay: Array[Dictionary] = []
+var wide_fuse := false
 var goose := -INF
 var full := 0. ## the goose is busy with what she took
 var fright := 0.
+const HORN_COOLDOWN := 7.
 var honk_wait := 0.
 var melt := 0.
 var cloud := Vector2.ZERO ## distance along, offset across
@@ -141,13 +153,15 @@ var laps := 0
 var gentle := 1. ## the level of the first drop
 var top := 0. ## and its top speed
 var slide := 0.
+const SHORT := .65 ## seconds until straightening up earns a kick
 const LONG := 1.2 ## seconds of sliding for the big kick
 var shave := 0.
 var rng := RandomNumberGenerator.new()
 
 func _init(drive) -> void:
-    d=drive
+    _driver=weakref(drive)
     kind=d.job.twist
+    wide_fuse=kind=="fuse" and d.route.wide
     level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
     gentle=level
     top=d.speed_limit
@@ -173,22 +187,42 @@ func _init(drive) -> void:
         var side:=1. if rng.randf()<.5 else -1.
         while a<b+10.:
             if not (kind=="glass" and absf(d.route.bend(a))>.035 or d.route.is_bridge(a) or d.route.road(a).id in d.Course.TUNNELS):
-                hay.append({"s":a,"x":side*rng.randf_range(.75 if kind=="fuse" else .4,1.)*LANE,"hit":false})
+                var x:=_pool_lane(hay.size()) if wide_fuse else side*rng.randf_range(.75 if kind=="fuse" else .4,1.)*LANE
+                # Keep the seeded distances and leave a line through each hairpin.
+                if d.job.key==1257 and hay.size()<GLASS_SHEETS.size():x=GLASS_SHEETS[hay.size()]
+                hay.append({"s":a,"x":x,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
     _trampolines()
     _coins()
     reset()
 
+## On the launch road the driver learns four pairs, then four quick
+## lane changes. Bring the first pair within reach of the centre line.
+func _pool_lane(i:int) -> float:
+    var left:=i%4<2 if i%12<8 else i%2==0
+    var lane:=1.5 if i<2 else (2.25 if i<10 else 2.55)
+    return -lane if left else lane
+
 ## One big jump every so often, on straight road with nothing else going on.
 func _trampolines() -> void:
     if kind in ["bear","fish"] or d.route.wide or d.tune.articulated or int(d.setup.trailer)>0 or d.setup.truck in [13,24]:return
-    var a:float=d.route.start+62.
+    # Research Rover shares the road with two passing cars. Launch
+    # after each encounter so drivers can see and clear the other lane.
+    var rover:bool=d.job.key==1351
+    var a:float=d.route.start+(96. if rover else 62.)
     while a<d.route.finish-45.:
-        if _open_road(a-6.,a+20.):
+        if _open_road(a-6.,a+20.) and _approach(a):
             pads.append({"s":a,"x":LANE*.55*(1. if pads.size()%2 else -1.),"hit":false})
-            a+=85.
+            a+=105. if rover else 85.
         else:a+=3.
+
+## Give a fast truck room to land after a steep crest. Otherwise it
+## sails right over the board even when the driver is on its line.
+func _approach(s:float) -> bool:
+    for i in 5:
+        if d.route.grade(s-i*3.)<-.32:return false
+    return true
 
 func _open_road(from:float,to:float) -> bool:
     for stop in d.route.stops:
@@ -219,6 +253,7 @@ func _line(at:float) -> float:
 func _aim(mark:Dictionary) -> float:
     # Around a pothole, not through it.
     if kind=="glass":return mark.x-(1. if mark.x>0. else -1.)*(d.width*.5+.7)
+    if wide_fuse:return mark.x
     return clampf(mark.x,-LANE,LANE)
 
 func _coins() -> void:
@@ -237,7 +272,7 @@ func _coins() -> void:
             var up:=0.
             if over and s>over.s:
                 var t:float=(s-over.s)/12.
-                up=maxf(0.,LAUNCH*t-7.6*t*t)
+                up=maxf(0.,LAUNCH*t-.5*d.GRAVITY*t*t)
             if _blocked(s,x):break
             row.append({"s":s,"x":x,"up":up,"line":lines.size(),"hit":false})
         if row.size()>4:
@@ -265,6 +300,8 @@ func reset() -> void:
     fuel=0
     charged=false
     wanted=false
+    pressed=false
+    at_stake=0.
     kick=0.
     finale=0
     spilled.clear()
@@ -298,6 +335,7 @@ func _restock() -> void:
         coin.hit=false
         lines[coin.line]+=1
     next_coin=0
+    next_leap=0
     streak=0
 
 ## Over the line and straight back to the first metre, a little faster every time.
@@ -330,6 +368,8 @@ static func rule(job:Dictionary) -> Array:
 
 ## Every line a job can say. Maple, the goose and the cake have their own.
 static func words(job:Dictionary,key:String):
+    if key=="said" and Customers.REPLIES.has(job.key):
+        return Customers.REPLIES[job.key]
     var own:bool=job.cargo in {"cake":[210],"bear":[1021],"fish":[303],"eggs":[264],"piano":[230],"ice":[337]}.get(job.twist,[])
     if OWN.has(int(job.key)):return OWN[int(job.key)][key]
     if own:return TEXT[job.twist][key]
@@ -370,6 +410,10 @@ func bank(times:=1) -> void:
 
 ## The pile is all over the road, and some of it can be caught again.
 func _spill(lost:int) -> void:
+    # A crash or a drop kills the charge. No kick on the rebound.
+    d.sliding=0.
+    slide=0.
+    kick=0.
     _unchain()
     spilled.clear()
     if lost<SPILL:return
@@ -427,12 +471,16 @@ func push() -> float:
     if kind=="bear" and d.throttle<.1:return .7 # a loaded truck rolls well
     return 1.45*level if kind=="piano" else 0.
 
+## Start behind the load even on a long trailer. Leave enough room
+## to see the animal coming and to use the horn before it reaches us.
+func _chase_lead() -> float:
+    return maxf(13.,10.-d.tail)
+
 func horn() -> void:
-    if kind!="eggs" or honk_wait>0.:return
-    honk_wait=7.
-    if d.s-goose<16.:
-        fright=.9
-        d.emit("shoo")
+    if kind!="eggs" or honk_wait>0. or full>0. or d.s-goose>=_chase_lead()+3.:return
+    honk_wait=HORN_COOLDOWN
+    fright=.9
+    d.emit("shoo")
 
 func step(dt:float) -> void:
     var l=d.load_state
@@ -476,14 +524,12 @@ func _bounce() -> void:
         if pad.hit or d.s<pad.s-.3:continue
         pad.hit=true
         if absf(d.x-pad.x)>PAD+d.width*.25 or d.v<4. or d.airborne:continue
-        d.airborne=true
-        d.air_time=0.
-        d.zrate+=LAUNCH
-        d.pitch_rate+=.5
+        d.launch(LAUNCH,pad.x)
         d.emit("ramp",pad)
 
 func _collect() -> void:
-    var reach:float=d.width*.5+(1.7 if boost>0. else .2)
+    var half:float=d.axles.z+.5 if wide_fuse else d.width*.5
+    var reach:float=half+(1.7 if boost>0. else .2)
     while next_coin<coins.size():
         var coin:=coins[next_coin]
         if coin.s>d.s+.8:return
@@ -541,7 +587,6 @@ func _boost(dt:float) -> void:
     if not wanted or not leap.is_empty():return
     for g in d.world.gates:
         if not g.passed and g.value<.99 and g.s>d.s and g.s<d.s+85.:return
-    if d.route.finish-d.s<25.:return
     charged=false
     wanted=false
     fuel=0
@@ -555,13 +600,17 @@ func _tricks(dt:float) -> void:
     if not d.airborne:chain_left-=dt
     if chain and chain_left<=0.:bank()
     kick=maxf(0.,kick-dt)
-    if absf(d.drift)>.17 and not d.airborne:slide+=dt
+    if d.sliding and not d.airborne:
+        var before:=slide
+        slide+=dt
+        if before<SHORT and slide>=SHORT:d.emit("slide_ready",1)
+        if before<LONG and slide>=LONG:d.emit("slide_ready",2)
     else:
         # Straightening up lets the wound-up wheels go.
-        if slide>.65 and d.v>5.:
-            var long:=slide>LONG
+        if slide>=SHORT and d.slide_exit and not d.airborne:
+            var long:=slide>=LONG
             kick=.6 if long else .3
-            pay(6. if long else 2.5,"Long slide" if long else "Nice slide")
+            pay(7. if long else 3.,"Long slide" if long else "Nice slide")
             d.emit("kick",2 if long else 1)
         slide=0.
     var edge:float=d.route.width(d.s)-absf(d.x)-d.width*.5
@@ -593,21 +642,28 @@ func _bear(l,dt:float) -> void:
     else:l.heat=maxf(0.,l.heat-dt*.2)
 
 func _fish(dt:float) -> void:
+    # Advance each marker once, including those passed under a boost.
+    # On a bend the route distance can differ from speed times the step.
+    var crossed:=false
+    while next_leap<leaps.size() and d.s>=leaps[next_leap]:
+        next_leap+=1
+        crossed=true
     if leap.is_empty():
-        if leaps.is_empty() or boost>0.:return
-        for i in leaps.size():
-            # Each spot fires once, on the tick that crosses it.
-            if d.s>=leaps[i] and d.s-d.v*dt<leaps[i] and d.v>1.:
-                var way:=-1. if d.x>.35 else (1. if d.x< -.35 else (1. if rng.randf()>.5 else -1.))
-                var land:float=clampf(d.x+way*rng.randf_range(1.35,1.9),-LANE,LANE)
-                leap={"who":left-1,"s0":d.s,"x0":d.x,"s":d.s+maxf(d.v,5.)*FLIGHT,"x":land,"t":0.}
-                d.emit("leap",leap)
+        if not crossed or boost>0. or d.v<=1.:return
+        var way:=-1. if d.x>.35 else (1. if d.x< -.35 else (1. if rng.randf()>.5 else -1.))
+        var land:float=clampf(d.x+way*rng.randf_range(1.35,1.9),-LANE,LANE)
+        leap={"who":left-1,"s0":d.s,"x0":d.x,"s":d.s+maxf(d.v,5.)*FLIGHT,"x":land,"t":0.}
+        d.emit("leap",leap)
         return
     leap.t+=dt
+    # At the rim for the last two simulation ticks. A fish touching
+    # the tank then still lands inside as the truck steers away.
+    if leap.t>=FLIGHT-.04 and absf(d.x-leap.x)<CATCH.x and absf(d.s-leap.s)<CATCH.y:
+        leap.rim=true
     if leap.t<FLIGHT:return
     var was:=leap
     leap={}
-    if absf(d.x-was.x)<CATCH.x and absf(d.s-was.s)<CATCH.y:
+    if was.get("rim",false):
         pay(5.,"Caught!")
         d.emit("catch",was)
     else:
@@ -621,13 +677,20 @@ func _eggs(dt:float) -> void:
     honk_wait=maxf(0.,honk_wait-dt)
     if goose==-INF:
         if d.s>d.route.start+16.:
-            goose=d.s-13.
+            goose=d.s-_chase_lead()
             d.emit("goose")
         return
     var gap:float=d.s+d.tail-goose
     # Faster the longer it goes on, and never far enough behind to forget.
     var pace:float=14.1+2.5*d.progress()+.3*maxf(0.,gap-7.)
-    pace*=level
+    # A tractor needs a chance to get away between honks.
+    pace*=level*clampf(top/17.,.73,1.)
+    # Match Training's speed limiter without rewarding a slow driver.
+    # Use the original top speed so Rush still gets harder on every lap.
+    if d.steering_assist==d.TRAINING:pace*=clampf(d.assisted_speed()/top,.84,1.)
+    # At top speed the animal sprints too. Keep the gain below
+    # one so accelerating still helps. Boost leaves it behind.
+    if boost<=0.:pace+=clampf(.95*(d.v-16.),0.,3.4)
     if full>0.:pace=5.
     if fright>0.:pace=5.
     goose+=pace*dt
@@ -656,14 +719,32 @@ func _piano() -> void:
             drop("knock")
             return
 
-## The spots on the road that the nose has just reached. Each one counts once.
-func _reached(reach:float) -> Dictionary:
+## The HUD and the marker over the road point to the same target.
+## A missed bale can still be clipped by the back of the truck.
+func next_spot() -> Dictionary:
     for spot in hay:
-        if spot.hit or d.s+d.nose<spot.s:continue
-        spot.hit=true
-        spot["on"]=absf(d.x-spot.x)<d.width*.5+reach and not d.airborne
+        if spot.hit or kind=="piano" and spot.s<d.s+d.nose:continue
         return spot
     return {}
+
+func spot_gap(spot:Dictionary) -> float:
+    var front:float=d.axles.x*cos(d.yaw+d.drift) if wide_fuse else d.nose
+    return spot.s-(d.s+front)
+
+func spot_offset(spot:Dictionary) -> float:
+    # The wings overhang the lane. Only the front tyres throw up water.
+    var x:float=d.x
+    if wide_fuse:x+=d.axles.x*sin(d.yaw+d.drift)
+    return spot.x-x
+
+## A puddle or a pothole counts once, even when the driver misses it.
+func _reached(reach:float) -> Dictionary:
+    var spot:=next_spot()
+    if not spot or spot_gap(spot)>0.:return {}
+    spot.hit=true
+    var half:float=d.axles.z+POOL_RADIUS if wide_fuse else d.width*.5+reach
+    spot["on"]=absf(spot_offset(spot))<half and not d.airborne
+    return spot
 
 func _fuse(dt:float) -> void:
     # It is lit in sight of the first puddle, so nobody loses one before they can do anything.

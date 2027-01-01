@@ -185,14 +185,23 @@ func test_one(id:int) -> void:
         expect(buildings>0,"empty town")
         print("Town ",id," buildings ",buildings)
     if full:
-        for tick in 172:
+        # The cake porter takes longer than a normal pickup. Run the actual
+        # sequence to completion instead of assuming the generic duration.
+        sim.reveal()
+        var frames:=ceili(sim.pickup_time/dt)
+        for tick in frames+1:
+            if sim.phase!=Journey.LOADING:break
             sim.advance(dt)
             if tick%3==0:sim.present(3.*dt)
-            if tick==85:await capture("pickup")
+            if tick==frames/2:await capture("pickup")
     else:sim.skip()
     sim.present(dt)
     expect(sim.phase==Journey.DRIVING and sim.rig.cargo==item,"Single cargo aboard")
     expect(not sim.started and d.time==0.,"Clock idle")
+    # KEEP_HEIGHT gives the same normalized vertical framing on phone and tablet.
+    var hitch:=sim.camera.to_local(d.frame*Vector3(0.,.2,sim.rig.rear))
+    var bottom:=.5+hitch.y/(2.*hitch.z*tan(deg_to_rad(sim.camera.fov*.5)))
+    expect(hitch.z<0. and bottom<.95,"Hitch clears the home indicator (%.3f)"%bottom)
     var marks:=[.15,.54,.84,.968] if not args.has("short") else [.275]
     var safe:=false
     var step:=0
@@ -296,7 +305,8 @@ func test_one(id:int) -> void:
         expect(false,"Interrupted %.0f/%.0f %s"%[d.s,d.target,d.load_state.broken])
         sim.free()
         return
-    for tick in (480 if sim.end.porter else 285):
+    var handoff:=maxf(Journey.DROP_TIME,sim.end.length())
+    for tick in ceili((Journey.ROLLOUT+handoff+1.5)/dt):
         sim.advance(dt)
         if tick%4==0:sim.present(dt*4.)
         if full and tick==124: await capture("transfer")
@@ -304,7 +314,7 @@ func test_one(id:int) -> void:
     if "crew" in args and crew.id:
         expect(crew.score==(crew.TIP if honked else 0),"horn payout")
         expect(not crew.credit(crew.station,sim.day),"cannot farm tips")
-        expect(sim.stats.greeting==crew.score and prefs.coins==before_cash+int(sim.earnings.cash),"payment includes tip")
+        expect(sim.stats.greeting==crew.score and prefs.coins==before_cash+int(sim.earnings.cash)+int(sim.earnings.goal_bonus)+int(sim.earnings.rank_bonus),"payment includes tip")
     expect(sim.end.item==item and not sim.rig.cargo and sim.end.is_ancestor_of(item),"Delivered original item")
     expect(sim.camera.transform.is_finite(),"Camera transform")
     expect(prefs.scores.has(id) and prefs.scores[id].runs==1,"Payment once")

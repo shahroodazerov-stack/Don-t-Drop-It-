@@ -26,6 +26,10 @@ TOURS = ["1,0,9,19,30,33", "1,3000,3003,16,26,41,55", "0,0,24,43", "2,0,12,37,47
 def squeeze(lists):
     """Most paragraphs are the same in every program, so a source is a list of [first one, count]."""
     parts, sources, programs = {}, {}, {}
+    if len(lists) != len(TOURS) or any(not 0 < p["title"] <= len(p["pairs"]) for p in lists):
+        raise ValueError("Incomplete shader tour")
+    opening = lists[0]
+    title = len({tuple(pair) for pair in opening["pairs"][:opening["title"]]})
     first = 0
     for pairs, tour in zip(lists, TOURS):
         for pair in pairs["pairs"]:
@@ -42,7 +46,8 @@ def squeeze(lists):
             else:
                 runs.append([at, 1])
         table.append(runs)
-    return {"attributes": lists[0]["attributes"], "first": first, "parts": list(parts), "sources": table, "programs": list(programs)}
+    return {"attributes": opening["attributes"], "title": title, "first": first,
+            "parts": list(parts), "sources": table, "programs": list(programs)}
 
 
 def main(godot):
@@ -60,7 +65,7 @@ def main(godot):
         seen = subprocess.run(["node", ROOT / "authoring/web/tour.cjs", site, os.environ.get("CHROMIUM", ""), *TOURS], check=True, stdout=subprocess.PIPE)
     result = squeeze(json.loads(seen.stdout))
     (ROOT / "authoring/web/shaders.json").write_text(json.dumps(result, separators=(",", ":")) + "\n")
-    print(len(result["programs"]), "programs")
+    print(result["title"], "at the title,", result["first"], "at standard detail,", len(result["programs"]), "total programs")
 
 
 if __name__ == "__main__":

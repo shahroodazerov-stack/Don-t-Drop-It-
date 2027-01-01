@@ -4,6 +4,7 @@
 extends RefCounted
 const Course:=preload("res://play/course.gd")
 const Library:=preload("res://inspection/library.gd")
+const Weather:=preload("res://play/weather.gd")
 const Machines:=preload("res://inspection/hazards.gd")
 const RUG:=preload("res://play/rug.gdshader")
 const Handmade:=preload("res://inspection/handmade.gd")
@@ -34,7 +35,7 @@ const SETS:=[
         ["Camp kitchen",[1497,96],[448,434,455,986,452]],
         ["Rope works",[1218,1223],[124,143,102,100]],
     ],[
-        ["Boatyard",[186,1249,158],[961,1248,960,962]],
+        ["Boatyard",[186,158,960,962],[961,1249,1248]],
         ["Seafront balconies",[607,606,616],[610,614,608]],
         ["Chandlery",[965,969],[39,36,449,433,156]],
         ["Puncture club",[1450,1499],[1444,1445,1446,1447]],
@@ -82,6 +83,7 @@ const SETS:=[
 ]
 ## Scenes that move, and how fast.
 const TURNS:=.11
+const SLOPE:=4.4
 
 class Patch:
     var title:=""
@@ -92,10 +94,12 @@ class Patch:
     var frame:=Basis.IDENTITY ## x along the road as the driver reads it, z towards the road
     var half:=Vector2.ZERO
     var flat:=0.
+    var pool:MeshInstance3D
 
 var patches:Array[Patch]=[]
 var machines:Machines
 var moving:Array[Node3D]=[]
+var floats:Array[Dictionary]=[]
 
 static func item(entry) -> Dictionary:
     return {"id":int(entry[0]),"turn":int(entry[1]),"size":float(entry[2]) if entry.size()>2 else 1.} if entry is Array else {"id":int(entry),"turn":0,"size":1.}
@@ -137,6 +141,15 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
     var key:=int(r.job.key)
     var list:Array=SETS[zone]
     var start:=key%8 if key<56 else key*5+int(r.job.cargo)
+    if key==0:
+        # The first bend runs between the nursery and its flower stall.
+        # Party music and a picnic under the flags lead up to the reception.
+        list=[
+            ["Rose nursery",[770,760,771,760,770],[765,787,928,787,765]],
+            ["Flower stall",[760,760],[934,930,934]],
+            list[1],list[2],
+            ["Garden party",[[1011,0,.85]],[933,1014,937]]
+        ]
     for n in list.size():
         if patches.size()>=5:break
         var patch:=_set_out(r.db,list[(start+n)%list.size()])
@@ -144,6 +157,7 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
 
 func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
     var want:float=[.30,.56,.80,.17,.68][patches.size()]
+    if r.job.key==0:want=[.14,.17,.70,.77,.87][patches.size()]
     var best:=INF
     var reach:=Vector2(patch.half.x,patch.half.y).length()
     var s:=r.start+26.+patch.half.x
@@ -194,11 +208,18 @@ func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
     patch.flat=patch.center.y-.10
     return true
 
-func level(p:Vector3,d:float,y:float,span:float) -> float:
+func overlapping(center:Vector2,radius:float) -> Array[Patch]:
+    var near:Array[Patch]=[]
     for patch in patches:
+        var reach:=radius+(patch.half+Vector2.ONE*SLOPE).length()
+        if center.distance_to(Vector2(patch.center.x,patch.center.z))<=reach:near.append(patch)
+    return near
+
+func level(p:Vector3,d:float,y:float,span:float,sites:Array[Patch]) -> float:
+    for patch in sites:
         var off:=p-patch.center
         var edge:=maxf(absf(off.dot(patch.frame.x))-patch.half.x,absf(off.dot(patch.frame.z))-patch.half.y)
-        if edge<4.4:y=lerpf(y,patch.flat,(1.-smoothstep(.5,4.4,edge))*smoothstep(2.96*span,3.72*span,d))
+        if edge<SLOPE:y=lerpf(y,patch.flat,(1.-smoothstep(.5,SLOPE,edge))*smoothstep(2.96*span,3.72*span,d))
     return y
 
 func inside(p:Vector3,radius:float) -> bool:
@@ -213,7 +234,14 @@ func install(town) -> void:
     for patch in patches:
         var mat:=ShaderMaterial.new()
         mat.shader=RUG
-        mat.set_shader_parameter("dye",Color(DYES[(int(town.job.key)+patches.find(patch)*2)%DYES.size()]))
+        town.ground_shade.layers.append(mat)
+        var slot:=patches.find(patch)
+        var dye:String=DYES[(int(town.job.key)+slot*2)%DYES.size()]
+        if town.job.key==0:dye=["74965e","a9946a","769556","b98863","a7b35d"][slot]
+        if patch.title in ["Boatyard","Lily pond"]:
+            dye="648889" if patch.title=="Lily pond" else "af8052"
+            _pool(town,patch)
+        mat.set_shader_parameter("dye",Color(dye))
         mat.set_shader_parameter("felt",Handmade.shade("felt"))
         mat.set_shader_parameter("extent",patch.half)
         var slab:=MeshInstance3D.new()
@@ -228,6 +256,28 @@ func install(town) -> void:
         for n in 2:
             for it in patch.rows[n]:_stand(town,patch,it,n)
 
+# The lantern buoys, the skiff and the water lilies sit at their
+# waterlines. Keep the shore equipment on the dry side of the slip.
+func _pool(town,patch:Patch) -> void:
+    var depth:=2.*patch.half.y-1.1
+    var center:=.0
+    if patch.title=="Boatyard":
+        var back:=patch.half.y
+        for it in patch.rows[1]:back=minf(back,float(it.z)-it.depth*.5)
+        depth=patch.half.y-back-.23
+        center=patch.half.y-.44-depth*.5
+    var floor_mesh:=PlaneMesh.new()
+    floor_mesh.size=Vector2(patch.half.x*2.-1.1,depth)
+    floor_mesh.subdivide_depth=ceili(depth)
+    floor_mesh.material=town.valley.sky.stream
+    var pool:=MeshInstance3D.new()
+    pool.mesh=floor_mesh
+    pool.transform=Transform3D(patch.frame,patch.center+patch.frame*Vector3(.0,.058,center))
+    pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    pool.visibility_range_end=150.
+    town.add_child(pool)
+    patch.pool=pool
+
 func _stand(town,patch:Patch,it:Dictionary,row:int) -> void:
     var entry:Dictionary=town.db.assets[it.id]
     var size:=Library.vector(entry.size)
@@ -237,10 +287,26 @@ func _stand(town,patch:Patch,it:Dictionary,row:int) -> void:
     var turn:=Basis(Vector3.UP,it.turn*PI*.5+lean).scaled_local(Vector3.ONE*it.size)
     # Flat things lie propped up to be seen, and roofs stand on the ground they hang over.
     var low:=float(entry.minimum[1])
-    var lift:float=(-low*it.size if low<-.12 and it.id not in [400,704,720,1218,1220,1266] else 0.)
+    var lift:float=(-low*it.size if (low>0. or low<-.12) and it.id not in [400,704,720,1218,1220,1266] else 0.)
+    var afloat:=patch.pool!=null and int(it.id) in [961,1248,1249,855,856,858]
+    if afloat:lift=.048
     var node:Node3D=town._single(it.id,patch.center+patch.frame*(Vector3(it.x,lift+.01,it.z)-turn*middle),patch.frame*turn,118. if row==0 else 96.)
+    var seat:=patch.center+patch.frame*Vector3(it.x,0.,it.z)
+    town.ground_shade.oval(seat,patch.frame*turn,Vector2(size.x,size.z)*.71+Vector2.ONE*.28,.91)
     if node and machines.bind(node,it.id):moving.append(node)
+    if node and afloat:
+        var roll:=.014 if it.id<900 else .034 if it.id==1249 else .084
+        floats.append({"body":node,"rest":node.transform,"phase":it.x*.87,"roll":roll,"surface":patch.pool})
 
 func tick(seconds:float,eye:Vector3) -> void:
     for node in moving:
         if eye.distance_squared_to(node.position)<4900.:machines.cycle(node,fposmod(seconds*TURNS,1.))
+    for item in floats:
+        var rest:Transform3D=item.rest
+        if eye.distance_squared_to(rest.origin)>67.*67.:continue
+        var surface:MeshInstance3D=item.surface
+        var wave:=Weather.stream_level(surface,rest.origin,seconds)
+        rest.origin.y=surface.position.y+wave.x
+        rest.basis=Basis(surface.basis.x,-atan(wave.y))*rest.basis
+        rest.basis*=Basis(Vector3.BACK,item.roll*cos(seconds*1.54+item.phase))
+        item.body.transform=rest

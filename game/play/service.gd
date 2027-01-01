@@ -4,6 +4,10 @@ extends Node3D
 const Rig:=preload("res://play/rig.gd")
 const Motion:=preload("res://inspection/motion.gd")
 const Assets:=preload("res://play/assets.gd")
+const Contact:=preload("res://play/contact.gd")
+const PART_CENTER:=Vector2(.822,.353)
+var stand:Node3D
+var plate:MeshInstance3D
 var wheel:Node3D
 var jack:Node3D
 var pointer:Node3D
@@ -21,6 +25,8 @@ var stage:=1.
 func reset() -> void:
     if is_instance_valid(wheel):wheel.show()
     wheel=null
+    if stand:stand.hide()
+    if plate:plate.hide()
     if is_instance_valid(jack):jack.free()
     if is_instance_valid(pointer):pointer.free()
     jack=null
@@ -107,7 +113,7 @@ func bolt() -> void:
     attached=true
     stage=.0
 
-func tick(dt:float,camera:Camera3D,dragged:bool,comfort:float) -> void:
+func tick(dt:float,camera:Camera3D,dragged:bool,comfort:float,need_jack:=false) -> void:
     if not is_instance_valid(pointer):return
     age+=dt
     if attached:stage=minf(1.,stage+dt*2.83)
@@ -115,10 +121,12 @@ func tick(dt:float,camera:Camera3D,dragged:bool,comfort:float) -> void:
         reset()
         return
     pointer.visible=not dragged
-    if not pointer.visible:return
     var ease:=smoothstep(.06,.91,stage)
     var rect:=get_viewport().get_visible_rect()
-    var screen:=rect.size*Vector2(.822,.353)
+    var screen:=rect.size*PART_CENTER
+    _support(need_jack)
+    _display(camera,screen)
+    if not pointer.visible:return
     var look:=camera.project_position(screen,2.33)
     var source:=mount()
     var scale_factor:=(2.*tan(deg_to_rad(camera.fov)*.5)*2.33)*(.298 if kind=="spring" else .212)/radius
@@ -141,3 +149,74 @@ func tick(dt:float,camera:Camera3D,dragged:bool,comfort:float) -> void:
             var max_pos:=float(entry.range[1])
             Motion.pose(part,row,motion,comfort*lerpf(min_pos,max_pos,phase))
         else:Motion.pose(part,row,motion,age*117.*comfort)
+
+## A wheel-off spring inspection needs a floor jack if the platform
+## cannot take this truck. Align its saddle with the actual axle.
+func _support(needed:bool) -> void:
+    if not needed or not is_instance_valid(jack):
+        if stand:stand.hide()
+        return
+    if not stand:
+        stand=db.instance(440)
+        add_child(stand)
+        Motion.pose(stand,db.assets[440],"Handle",-38.)
+        var shadow:=Contact.footprint(Vector2(.87,1.63),.48)
+        shadow.position.y=.012
+        stand.add_child(shadow)
+    var across:=jack.global_basis.x
+    var outward:=across.slide(Vector3.UP).normalized()
+    var target:=jack.global_position-across*.21-Vector3.UP*(.058*across.length())
+    var saddle:=Assets.vector(db.assets[440].anchors.Pad)
+    var scale_by:=maxf(.22,target.y/saddle.y)
+    var axes:=Basis.looking_at(outward).scaled(Vector3.ONE*scale_by)
+    stand.global_transform=Transform3D(axes,target-axes*saddle)
+    stand.show()
+
+static func display_radius(key:String) -> float:
+    return .174 if key=="spring" else .151
+
+## A quiet enamel backplate separates small working parts from the
+## workshop behind them. It sits just behind the spinning model in 3D.
+func _display(camera:Camera3D,screen:Vector2) -> void:
+    if not pointer.visible or attached:
+        if plate:plate.hide()
+        return
+    if not plate:
+        plate=MeshInstance3D.new()
+        plate.name="Backplate"
+        plate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        plate.mesh=_enamel()
+        add_child(plate)
+    var depth:=3.24
+    var radius0:=2.*depth*tan(deg_to_rad(camera.fov)*.5)*display_radius(kind)
+    var center:=camera.project_position(screen,depth)
+    plate.global_transform=Transform3D(camera.global_basis.scaled(Vector3.ONE*radius0),center)
+    plate.show()
+
+func _enamel() -> ArrayMesh:
+    var paint:=StandardMaterial3D.new()
+    paint.vertex_color_use_as_albedo=true
+    paint.vertex_color_is_srgb=true
+    paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    paint.cull_mode=BaseMaterial3D.CULL_DISABLED
+    var st:=SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    st.set_material(paint)
+    var rims:=[.0,.89,.914,.968,1.]
+    var hues:=[Color("f6ebce"),Color("d29a5e"),Color("fff9df"),Color("203244")]
+    for i in 72:
+        var a:=Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/72.)
+        var b:=Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/72.)
+        for n in hues.size():
+            var left:Vector3=a*rims[n+1]
+            var right:Vector3=b*rims[n+1]
+            var inner:Vector3=a*rims[n]
+            st.set_color(hues[n])
+            st.add_vertex(inner)
+            st.add_vertex(left)
+            st.add_vertex(right)
+            if n:
+                st.add_vertex(inner)
+                st.add_vertex(right)
+                st.add_vertex(b*rims[n])
+    return st.commit()

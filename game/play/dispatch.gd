@@ -83,7 +83,7 @@ const PINNED := [
     [322,24,1321,1105,3,"Chain reaction","The core reacts to every bump. Use the quiet strips between the induction coils.","core"],
     [356,22,1322,1104,3,"Up in the air","There’s a balloon hanging off the rig. Turn into the gusts to keep the wheels planted.","balloon"],
     [349,3,1323,1104,3,"Stitch in time","The airship needs a patch. Don’t let those silk bolts catch the wind by the hangar.","silk"],
-    [386,13,1317,1106,3,"Special delivery","The last rocket stage is yours. Brake for the barriers and steer round the service tugs. We’ll hold the countdown.","launch"]
+    [386,13,1317,1106,3,"Special delivery","The last rocket stage is yours. Cooling pools come in pairs, then singles. We’ll hold the countdown.","launch"]
 ]
 ## One idea each. [load, vehicle, receiver, resident, district, title, note, road, rule]
 const SPECIALS := [

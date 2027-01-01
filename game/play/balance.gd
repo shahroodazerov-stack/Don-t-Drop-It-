@@ -75,7 +75,12 @@ func _init(order: Dictionary, stats: Dictionary, par: float, ease: int) -> void:
     deadline = par*1.66 + 9.
     next_wobble = 7.4
 
-func restart() -> void:
+func restart(fresh_trip:=false) -> void:
+    if fresh_trip:
+        timer = 0.
+        saves = 0
+        tilt_peak = 0.
+        scraped = false
     sway = Vector2.ZERO
     wave = Vector2.ZERO
     spin = Vector2.ZERO
@@ -88,10 +93,13 @@ func restart() -> void:
     bell = 0.
     broken = ""
     lost = false
-    last_event = timer
+    last_event = -5. if fresh_trip else timer
     steady = .0
     excess = .0
     shiver = 0.
+    hush = 0.
+    polarity = 0.
+    splash_timer = 0.
     last_peak = 0.
     holding = false
     strain = 0.
@@ -103,7 +111,9 @@ func restart() -> void:
     hop_rate = 0.
     squash = 0.
     squash_rate = 0.
-    next_wobble = timer+7.
+    helm = 0.
+    thump = 0.
+    next_wobble = 7.4 if fresh_trip else timer+7.
     events.clear()
 
 func emit(key: String, strength:=1.) -> void:

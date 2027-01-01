@@ -15,14 +15,21 @@ var kerb:=0. ## how far from the road's middle the truck reaches
 var tail:=0. ## a loading machine does the lifting, the courier guides it in past here
 var arm:=0. ## from the middle of the load to its forward face
 var light:=true ## one person could plausibly carry this
+var launch:=false
 
 func _init(stop:Node3D,key:int,customer:=true,zone:=0) -> void:
     hero=Actor.make("courier",3)
     stop.add_child(hero)
+    hero.on_foot()
     if not customer:return
     var local:Array=Crowd.LOCALS[clampi(zone,0,6)]
-    host=Actor.make(["gran",str(local[key%local.size()]),"guest",str(local[(key+3)%local.size()])][key%4],key%17+7)
+    var name0:String=["gran",str(local[key%local.size()]),"guest",str(local[(key+3)%local.size()])][key%4]
+    # At the pad, an engineer takes the stage. The pilot is already
+    # standing at the launch console in the same shot.
+    launch=key==55
+    host=Actor.make("1105" if launch else name0,key%17+7)
     stop.add_child(host)
+    host.on_foot()
 
 func _ground(x:float) -> float:
     return deck.y*smoothstep(deck.x*side+span.x*.5+.45,deck.x*side+span.x*.5+.05,x*side)
@@ -63,8 +70,8 @@ func pose(load:Vector3,height:float,q:float,till:float,joy:int) -> void:
         hero.reach(tag,palm+Vector3(.3 if tag=="_R" else -.3,0.,0.),held)
     var back:=Vector3(deck.x-side*span.x*.22,deck.y,deck.z-span.z*.5+ROOM*.45)
     host.position=back
-    var toward:=(load-back) if till<=0. else Vector3(side*.72,0.,-.72)
-    host.rotation.y=lerp_angle(host.rotation.y,atan2(toward.x,toward.z),1. if till<=0. else .12)
+    var toward:=load-back
+    host.rotation.y=lerp_angle(atan2(toward.x,toward.z),atan2(side,-1.),smoothstep(.0,.48,till))
     if till>.12:
         host.play(["clap","cheer","flag"][joy-1] if till<4. else ("clap" if joy>2 and till<7. else "sway"),.2)
         host.mood="Cheer" if till<4. else "Happy"

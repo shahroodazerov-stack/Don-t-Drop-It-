@@ -5,19 +5,47 @@ const Pack = {
 	parts: new Map(), // part number -> Uint8Array, oldest first
 	// Parts held in memory: 96 MB on a phone, 384 MB on a computer.
 	keep: matchMedia('(pointer: coarse)').matches ? 192 : 768,
-	ahead: 128, // parts to download before the player gets to them
+	// Leave room for active scenes. On a phone, never pull another 64 MiB
+	// while the player is still reading the title.
+	ahead: navigator.connection?.saveData ? 8 : matchMedia('(pointer: coarse)').matches ? 48 : 96,
+	active: 0,
 	reached: 0,
 	asked: 0,
 
 	url: (i) => `pack/${Pack.index.parts[i]}.bin`,
 
+	expected(i) {
+		const { bytes, size } = Pack.index;
+		return Math.max(0, Math.min(bytes, size - i * bytes));
+	},
+
 	async open(preloader) {
-		const shaders = new Promise((started) => Shaders.open(started));
-		Pack.index = await (await fetch('pack.json', { cache: 'no-cache' })).json();
-		const { first, bytes, size } = Pack.index;
+		// Compilation is an optimisation. Never make startup depend on a
+		// driver or a proxy finishing the optional list of graphics programs.
+		const shaders = new Promise((resolve) => {
+			const timeout = setTimeout(resolve, 4000);
+			Shaders.open(() => { clearTimeout(timeout); resolve(); });
+		});
+		const manifest = await fetch('pack.json', { cache: 'no-cache' });
+		if (!manifest.ok) throw new Error('Could not load the delivery routes.');
+		Pack.index = await manifest.json();
+		const { first, bytes, size, career, parts } = Pack.index;
+		if (![first, bytes, size, career].every(Number.isSafeInteger) || first <= 0 || bytes <= 0 ||
+				!Array.isArray(parts) || parts.length !== Math.ceil(size / bytes) || first > career || career > parts.length) {
+			throw new Error('Could not read the delivery routes.');
+		}
 		await Promise.all(Array.from({ length: first }, async (_, i) => {
-			const part = await preloader.loadPromise(Pack.url(i), Math.min(bytes, size - i * bytes), true);
-			Pack.parts.set(i, new Uint8Array(await part.arrayBuffer()));
+			const expected = Pack.expected(i);
+			// Let Godot track all the bytes. It retries HTTP errors, but a
+			// short 200 response still needs one fresh request.
+			for (let attempt = 0; attempt < 2; attempt++) {
+				const data = new Uint8Array(await preloader.loadPromise(Pack.url(i), expected));
+				if (data.length === expected) {
+					Pack.parts.set(i, data);
+					return;
+				}
+			}
+			throw new Error('The download stopped early.');
 		}));
 		await shaders;
 	},
@@ -28,28 +56,32 @@ const Pack = {
 		node.usedBytes = Pack.index.size;
 		Pack.asked = Pack.index.first;
 		Shaders.playing = true;
-		for (let lane = 0; lane < 4; lane++) Pack.follow();
+		document.addEventListener('visibilitychange', Pack.follow);
+		Pack.follow();
 		node.stream_ops = { llseek: node.stream_ops.llseek, read: Pack.read };
 	},
 
-	// Keep downloading the career a little ahead of the furthest part read so far.
-	async follow() {
-		for (;;) {
-			const i = Pack.asked;
-			if (i >= Pack.index.career) return;
-			if (i > Math.max(Pack.reached, Pack.index.first) + Pack.ahead) {
-				await new Promise((done) => setTimeout(done, 500));
-				continue;
-			}
-			Pack.asked++;
+	// Start work when play advances or the tab comes back. A menu left in
+	// the background needs no timer and starts no new downloads.
+	follow() {
+		const until = Math.min(Pack.index.career, Math.max(Pack.reached, Pack.index.first) + Pack.ahead);
+		while (!document.hidden && Pack.asked < until && Pack.active < 4) {
+			const i = Pack.asked++;
 			if (Pack.parts.has(i)) continue;
-			try {
-				const reply = await fetch(Pack.url(i));
-				if (reply.ok) Pack.store(i, new Uint8Array(await reply.arrayBuffer()));
-			} catch (error) {
-				// The game asks again when it needs this part.
-				await new Promise((done) => setTimeout(done, 2000));
-			}
+			Pack.active++;
+			Pack.prefetch(i);
+		}
+	},
+
+	async prefetch(i) {
+		try {
+			const reply = await fetch(Pack.url(i));
+			if (reply.ok) Pack.store(i, new Uint8Array(await reply.arrayBuffer()));
+		} catch {
+			// A foreground read can try again when the connection recovers.
+		} finally {
+			Pack.active--;
+			Pack.follow();
 		}
 	},
 
@@ -60,6 +92,7 @@ const Pack = {
 			const at = position + done;
 			const part = Pack.part(Math.floor(at / bytes));
 			const piece = part.subarray(at % bytes, (at % bytes) + count - done);
+			if (!piece.length) throw new Error('Incomplete game data.');
 			buffer.set(piece, offset + done);
 			done += piece.length;
 		}
@@ -67,14 +100,22 @@ const Pack = {
 	},
 
 	part(i) {
-		if (i < Pack.index.career) Pack.reached = Math.max(Pack.reached, i);
 		const data = Pack.parts.get(i) || Pack.fetchNow(i);
 		if (i >= Pack.index.first) Pack.store(i, data);
+		// Serve the read before starting the next batch. A jump ahead
+		// must not enqueue another transfer of this very part.
+		if (i < Pack.index.career && i > Pack.reached) {
+			Pack.reached = i;
+			Pack.follow();
+		}
 		return data;
 	},
 
 	// The part used longest ago makes room. The garage always stays.
 	store(i, data) {
+		// A partial response is not a usable cache entry. Otherwise a later
+		// read past its last byte would keep trying the same offset forever.
+		if (!data.length || data.length !== Pack.expected(i)) return;
 		Pack.parts.delete(i);
 		Pack.parts.set(i, data);
 		if (Pack.parts.size <= Pack.index.first + Pack.keep) return;
@@ -88,7 +129,7 @@ const Pack = {
 
 	// Godot reads files synchronously, so this has to as well.
 	fetchNow(i) {
-		const expected = Math.min(Pack.index.bytes, Pack.index.size - i * Pack.index.bytes);
+		const expected = Pack.expected(i);
 		for (let attempt = 0; attempt < 4; attempt++) {
 			try {
 				const request = new XMLHttpRequest();
@@ -105,11 +146,7 @@ const Pack = {
 				console.warn(error);
 			}
 		}
-		const note = document.createElement('div');
-		note.setAttribute('role', 'alert');
-		note.style.cssText = 'position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#23585c;color:#fff;font:20px sans-serif;text-align:center';
-		note.textContent = 'The connection dropped. Reload the page to carry on. Your progress is saved.';
-		document.body.append(note);
+		Opening.showError('The connection dropped. Reconnect, then reload the game.');
 		throw new Error(`Could not download game part ${i}`);
 	},
 };

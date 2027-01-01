@@ -12,19 +12,26 @@ const Books:=["Vehicles","Garage parts","Cargo","Workshop","Buildings","Roads & 
     "Trees & plants","Street props","Animals","People & outfits","Traffic","Machinery",
     "Landmarks","Keepsakes","Damage & debris","Loading bays"]
 const Chapters:=["The hilltop wedding","The sleeping forest","The harbour run","The high passes",
-    "The salvage route","Friday in the city","A piece of the sky","One idea each. Three things to keep."]
+    "The salvage route","Friday in the city","A piece of the sky","Keep all three for a perfect run"]
+## The landscape page is 820 units tall. A 320-point phone still gets
+## a 44-point hit area wherever its neighbours leave room.
+const MIN_TARGET:=114.
 const THEMES:=["Saffron","Warm white","Blueberry"]
 var focus:=""
 var hover:=""
 var down:=""
 var point:=Vector2(-1000.,-1000.)
 var via_keys:=false
+var by_finger:=false
 var buttons:={}
 var paths:={}
 var hint:=""
 var age:=.0
 var view:=""
 var visible_page:=""
+var leaf_index:=-1
+var leaf_side:=.0
+var leaf_time:=.0
 var press_at:=Vector2.ZERO
 var active_overlays:=0
 var action_tip:=""
@@ -40,6 +47,7 @@ var receipts:=[]
 var elapsed:=.0
 
 func new_sheet(key:String,primary:="") -> void:
+    if key!=view:visible_page=""
     age=.0
     view=key
     if via_keys:focus=primary
@@ -53,6 +61,24 @@ func new_sheet(key:String,primary:="") -> void:
     touch_pad.clear()
     queue_redraw()
 
+## A new batch of stamps slides a short way onto the page. The arrows,
+## tabs and search stay put. No movement if the player has turned it off.
+func _leaf(index:int,count:int) -> Vector2:
+    if visible_page!=view:
+        visible_page=view
+        leaf_index=index
+        leaf_side=.0
+    elif index!=leaf_index:
+        var delta:=index-leaf_index
+        leaf_index=index
+        leaf_side=signf(delta)
+        if absi(delta)>count*.5:leaf_side=-leaf_side
+        leaf_time=tm
+    var t:=(tm-leaf_time)*5.5
+    if not leaf_side or t>=1. or count<2 or host.typing:return Vector2.ZERO
+    var ease:=pow(1.-t,3.)-.15*sin(t*PI)
+    return Vector2(leaf_side*ease,-sin(t*PI)*.21)*float(host.profile.prefs.shake)
+
 func step_ui(dt:float) -> void:
     tm+=dt
     age+=dt
@@ -61,7 +87,6 @@ func step_ui(dt:float) -> void:
         if receipts[i].time>receipts[i].length:receipts.remove_at(i)
     if via_keys and not focus and buttons:
         focus=wants if buttons.has(wants) else buttons.keys()[0]
-    queue_redraw()
 
 func focus_item(id:String) -> void:
     focus=id
@@ -72,13 +97,33 @@ func focus_item(id:String) -> void:
 
 func target_at(pos:Vector2) -> String:
     var result:=""
+    var outside:=""
+    var best:=INF
+    var touch:bool=host and host.touch()
     for tag:String in buttons:
         var rect:Rect2=buttons[tag]
-        if rect.has_point(pos):result=tag
-    return result
+        if rect.has_point(pos):
+            result=tag
+        elif touch and minf(rect.size.x,rect.size.y)<MIN_TARGET:
+            # Fill only unused space around a small button. A direct tap
+            # always wins, even if its neighbour's extra hit area reaches it.
+            var off:=(pos-rect.get_center()).abs()
+            var reach:=rect.size.max(Vector2.ONE*MIN_TARGET)*.5
+            if off.x>=reach.x or off.y>=reach.y:continue
+            var gap:=pos.distance_squared_to(pos.clamp(rect.position,rect.end))
+            if gap<best:
+                best=gap
+                outside=tag
+    if result:return result
+    if outside:return outside
+    # Preserve a real button for directional navigation while any empty
+    # patch of road, including the last pedal position, can start a retry.
+    if view=="crash" and "again" in buttons and whole().has_point(pos):return "again"
+    return ""
 
 func pointer(p:Vector2) -> void:
     point=p
+    by_finger=host.touch_owner>=0
     via_keys=false
     var new_tag:=target_at(p)
     if new_tag and new_tag!=hover and view!="drive" and view!="photo":
@@ -130,7 +175,9 @@ func navigate(axis:Vector2,tab:=false) -> void:
     host.mix.varied(&"tick",-16.,.043,.071)
 
 func hot(tag:String) -> bool:
-    return tag!="" and (focus==tag if via_keys else hover==tag)
+    if not tag:return false
+    if via_keys:return focus==tag
+    return hover==tag and (not by_finger or down==tag)
 
 func register(tag:String,area:Rect2,tip:="") -> bool:
     if not clickable or tag.is_empty():return false
@@ -141,24 +188,24 @@ func register(tag:String,area:Rect2,tip:="") -> bool:
 
 func selected(r:Rect2,radius:=20.,active:=true) -> void:
     if not active:return
-    var roundness:=radius+6.
-    soft(r.grow(7.),roundness,Color("743c26"))
-    soft(r.grow(5.5),roundness-1.,IVORY)
-    soft(r.grow(3.9),roundness-2.,SUN)
+    soft(r.grow(8.),radius+8.,TARMAC)
+    soft(r.grow(6.),radius+6.,BUTTER)
 
 func chip(tag:String,p:Vector2,dim:Vector2,t:String,icon:="",fill:=FOAM,ink:=COCOA,sz:=26,tip:="",r:=20.,fav:=false) -> void:
     var box:=Rect2(p-.5*dim,dim)
     var lit:=register(tag,box.grow(2.),tip)
     var pushed:=down==tag and tag!=""
-    var rise:=4. if pushed else (-2.43 if lit else 0.)
+    var rise:=4. if pushed else (-2. if lit else 0.)
     p.y+=rise
     box.position.y+=rise
-    if fav or lit:selected(box,r)
-    var face:=fill.lightened(.12 if lit else .0)
-    var edge:=NUT if fill==PAGE or fill==FOAM else fill.darkened(.294)
-    if ink==IVORY and host.profile.prefs.contrast:face=face.darkened(.198)
-    board(box,r,face,edge,1.8 if pushed else 4.3,not pushed)
-    var extra:=.0 if icon=="" else minf(dim.y*.69,41.)
+    if fill in [SUN,YOLK]:fill=BUTTER
+    if ink==COCOA:ink=TARMAC
+    var face:=fill.lightened(.17 if lit else .0)
+    var edge:=Color("d46229") if fill==BUTTER else (CRUST if fill in [PAGE,FOAM] else fill.darkened(.36))
+    if ink==IVORY and host.profile.prefs.contrast:face=face.darkened(.22)
+    if fav:edge=GOLD
+    enamel(box,r,face,edge,5.-rise,3.3,lit or fav)
+    var extra:=.0 if icon=="" else minf(dim.y*.68,42.)
     var max_len:=maxf(.0,dim.x-extra-21.)
     if t:
         var length:=minf(max_len,measure(t,sz))
@@ -170,22 +217,24 @@ func chip(tag:String,p:Vector2,dim:Vector2,t:String,icon:="",fill:=FOAM,ink:=COC
 func round_button(tag:String,p:Vector2,icon:String,tip:="",radius:=30.,fill:=FOAM,ink:=COCOA,marked:=false) -> void:
     var rect:=Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2.)
     var lit:=register(tag,rect.grow(4.),tip)
-    p.y+=3. if down==tag else (-1.9 if lit else .0)
-    if lit or marked:
-        dot(p,radius+6.,COCOA)
-        dot(p,radius+4.,SUN)
-    board(Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2.),radius,fill.lightened(.12 if lit else .0),NUT if fill==FOAM else fill.darkened(.32),3.)
+    var rise:=3. if down==tag else (-2. if lit else .0)
+    if ink==COCOA:ink=TARMAC
+    if fill in [SUN,YOLK]:fill=BUTTER
+    var side:=CRUST if fill==FOAM else fill.darkened(.37)
+    rect.position.y+=rise
+    p.y+=rise
+    enamel(rect,radius,fill.lightened(.17 if lit else .0),side,4.-rise,3.,lit or marked)
     if icon:symbol(icon,p,radius*.58,ink,fill)
 
 func cash(p:Vector2,pay:int,width:=145.) -> void:
-    var area:=Rect2(p,Vector2(width,49.))
-    board(area,23.,FOAM,CRUST,4.)
-    coin(p+Vector2(24.,24.),21.)
-    text_at(number(pay),p+Vector2(width*.5+18.,23.),31,COCOA,.5,width-63.)
+    var area:=Rect2(p,Vector2(width,51.))
+    soft(area,26.,TARMAC)
+    coin(p+Vector2(23.,25.),23.)
+    text_at(number(pay),p+Vector2(width*.5+18.,24.),32,IVORY,.5,width-60.)
 
 func badge(p:Vector2,caption:String,glyph:="",width:=139.,hue:=STEEL,face:=FOAM,size:=22) -> void:
     var area:=Rect2(p-Vector2(width*.5,20.),Vector2(width,40.))
-    felt(area,13.,hue)
+    soft(area,13.,hue)
     var pad:=.0
     if glyph:
         pad=25.
@@ -200,16 +249,11 @@ func bar(rect:Rect2,f:float,hue:Color,base:=Color("713b2b"),rim:=PAGE) -> void:
     rect.size.x*=clampf(f,.0,1.)
     if rect.size.x<1.:return
     soft(rect,height*.5,hue)
-    # A length of twisted cord.
-    var twist:=PackedVector2Array()
-    var x:=rect.position.x+height*.6
-    while x<rect.end.x-height*.5:
-        twist.append(Vector2(x-height*.2,rect.end.y-1.5))
-        twist.append(Vector2(x+height*.2,rect.position.y+1.5))
-        x+=maxf(5.,height*.55)
-    if twist:draw_multiline(twist,trim(hue.darkened(.4),.6),1.6,true)
+    if rect.size.x>height and height>13.:
+        var shine:=Rect2(rect.position+Vector2(height*.4,1.5),Vector2(rect.size.x-height*.8,2.4))
+        soft(shine,1.2,trim(FOAM,.55))
 
-func back(t:="Back",p:=Vector2(108,54)) -> void:
+func back(t:="Back",p:=Vector2(108,60)) -> void:
     chip("back",p,Vector2(166,56),t,"back",FOAM,COCOA,26)
 
 func section(t:String,sub:="",background:=true) -> void:
@@ -226,11 +270,11 @@ func page_controls(p:Vector2,span:float,index:int,count:int,tag:="page") -> void
 
 func hint_line(t:String,p:Vector2,length:=.0) -> void:
     var desired:=minf(w-38.,measure(t,20,true)+32.) if length==.0 else length
-    felt(Rect2(p-Vector2(desired,39.)*.5,Vector2(desired,39.)),12.,BLACK,false)
+    soft(Rect2(p-Vector2(desired,39.)*.5,Vector2(desired,39.)),12.,TARMAC)
     text_at(t,p,20,IVORY,.5,desired-21.,true)
 
 func tooltip() -> void:
-    if not hint or view in ["drive","photo"]:return
+    if not hint or (by_finger and not via_keys) or view in ["drive","photo"]:return
     var length:=clampf(measure(hint,20,true)+34.,112.,478.)
     var x:=point.x
     var y:=point.y+43.
@@ -242,21 +286,3 @@ func tooltip() -> void:
     elif y>h-34.:y=point.y-38.
     x=clampf(x,length*.5+12.,w-length*.5-12.)
     hint_line(hint,Vector2(x,y),length)
-
-## The three goals of this rank, each with its bar. p is the top left corner.
-func _goals(p:Vector2,width:=322.) -> void:
-    var m=host.profile.missions
-    board(Rect2(p,Vector2(width,206.)),20.,FOAM,CRUST,5.)
-    text_at("Courier rank %d"%(m.rank+1),p+Vector2(20.,26.),24,COCOA,.0,190.)
-    text_at("Tips x%.1f"%m.multiplier(),p+Vector2(width-20.,26.),21,PINE,1.,110.)
-    dash(p+Vector2(18.,46.),p+Vector2(width-18.,46.),CRUST,2.,6.)
-    var goals:Array=m.current()
-    for i in 3:
-        var at:=p+Vector2(20.,66.+49.*i)
-        var have:int=m.got[i]
-        var target:int=goals[i][2]
-        var finished:bool=have>=target
-        text_at(goals[i][1],at,19,PINE if finished else COCOA,.0,width-108.,true)
-        if finished:symbol("check",at+Vector2(width-52.,6.),13.,PINE,FOAM)
-        else:text_at("%d/%d"%[have,target],at+Vector2(width-40.,0.),18,UMBER,1.,74.,true)
-        bar(Rect2(at+Vector2(0.,14.),Vector2(width-(74. if finished else 40.),9.)),clampf(float(have)/target,.0,1.),PINE if finished else SUN,BISCUIT,CRUST)

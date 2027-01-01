@@ -2,6 +2,7 @@
 ## The ordinary landmark and gallery keep their authored fairing and motion limits.
 ## All distances are metres in the local frame of number 1317.
 extends RefCounted
+const Contact:=preload("res://play/contact.gd")
 const Yard:=preload("res://inspection/architecture.gd")
 const Residents:=preload("res://inspection/people.gd")
 const IGNITION:=6.25
@@ -29,6 +30,10 @@ var low_lamp:=OmniLight3D.new()
 var watch:=Vector3(4.61,0,13.98)
 var people:Residents
 var pilot:Node3D
+var display:=StandardMaterial3D.new()
+var buttons:Array[StandardMaterial3D]=[]
+var switch:MeshInstance3D
+var _lit:=-1
 var field:=Transform3D.IDENTITY
 var connected:=false
 var payload:=Vector3.ZERO
@@ -118,21 +123,72 @@ func _lookout() -> void:
         shelter.add_child(pilot)
         pilot.position=Vector3(0,.164,0)
         pilot.rotation.y=1.817
+        var sole:=Contact.footprint(Vector2(.86,.66),.69)
+        sole.position=Vector3(.05,.169,.0)
+        shelter.add_child(sole)
     # Countdown console, red mushroom switch, two guarded toggles and a lamp.
     var desk:=Vector3(-.03,.165,-.883)
     _slab(shelter,desk+Vector3.UP*.386,Vector3(.905,.77,.41),BLUE)
     _slab(shelter,desk+Vector3.UP*.805,Vector3(1.12,.153,.591),IRON)
-    _slab(shelter,desk+Vector3(-.12,1.03,-.21),Vector3(.77,.51,.081),IRON).rotation.x=-.32
-    _slab(shelter,desk+Vector3(-.12,1.05,-.167),Vector3(.662,.36,.014),Color("64fbd6")).rotation.x=-.32
-    for x in [-.29,-.14,.02]:
-        _slab(shelter,desk+Vector3(x,.904,.081),Vector3(.073,.071,.1),PALE)
+    _console(shelter,desk)
+    for x in [-.32,-.158,.004]:
+        var lamp:=_slab(shelter,desk+Vector3(x,.904,.199),Vector3(.108,.067,.091),IRON,"Ready")
+        buttons.append(lamp.mesh.material)
     _ring(shelter,desk+Vector3(.34,.893,.062),.143,.143,.037,IRON)
-    _ring(shelter,desk+Vector3(.34,.925,.062),.11,.109,.07,RED)
+    switch=_ring(shelter,desk+Vector3(.34,.938,.062),.112,.108,.089,RED)
+    _signal(.0)
     shelter.add_child(low_lamp)
     low_lamp.position=Vector3(1.67,2.69,-1.14)
     low_lamp.omni_range=6.52
     low_lamp.light_energy=3.3
     low_lamp.light_color=Color("ffdea4")
+
+## Two tiny frames on the console. A rocket during countdown, a message
+## from orbit when it makes it. One opaque draw, even on the close-up.
+func _console(shelter:Node3D,desk:Vector3) -> void:
+    var art:=[["....W....","...WWW...","...WRW...","...WWW...","..WWWWW..","..WRWRW..","..W.G.W..","....G....","....R...."],
+        [".RR...RR.","RRRR.RRRR","RWWRRRRRR","RWRRRRRRR","RRRRRRRRR",".RRRRRRR.","..RRRRR..","...RRR...","....R...."]]
+    var colors:={"R":Color("ff525c"),"W":Color("fffaec"),"G":Color("ffce44")}
+    var image:=Image.create(46,13,false,Image.FORMAT_RGB8)
+    image.fill(Color("103943"))
+    for frame in 2:
+        for y in 9:
+            for x in 9:
+                var c:String=art[frame][y][x]
+                if c!=".":image.set_pixel(frame*23+7+x,y+2,colors[c])
+        for point:Vector2i in [Vector2i(3,4),Vector2i(19,8)]:
+            point.x+=23*frame
+            for k in range(-1,2):
+                image.set_pixel(point.x+k,point.y,Color("8af1da"))
+                image.set_pixel(point.x,point.y+k,Color("8af1da"))
+        image.set_pixel(23*frame+4,10,GOLD)
+        image.set_pixel(23*frame+17,2,PALE)
+    display.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    display.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+    display.albedo_texture=ImageTexture.create_from_image(image)
+    display.uv1_scale=Vector3(.5,1.,1.)
+    var panel:=_slab(shelter,desk+Vector3(-.116,1.124,-.123),Vector3(.761,.481,.081),IRON,"Receiver")
+    panel.basis=Basis(Vector3.UP,.766)*Basis(Vector3.RIGHT,-.213)
+    var face:=MeshInstance3D.new()
+    var glass:=QuadMesh.new()
+    glass.size=Vector2(.688,.389)
+    glass.material=display
+    face.mesh=glass
+    face.position.z=.043
+    face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    panel.add_child(face)
+
+func _signal(time:float) -> void:
+    var count:=clampi(floori(time-IGNITION)+4,0,4)
+    if count==_lit:return
+    _lit=count
+    for i in buttons.size():
+        var mat:=buttons[i]
+        mat.emission_enabled=i<count
+        mat.emission=Color("54ffbe") if count==4 else GOLD
+        mat.albedo_color=mat.emission if i<count else Color("445869")
+    switch.position.y=1.074 if count==4 else 1.103
+    display.uv1_offset=Vector3(.5 if count==4 else .0,.0,.0)
 
 func _crane() -> void:
     var frame:=Node3D.new()
@@ -184,7 +240,9 @@ func arm_stage(item:Node3D) -> void:
 func _hoist(grab:Vector3,clear:float,approach:float) -> void:
     var v:=grab-HINGE
     var turn:=atan2(v.x,v.z)
-    arm.rotation.y=lerpf(turn,-1.936,clear)
+    # Park diagonally. Swinging the jib completely away would put the
+    # counterweight back inside the flight path of the side boosters.
+    arm.rotation.y=lerpf(turn,-.52,clear)
     pulley.position.z=lerpf(Vector2(v.x,v.z).length(),2.84,clear)
     var length:=lerpf(maxf(.47,-v.y-1.99),.7,maxf(approach,clear))
     pin.position.y=-length
@@ -229,9 +287,10 @@ func seek(time:float) -> void:
     collar.visible=time<4.468 and time>=.24
     collar.transform=Transform3D(rot*Basis(Vector3.RIGHT,PI*.5),pos+rot.z*1.26)
     _hoist(collar.position,clear,1.-smoothstep(.0,.28,time))
+    _signal(time)
     if pilot:
         people.gesture(pilot,time*.472)
-        pilot.rotation.y=lerpf(-2.89,1.326,smoothstep(RETURN-.99,RETURN+.21,time))
+        pilot.rotation.y=lerp_angle(-2.89,1.497,smoothstep(RETURN-.99,RETURN+.21,time))
     var flare:=smoothstep(IGNITION,IGNITION+.48,time)*(1.-smoothstep(IGNITION+1.,IGNITION+2.9,time))
     low_lamp.light_energy=2.35+4.48*flare
     focus=base.to_global(payload)

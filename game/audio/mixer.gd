@@ -21,6 +21,8 @@ class Layer:
     var target := 0.0
     var speed := 1.0
     var rate := 3.0
+    var paused := false
+    var pitch := 1.0
 
 var active := {}
 var samples := {}
@@ -161,6 +163,7 @@ func sustain(key: StringName, gain: float, pitch := 1.0, rate := 8.0) -> void:
         add_child(p)
         p.play()
         new_layer.player = p
+        new_layer.pitch = pitch
         active[key] = new_layer
     var entry: Layer = active[key]
     entry.target = clampf(gain, 0, 1)
@@ -295,11 +298,28 @@ func _process(delta: float) -> void:
             p.stop()
             p.queue_free()
             continue
-        p.stream_paused = paused and p.bus != &"Music" and p.bus != &"Environment"
+        var hold := paused and p.bus != &"Music" and p.bus != &"Environment"
+        if hold != entry.paused:
+            p.stream_paused = hold
+            entry.paused = hold
         var gain := entry.gain
         if p.bus == &"Music":
             gain *= dynamic_range
         elif paused:
             gain *= .23
-        p.volume_db = maxf(MIN_DB, linear_to_db(gain)) if not quiet else MIN_DB
-        p.pitch_scale = lerpf(p.pitch_scale, entry.speed, w)
+        # Keep integrating the fade even if this particular step is too
+        # small to hear. Each volume write replaces an entire bus routing.
+        var volume_db := maxf(MIN_DB, linear_to_db(gain)) if not quiet else MIN_DB
+        if absf(p.volume_db - volume_db) > .02:
+            p.volume_db = volume_db
+        entry.pitch = lerpf(entry.pitch, entry.speed, w)
+        if absf(p.pitch_scale - entry.pitch) > .0001:
+            p.pitch_scale = entry.pitch
+
+    # In Godot 4.8 the audio server retires replaced bus details after two
+    # game frames. On a busy CPU or a fast replay a mix callback can outlive
+    # both. Let any such callback finish before the next cleanup. Never hold
+    # the driver lock while changing a player or loading a sound.
+    if not OS.has_feature("web"):
+        AudioServer.lock()
+        AudioServer.unlock()

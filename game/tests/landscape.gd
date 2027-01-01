@@ -21,6 +21,17 @@ var checked := 0
 var terrain_issues := {}
 var track_stats := {}
 
+# Inspect the same poses that reach the foliage batches. These long models
+# have off-centre pivots and used to protrude into the travel lane.
+class County extends Houses:
+    var borders:=[]
+    func _stamp(id:int,t:Transform3D,far_at:=108.,block:=.0) -> void:
+        if id in [739,791,792,797,848,849,902,903,904,907,1018] and t.origin.y>=-40.:borders.append([id,t])
+        super(id,t,far_at,block)
+    func _single(id:int,p:Vector3,basis:Basis,end:=115.) -> Node3D:
+        if id in [902,907]:borders.append([id,Transform3D(basis,p)])
+        return super(id,p,basis,end)
+
 func _init() -> void:
     call_deferred("run")
 
@@ -50,6 +61,7 @@ func show(job:Dictionary) -> void:
     var rig := Rig.new()
     stage.add_child(rig)
     rig.build(garage,set_up,int(job.cargo))
+    rig.handmade=job.handmade
     var d := Drive.new(r,garage.tune(job,set_up),1,rig)
     var camera := Camera.new()
     stage.add_child(camera)
@@ -64,13 +76,20 @@ func show(job:Dictionary) -> void:
     stage.add_child(roadway)
     roadway.install(d,rig,floor_mesh)
     var s3 := Time.get_ticks_msec()
-    var houses := Houses.new()
-    stage.add_child(houses)
+    var houses:County
     if args.has("detail") or DisplayServer.get_name()!="headless":
+        houses=County.new()
+        stage.add_child(houses)
         houses.install(floor_mesh)
         houses.tick(1.,d.frame.origin)
+        if not _clear_edges(houses):errors+=1
+        if not _grounded(houses):errors+=1
         print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.crowd.cast.size()," visitors")
     print(job.key," ",job.title, "  H ",rig.height," W ",rig.width," L ",rig.front-rig.rear,"  build ",s1-before," + ",s2-s1," + ",s3-s2," ms  ",floor_mesh.tiles.size()," tiles")
+    if not _continuous_ends(floor_mesh):errors+=1
+    if not _valid_tile_meshes(floor_mesh):
+        print("Terrain mesh failed on ",job.key)
+        errors+=1
     for m in floori(r.total*2.):
         var s := m*.5
         var id := int(r.road(s).id)
@@ -116,3 +135,98 @@ func show(job:Dictionary) -> void:
             if picture.save_png(path)!=OK: errors+=1
     stage.free()
     checked+=1
+
+# Batches on the outside of the survey contain fewer tiles. Their indices
+# must fit the smaller mesh. Heights and normals must agree at shared edges.
+func _valid_tile_meshes(terrain:Valley) -> bool:
+    var borders:={}
+    var side:=Valley.TILES+1
+    var tiles:=0
+    for piece in terrain.get_children():
+        if not piece is MeshInstance3D or piece.material_override!=terrain.sky.soil:continue
+        var arrays:Array=piece.mesh.surface_get_arrays(0)
+        var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+        var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+        var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+        var size:=floori(float(points.size())/(side*side))
+        if size<1 or indices.size()!=size*Valley.TILES*Valley.TILES*6:return false
+        for index in indices:
+            if index<0 or index>=points.size():return false
+        for i in points.size():
+            var x:=i%side
+            var slot:=i%(side*side)
+            if x>0 and x<side-1 and slot>=side and slot<side*(side-1):continue
+            var p:=points[i]
+            var key:=Vector2(p.x,p.z)
+            var value:=Vector4(normals[i].x,normals[i].y,normals[i].z,p.y)
+            if p.y< -199. or borders.get_or_add(key,value)!=value:return false
+        tiles+=size
+    return tiles==terrain.tiles.size()
+
+# Refine the nearest survey knot to the station under this point.
+func _gap(field:Valley,point:Vector3) -> float:
+    var route:=field.r
+    var i:=field._index(Vector2i(roundi(point.x/Valley.UNIT),roundi(point.z/Valley.UNIT)))
+    if i<0 or i>=field.nearest.size() or field.nearest[i]<0:return INF
+    var s:=field.station[field.nearest[i]]
+    s+=(point-route.at(s)).dot(route.tangent(s))
+    var center:=route.at(s)
+    var axis:=(route.at(s,1.)-center).normalized()
+    return absf((point-center).dot(axis))-route.width(s)
+
+func _clear_edges(town:County) -> bool:
+    for item in town.borders:
+        var id:int=item[0]
+        var pose:Transform3D=item[1]
+        var lo:=Library.vector(db.assets[id].minimum)
+        var hi:=Library.vector(db.assets[id].maximum)
+        for x in [lo.x,hi.x]:
+            for z in [lo.z,hi.z]:
+                if _gap(town.valley,pose*Vector3(x,0.,z))<-.08:
+                    print("Verge enters road: ",town.job.key," model ",id," at ",pose.origin)
+                    return false
+    for spring in town.springs:
+        var wall:=spring.get_node("Gorge") as MeshInstance3D
+        var points:PackedVector3Array=wall.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        for p in wall.global_transform*points:
+            if p.y<spring.position.y+.1:continue
+            if _gap(town.valley,p)<.5:
+                print("Cascade enters road: ",town.job.key," at ",p)
+                return false
+    return true
+
+# The far hills behind the receiver used to split at the road's centerline.
+func _continuous_ends(earth:Valley) -> bool:
+    var road:=earth.r
+    for s:float in [-34.,road.total+34.]:
+        var a:=earth.ground(s,-.61)
+        var b:=earth.ground(s,.61)
+        if a.y> -90. and b.y> -90. and absf(b.y-a.y)>3.:
+            print("Split horizon on ",road.job.key," at ",s," height ",absf(b.y-a.y))
+            return false
+    return true
+
+func _grounded(town:County) -> bool:
+    for entry in town.sheep:
+        var model:Node3D=entry[0]
+        var anchors:Dictionary=db.assets[entry[3]].anchors
+        for key:String in anchors:
+            if not key.begins_with("Foot"):continue
+            var toe:=model.transform*Library.vector(anchors[key])
+            var gap:=toe.y-town.valley.elevation(toe)
+            if gap>.035:
+                print("Raised foot on ",town.job.key," model ",entry[3]," gap ",gap)
+                return false
+    var corners:=town.valley.corners
+    for item in corners.floats:
+        var boat:=item.body as Node3D
+        var surface:=item.surface as MeshInstance3D
+        var half:Vector2=surface.mesh.size*.5
+        for time:float in [.0,1.2,2.62,3.81]:
+            corners.tick(time,item.rest.origin)
+            var local:=surface.transform.affine_inverse()*boat.position
+            var wave:=Weather.stream_level(surface,boat.position,time)
+            if absf(local.x)>half.x or absf(local.z)>half.y or absf(local.y-wave.x)>.001:
+                print("Beached prop on ",town.job.key," at ",local)
+                return false
+    return true

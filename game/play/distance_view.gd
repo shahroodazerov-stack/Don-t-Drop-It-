@@ -3,24 +3,20 @@
 extends Node3D
 
 const Library := preload("res://inspection/library.gd")
-const Motion := preload("res://inspection/motion.gd")
 const Scenery := preload("res://play/scenery.gd")
 const CELL := 13.
+const SECTORS := 9
 const REACH := 400. ## how far the hills run past the road
-const COARSE := 3.6 ## how rough a level of detail may be, as Godot scores it
+# Coarser levels can drop the window piers and belfry beneath a roof.
+const COARSE:=1.86
+const STEEPLE:=1.22
+# On the far hillside these profiles retain the feet of the trunks and
+# their crowns through one more reduction. The others lose entire limbs.
+const TREE_CUT:=[730,731,734,737,741,746,750,840,843]
 const EDGE := 60. ## the near ground is still whole here
 # Per district: how high the hills stand and how broad they roll.
 const HILLS := [26.,34.,30.,30.,11.,18.,15.]
-# The skyline. [model, smallest, largest]
-const PEAKS := [
-    [[831,2.3,3.4],[831,2.8,4.2]],
-    [[831,2.6,4.2],[822,3.4,4.6]],
-    [[831,2.2,3.2],[823,3.,4.2]],
-    [[831,3.2,4.9],[831,2.6,4.],[830,4.2,5.6]],
-    [[826,6.4,9.6],[827,6.,8.4],[825,6.4,8.6],[826,5.6,7.8]],
-    [[831,2.2,3.2]],
-    [[826,5.4,7.8],[831,2.4,3.4],[827,5.4,7.6]],
-]
+const Ridge := preload("res://play/ridgeline.gd")
 # Rock halfway up the hills.
 const CRAGS := [[821,822,802],[822,821,823,810],[828,823,828],[854,830,852],[827,812,825,847],[802,803],[812,847,824,811]]
 const TREES := [[730,730,733,746,737],[733,731,730,735],[750,751,750],[733,734,733],[840,843],[746,730,741],[733,735]]
@@ -53,6 +49,7 @@ var land := FastNoiseLite.new()
 var scenery: Scenery
 var brink: Callable ## where a point lies: [metres from the near ground's middle line, height there, side]
 var box := Rect2()
+var glade:=Vector2.INF
 var base := Vector2.ZERO
 var wide := 0
 var rows := 0
@@ -60,7 +57,7 @@ var level := PackedFloat32Array()
 var off := PackedFloat32Array()
 var pots := {}
 var shapes := {}
-var loose := {}
+var indexed := {}
 
 ## area is the floor plan of the near ground's middle line.
 func setup(district: int, seed_value: int, shed: Scenery, soil: Material, area: Rect2, where: Callable, sea := -INF, turn := 0) -> void:
@@ -76,7 +73,7 @@ func setup(district: int, seed_value: int, shed: Scenery, soil: Material, area: 
     land.frequency=.0062
     land.fractal_octaves=3
     _hills(soil,sea)
-    _skyline()
+    add_child(Ridge.new().build(district,seed_value,area,brink,sea))
     _stand(sea)
     _scatter()
 
@@ -158,23 +155,14 @@ func _out(a: float, far: float) -> Vector2:
     var t := minf(half.x/maxf(.001,absf(dir.x)),half.y/maxf(.001,absf(dir.y)))
     return box.get_center()+dir*(t+far)
 
-func _add(id: int, p: Vector2, turn: float, size: Vector3, sink := 0.) -> void:
-    var pose := Transform3D(Basis(Vector3.UP,turn).scaled_local(size),Vector3(p.x,_at(p).x-sink,p.y))
+func _add(id: int, p: Vector2, turn: float, size: Vector3, sink := 0., lean := .0) -> void:
+    var face := Basis(Vector3.UP,turn)
+    if lean:face*=Basis(Vector3.BACK,lean)
+    var pose := Transform3D(face.scaled_local(size),Vector3(p.x,_at(p).x-sink,p.y))
     var away := p-box.get_center()
-    var key := Vector2i(id,floori(fposmod(atan2(away.x,away.y),TAU)/TAU*9.))
+    var key := Vector2i(id,floori(fposmod(atan2(away.x,away.y),TAU)/TAU*SECTORS))
     if not pots.has(key): pots[key]=[]
     pots[key].append(pose)
-
-func _skyline() -> void:
-    var count := 30 if zone in [1,3] else (22 if zone!=5 else 16)
-    for n in count:
-        var a := (n+rng.randf_range(-.3,.3))*TAU/count
-        var p := _out(a,rng.randf_range(250.,365.))
-        var row: Array = PEAKS[zone][rng.randi_range(0,PEAKS[zone].size()-1)]
-        if zone==2 and float(brink.call(Vector3(p.x,0.,p.y))[2])>0.: continue
-        var size := rng.randf_range(row[1],row[2])
-        var tall := float(scenery.db.assets[row[0]].size[1])*size
-        _add(row[0],p,rng.randf()*TAU,Vector3(size*rng.randf_range(1.1,1.5),size,size*rng.randf_range(1.1,1.5)),tall*.16+8.)
 
 func _stand(sea: float) -> void:
     var taken: Array[Vector2] = []
@@ -187,7 +175,17 @@ func _stand(sea: float) -> void:
         var wet := here.x<sea+1.
         if wet and id!=828: continue
         var size := rng.randf_range(1.5,2.7)*(1.7 if id==802 else 1.)
-        _add(id,p,rng.randf()*TAU,Vector3.ONE*size,(here.x-sea+2. if wet else 2.2*size))
+        var yaw:=rng.randf()*TAU
+        if wet:
+            # The narrow stack rises from a spreading fan of shale.
+            var along:=Vector2(cos(yaw),-sin(yaw))*size
+            var q:=p+along*3.67
+            var cliff:=.87+.23*sin(yaw*2.51)
+            _add(828,p,yaw,Vector3(1.57,cliff,1.27)*size,here.x-sea+1.75*size,-.42)
+            _add(807,q,yaw+.44,Vector3(4.9,1.68,2.48)*size,_at(q).x-sea+.71*size,.13)
+            q=p-along*5.32
+            _add(807,q,yaw-.55,Vector3(3.66,1.12,2.76)*size,_at(q).x-sea+.51*size,-.15)
+        else:_add(id,p,yaw,Vector3.ONE*size,2.2*size)
         taken.append(p)
     # Landmarks all the way round, then the villages under them.
     var turn := rng.randf()*TAU
@@ -232,7 +230,13 @@ func _stand(sea: float) -> void:
         var id: int = TREES[zone][rng.randi_range(0,TREES[zone].size()-1)]
         for k in 3:
             var q := p+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(0.,8.)*k
-            _add(id,q,rng.randf()*TAU,Vector3.ONE*rng.randf_range(1.05,1.9),.3)
+            var yaw:=rng.randf()*TAU
+            var size:=rng.randf_range(1.05,1.9)
+            if q.distance_squared_to(glade)<14.*14.:continue
+            # In the distance a single crown fills out a clump. Break up
+            # the thinning line with the height of each neighbouring tree.
+            if k>0 and here.y>(130. if k==2 else 184.)+(size-1.46)*53.:continue
+            _add(id,q,yaw,Vector3.ONE*size,.3)
 
 ## Islands and boats on the open side of the coast road.
 func _bay(sea: float) -> void:
@@ -245,7 +249,8 @@ func _bay(sea: float) -> void:
             if float(here[2])<0. or float(here[0])<34. or float(here[0])>62. or _near(spots,p,38.): continue
             spots.append(p)
             var away: Vector2=p-box.get_center()
-            _add(PIERS[(turn_of+n)%4],p,atan2(away.x,away.y),Vector3.ONE*1.15,_at(p).x-sea-1.2)
+            var pier:int=PIERS[(turn_of+n)%4]
+            _add(pier,p,atan2(away.x,away.y),Vector3.ONE*1.15,_at(p).x-sea+1.15*float(scenery.db.assets[pier].waterline))
             break
     for n in 400:
         if spots.size()>=24: break
@@ -257,12 +262,22 @@ func _bay(sea: float) -> void:
         if spots.size()<=9:
             # An island is a few of the big rocks leaning together.
             var size := rng.randf_range(1.5,2.9)
+            var reef:=spots.size()%3==0
             for k in 3:
-                var q := p+Vector2.from_angle(rng.randf()*TAU)*k*5.*size
-                _add(([821,823,821] if spots.size()%3 else [828,828,828])[k],q,rng.randf()*TAU,Vector3.ONE*size*(1.-.24*k),_at(q).x-sea+2.4*size)
-            if spots.size()<3: _add(1286,p+Vector2(0.,9.*size),rng.randf()*TAU,Vector3.ONE*1.5,_at(p+Vector2(0.,9.*size)).x-sea-1.)
+                var q:=p+Vector2.from_angle(rng.randf()*TAU)*k*size*(2.81 if reef else 4.2)
+                var yaw:=rng.randf()*TAU
+                if reef:
+                    # A bent stack, a broken shelf and the remains of a smaller stack.
+                    var shape:Vector3=[Vector3(1.34,.92,1.),Vector3(2.97,1.29,2.33),Vector3(.88,.54,.71)][k]
+                    _add([828,807,828][k],q,yaw,shape*size,_at(q).x-sea+1.47*size,[-.26,.13,.36][k])
+                else:
+                    _add([821,823,821][k],q,yaw,Vector3.ONE*size*(1.-.24*k),_at(q).x-sea+2.4*size)
+            if spots.size()<3:
+                var point:=p+Vector2(0.,4.41*size)
+                _add(1286,point,rng.randf()*TAU,Vector3.ONE*1.5,_at(point).x-sea-1.)
         else:
-            _add(FLEET[spots.size()%FLEET.size()],p,rng.randf()*TAU,Vector3.ONE*1.5,deep+.2)
+            var boat:int=FLEET[spots.size()%FLEET.size()]
+            _add(boat,p,rng.randf()*TAU,Vector3.ONE*1.5,deep+1.5*float(scenery.db.assets[boat].waterline))
 
 func _near(taken: Array[Vector2], p: Vector2, gap: float) -> bool:
     for q in taken:
@@ -276,58 +291,42 @@ func _home(id: int, p: Vector2, size: float) -> void:
     for corner in [Vector2(-6,-6),Vector2(6,-6),Vector2(-6,6),Vector2(6,6)]: foot=minf(foot,_at(p+corner).x)
     _add(id,p,atan2(road.x,road.y)+rng.randf_range(-.5,.5),Vector3.ONE*size,_at(p).x-foot)
 
-## A distant shape as loose triangles, at the coarsest level that still reads from here.
-## Places, normals and colours, ready to be joined with its neighbours.
-func _loose(id: int) -> Array:
-    if loose.has(id): return loose[id]
-    var shape := scenery.get_shape(id)
-    var out := []
+## Keep the authored vertex normals and indices. Expanding these into
+## loose triangles would feed duplicate positions and paint to the GPU.
+func _indexed(id:int) -> Array:
+    if indexed.has(id):return indexed[id]
+    var shape:=scenery.get_shape(id)
+    var out:=[]
     if shape:
-        var from := shape.surface_get_arrays(0)
-        var index: PackedInt32Array = from[Mesh.ARRAY_INDEX]
-        for lod: Dictionary in RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[]):
-            if float(lod.edge_length)>COARSE: break
-            var bytes: PackedByteArray = lod.index_data
-            if from[Mesh.ARRAY_VERTEX].size()>65536: index=bytes.to_int32_array()
-            else:
-                index=PackedInt32Array()
-                index.resize(bytes.size()/2)
-                for n in index.size(): index[n]=bytes.decode_u16(n*2)
-        var points := PackedVector3Array()
-        var normals := PackedVector3Array()
-        var paint := PackedColorArray()
-        points.resize(index.size())
-        normals.resize(index.size())
-        paint.resize(index.size())
-        for n in index.size():
-            points[n]=from[Mesh.ARRAY_VERTEX][index[n]]
-            normals[n]=from[Mesh.ARRAY_NORMAL][index[n]]
-            paint[n]=from[Mesh.ARRAY_COLOR][index[n]]
-        out=[points,normals,paint,shape.surface_get_material(0)]
-    loose[id]=out
+        var source:=shape.surface_get_arrays(0)
+        var indices:PackedInt32Array=source[Mesh.ARRAY_INDEX]
+        var levels:Array=RenderingServer.mesh_get_surface(shape.get_rid(),0).get("lods",[])
+        var bytes:=PackedByteArray()
+        if id in TREE_CUT and not levels.is_empty():
+            bytes=levels[0].index_data
+        elif id<730 or id>=860:
+            var threshold:=STEEPLE if id>=1270 else COARSE
+            for lod:Dictionary in levels:
+                if float(lod.edge_length)>threshold:break
+                bytes=lod.index_data
+        if not bytes.is_empty():indices=Scenery.indices(bytes,source[Mesh.ARRAY_VERTEX].size())
+        out=[source[Mesh.ARRAY_VERTEX],source[Mesh.ARRAY_NORMAL],source[Mesh.ARRAY_COLOR],shape.surface_get_material(0),indices]
+    indexed[id]=out
     return out
-
-func _parts(id: int) -> Array:
-    if shapes.has(id): return shapes[id]
-    var parts := []
-    var whole := scenery.get_shape(id)
-    if whole: parts.append([whole,Transform3D.IDENTITY])
-    else:
-        var source := scenery.db.instance(id)
-        for piece: MeshInstance3D in source.find_children("*","MeshInstance3D",true,false):
-            if piece.mesh and piece.visible: parts.append([piece.mesh,Motion.transform_in_asset(source,piece)])
-        source.free()
-    shapes[id]=parts
-    return parts
 
 func _scatter() -> void:
     # Everything with a one-surface distant shape is joined into one mesh to a side.
     var sides := {}
     for key: Vector2i in pots.keys():
-        var part := _loose(key.x)
+        var part := _indexed(key.x)
         if not part: continue
-        var side: Array = sides.get_or_add(key.y,[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),part[3]])
+        # A stand on a distant ridge should not pull a whole street into
+        # the frustum. Keep one surface of each kind per sector.
+        var sector:=key.y+SECTORS if key.x>=730 and key.x<860 else key.y
+        var side: Array = sides.get_or_add(sector,[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),part[3],PackedInt32Array()])
         for pose: Transform3D in pots[key]:
+            var offset:int=side[0].size()
+            for index:int in part[4]:side[4].append(index+offset)
             side[0].append_array(pose*part[0])
             side[1].append_array(Transform3D(pose.basis.orthonormalized(),Vector3.ZERO)*part[1])
             side[2].append_array(part[2])
@@ -338,25 +337,22 @@ func _scatter() -> void:
         arrays[Mesh.ARRAY_VERTEX]=side[0]
         arrays[Mesh.ARRAY_NORMAL]=side[1]
         arrays[Mesh.ARRAY_COLOR]=side[2]
+        arrays[Mesh.ARRAY_INDEX]=side[4]
         var town := MeshInstance3D.new()
         town.mesh=ArrayMesh.new()
         town.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
         town.mesh.surface_set_material(0,side[3])
         town.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         add_child(town)
-    loose.clear()
+    indexed.clear()
     for key: Vector2i in pots:
-        var poses: Array = pots[key]
-        for part in _parts(key.x):
-            var group := MultiMesh.new()
-            group.transform_format=MultiMesh.TRANSFORM_3D
-            group.mesh=part[0]
-            group.instance_count=poses.size()
-            for n in poses.size(): group.set_instance_transform(n,poses[n]*part[1])
-            var piece := MultiMeshInstance3D.new()
-            piece.multimesh=group
+        if not shapes.has(key.x):shapes[key.x]=scenery.parts(key.x)
+        for part in shapes[key.x]:
+            var piece:=Scenery.batch(part,pots[key])
             piece.lod_bias=.12
-            piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            if zone==2:
+                if key.x in [807,821,823,828]:piece.lod_bias=.51
+                elif key.x in FLEET or key.x in PIERS:piece.lod_bias=.92
             add_child(piece)
     pots.clear()
     shapes.clear()

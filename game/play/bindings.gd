@@ -8,7 +8,8 @@ const DEFAULT:= {"gas":KEY_W,"brake":KEY_S,"left":KEY_A,"right":KEY_D,
 const ARROWS:= {"gas":KEY_UP,"brake":KEY_DOWN,"left":KEY_LEFT,"right":KEY_RIGHT}
 const PAD:= {"gas":"RT","brake":"LT","left":"Stick L","right":"Stick R","brace":"A",
     "horn":"X","park":"B","backview":"LB","camera":"Y","photo":"D-pad up","recover":"D-pad down","pause":"Start"}
-const PAD_PRESS:={JOY_BUTTON_START:"pause",JOY_BUTTON_Y:"camera",JOY_BUTTON_DPAD_UP:"photo",JOY_BUTTON_DPAD_DOWN:"recover"}
+const PAD_PRESS:={JOY_BUTTON_START:"pause",JOY_BUTTON_Y:"camera",JOY_BUTTON_DPAD_UP:"photo",JOY_BUTTON_DPAD_DOWN:"recover",
+    JOY_BUTTON_A:"brace",JOY_BUTTON_X:"horn"}
 const PAD_HOLD:={"brace":JOY_BUTTON_A,"horn":JOY_BUTTON_X,"park":JOY_BUTTON_B,"backview":JOY_BUTTON_LEFT_SHOULDER}
 const MENU:={KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN,KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,
     KEY_W:Vector2.UP,KEY_S:Vector2.DOWN,KEY_A:Vector2.LEFT,KEY_D:Vector2.RIGHT}
@@ -21,7 +22,13 @@ var axis_time:=.0
 var stick_dir:=Vector2.ZERO
 var assigned:={}
 var touches:={}
-var mouse_drive:=""
+var _pressure:={}
+## A tap can start and end in one rendered frame, especially on the web.
+## Keep it until the simulation has actually seen it. A cancelled touch never fires.
+var _unsampled:={}
+var _taps:={}
+var _pulse_until:=0
+var _pulse_strength:=.0
 var actions:={}
 
 func _init(profile:Profile) -> void:
@@ -113,35 +120,84 @@ func navigation(dt:float) -> Vector2:
         return aim
     return Vector2.ZERO
 
-func held(action:String) -> bool:
-    if touch_held(action):return true
+func _digital(action:String) -> bool:
     if last_device>=0 and PAD_HOLD.has(action) and Input.is_joy_button_pressed(last_device,PAD_HOLD[action]):return true
     for key in actions:
         if actions[key]==action and Input.is_physical_key_pressed(key):return true
     return false
 
+func held(action:String) -> bool:
+    return touch_held(action) or _digital(action)
+
 func steer() -> float:
-    return clampf(axis(JOY_AXIS_LEFT_X)+float(held("right"))-float(held("left")),-1.,1.)
+    var right:=float(_digital("right"))
+    var left:=float(_digital("left"))
+    for finger in touches:
+        match touches[finger]:
+            "left":left=maxf(left,_pressure.get(finger,1.))
+            "right":right=maxf(right,_pressure.get(finger,1.))
+    return clampf(axis(JOY_AXIS_LEFT_X)+right-left,-1.,1.)
 
 func strength(action:String) -> float:
     if held(action):return 1.
     var trigger:=JOY_AXIS_TRIGGER_RIGHT if action=="gas" else JOY_AXIS_TRIGGER_LEFT
     return maxf(.0,axis(trigger))
 
+## Starting a vibration replaces the current one. A coin or a rut must
+## never cut off a jump, a rescue or a collision.
+func _pulse(amount:float,ms:int,now:int) -> bool:
+    if now<_pulse_until and amount<=_pulse_strength:return false
+    _pulse_strength=amount
+    _pulse_until=now+ms
+    return true
+
 func rumble(amount:float,seconds:=.134) -> void:
     if not save.prefs.rumble:return
-    if last_device<0:
-        # Phones only take one buzz at a time, so skip the faint ones.
-        if OS.has_feature("mobile") and amount>.1:Input.vibrate_handheld(roundi(seconds*300.),clampf(amount,.1,1.))
-        return
-    Input.start_joy_vibration(last_device,amount*.69,amount,seconds)
+    var now:=Time.get_ticks_msec()
+    if OS.has_feature("mobile") and (not gamepad or last_device<0):
+        # Keep road texture and individual coins on the gamepad. A handset
+        # is best saved for the cues a driver needs to feel through a thumb.
+        if amount<.15 or not _pulse(amount,maxi(100,roundi(seconds*600.)),now):return
+        Input.vibrate_handheld(roundi(seconds*300.),clampf(amount,.1,1.))
+    elif last_device>=0 and _pulse(amount,roundi(seconds*1000.),now):
+        Input.start_joy_vibration(last_device,amount*.69,amount,seconds)
 
 func touch_held(key:String) -> bool:
-    return mouse_drive==key or key in touches.values()
+    for finger in touches:
+        if touches[finger]==key:return true
+    return false
+
+func contact(index:int,action:String,pressure:=1.) -> void:
+    if touches.get(index,"")!=action:
+        if action:_unsampled[index]=action
+        else:_unsampled.erase(index)
+    touches[index]=action
+    _pressure[index]=pressure
+
+func release(index:int,canceled:bool) -> void:
+    if not canceled and _unsampled.has(index):press(_unsampled[index])
+    _unsampled.erase(index)
+    touches.erase(index)
+    _pressure.erase(index)
+
+func press(action:String) -> void:
+    _taps[action]=true
+
+func tapped(action:String) -> bool:
+    return _taps.has(action)
+
+func tapped_axis() -> float:
+    return float(tapped("right"))-float(tapped("left"))
+
+func sampled() -> void:
+    _unsampled.clear()
+    _taps.clear()
 
 func stop() -> void:
     touches.clear()
-    mouse_drive=""
+    _pressure.clear()
+    sampled()
     stick_dir=Vector2.ZERO
     axis_time=0.
+    _pulse_until=0
     if last_device>=0:Input.stop_joy_vibration(last_device)

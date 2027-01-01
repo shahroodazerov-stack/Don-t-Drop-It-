@@ -18,7 +18,8 @@ float noise(vec2 p){
 }
 float crest(float x,float row){
     float way=mod(row,2.)*2.-1.;
-    float u=x*(.30+.05*noise(vec2(row,2.)))+way*seconds*speed*.16+noise(vec2(row,9.))*7.;
+    float u=x*(.24+.13*noise(vec2(row,2.)))+way*seconds*speed*.16+noise(vec2(row,9.))*7.;
+    u+=.15*sin(x*.7+row*4.1+seconds*.31);
     // Rounded humps meeting in a point, the way a scalloped edge is cut.
     return .44*abs(sin(u*3.14159))-.22;
 }
@@ -38,12 +39,22 @@ void fragment(){
     float shown=row+step(mine,v)-step(v,prev);
     float edge=v>mine ? 9. : (v<prev ? prev-v : mine-v);
     float under=v>mine ? v-mine : (v<prev ? 9. : v-prev);
+    // At the far shore a whole scallop can disappear between pixels.
+    // Melt the folds into a broad band of reflected skylight before then.
+    float footprint=fwidth(p.y);
+    float folds=(1.-smoothstep(.16,.55,footprint))*(1.-smoothstep(45.,130.,-VERTEX.z));
+    float near=(1.-smoothstep(14.,62.,-VERTEX.z))*(1.-smoothstep(.06,.26,footprint));
     float id=noise(vec2(shown,4.));
-    vec3 col=mix(deep,shallows,.18+.64*id)*texture(cloth,here.xz*.42).rgb*1.12;
-    col*=mix(.66,1.,smoothstep(0.,.20,under));
-    float far=smoothstep(18.,70.,-VERTEX.z);
-    float twist=.75+.25*sin((p.x*26.)+edge*30.);
-    float yarn=(1.-smoothstep(.055,.085,abs(edge-.10)))*(1.-far*.7);
+    float swell=sin(p.x*.14+p.y*.19+sin(p.y*.31+seconds*.41)+seconds*.16);
+    float body=1.-smoothstep(44.,157.,-VERTEX.z);
+    float dye=.49+.16*swell*body+.4*(id-.5)*folds;
+    vec3 cloth_tint=mix(vec3(1.),texture(cloth,here.xz*.42).rgb*1.16,near);
+    vec3 col=mix(deep,shallows,dye)*cloth_tint;
+    col*=1.-.27*(1.-smoothstep(0.,.22,under))*folds;
+    float twist=.84+.16*sin((p.x*26.)+edge*30.);
+    float thread=1.-smoothstep(.041,.087,abs(edge-.09));
+    float light=.5+.5*sin(p.x*1.4+id*12.+seconds*.69);
+    float yarn=thread*near*(.21+.62*light);
     ALBEDO=mix(col,foam*twist,yarn);
     ROUGHNESS=.8;
     SPECULAR=.12;
