@@ -47,21 +47,8 @@ const PLAIN := {
         "lost":["Easy now!","Not happy at all...","That's quite enough of that"],
         "said":["","We'll walk next time.","Only a little fuss.","Calm as anything."]}}
 ## What the customer wrote on a freight order.
-const ASKS := {
-    "strap":["The last driver tied it down with string. It is in the lake now.","I have told everybody it is coming. Please let it come.",
-        "It wobbles. It has always wobbled. That is why I love it.","Three straps should do. Two if you are brave.",
-        "My sister said it could not be done. Prove her wrong."],
-    "eggs":["Something has been following the van all week. It looks hungry.","Do not stop to feed it. That is how this started.",
-        "There used to be more of these. Keep an eye on your mirror."],
-    "piano":["The brakes? We were going to mention the brakes."],
-    "fuse":["It ticks. I am sure that is normal.","Please keep it away from candles, sparks and my brother.","If it starts to whistle, find water.",
-        "Insurance would not pick up the phone."],
-    "glass":["The road crew never came back. You will see why.","I can hear a chip from across the street.","It survived two wars and a cat. It can survive you.",
-        "Wrap it in something. Anything."],
-    "ice":["It was twice this size when I ordered it. Please hurry.","The weather lady says sunny. The weather lady is not my friend.",
-        "Find some shade and stay in it."],
-    "bear":["Quiet, please. We only just got everyone settled.","It startles easily. So do I.","Gently does it. Nobody sing."],
-    "fish":["They have been practising all week."],"cake":["Same again, please. We ate the first one."]}
+const Freight:=preload("res://play/freight.gd")
+
 ## Career jobs with a rule other than the straps, and the animal in a chase.
 const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],6:["glass"],8:["bear"],9:["eggs",1033],10:["bear"],11:["eggs",1039],12:["fuse"],14:["bear"],16:["fish"],17:["glass"],19:["ice"],25:["ice"],
     26:["eggs",1057],27:["glass"],28:["eggs",1025],30:["bear"],31:["strap"],33:["eggs",1035],36:["eggs",1049],37:["glass"],43:["eggs",1058],
@@ -370,6 +357,8 @@ static func rule(job:Dictionary) -> Array:
 ## Every line a job can say. Maple, the goose and the cake have their own.
 static func words(job:Dictionary,key:String):
     if key=="how" and job.get("kind","")=="haunt":return "Honk when the spirit shakes your load"
+    if key=="said" and job.get("event","")=="freight":
+        return Freight.NOTES[job.cargo]
     if key=="said" and Customers.REPLIES.has(job.key):
         return Customers.REPLIES[job.key]
     var own:bool=job.cargo in {"cake":[210],"bear":[1021],"fish":[303],"eggs":[264],"piano":[230],"ice":[337]}.get(job.twist,[])
