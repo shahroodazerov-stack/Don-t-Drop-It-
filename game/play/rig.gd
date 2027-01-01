@@ -95,6 +95,7 @@ var brake_lights: Array[MeshInstance3D] = []
 var brake_glow: StandardMaterial3D
 var headlights: Array[SpotLight3D] = []
 var last_brake := false
+var running_lights := false
 var elapsed := 0.
 var tint := 0
 var vehicle_home := Vector3.ZERO
@@ -633,12 +634,17 @@ func _lights() -> void:
 
 func night(enabled: bool) -> void:
     for lamp in headlights: lamp.visible = enabled
+    running_lights=enabled
+    _tail_lamps()
 
 func brake(enabled: bool) -> void:
     if last_brake == enabled: return
     last_brake = enabled
-    for lamp in brake_lights: lamp.visible = enabled
-    brake_glow.emission_energy_multiplier = 2.65 if enabled else 0.
+    _tail_lamps()
+
+func _tail_lamps() -> void:
+    for lamp in brake_lights:lamp.visible=last_brake or running_lights
+    brake_glow.emission_energy_multiplier=2.65 if last_brake else (.48 if running_lights else .0)
 
 func paint(index: int) -> void:
     tint = index

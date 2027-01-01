@@ -24,6 +24,18 @@ func inspect(job: Dictionary, tune: Dictionary, who := true) -> void:
     var loaded := rig.build(depot,tune,int(job.cargo),who)
     expect(loaded and is_instance_valid(rig.cargo),label+" mount failed")
     if loaded:
+        rig.night(true)
+        rig.brake(false)
+        var tail:=rig.brake_glow.emission_energy_multiplier
+        rig.brake(true)
+        expect(tail>.0 and rig.brake_glow.emission_energy_multiplier>tail,label+" brake at night")
+        rig.brake(false)
+        expect(rig.brake_glow.emission_energy_multiplier==tail,label+" release at night")
+        rig.night(false)
+        expect(rig.brake_glow.emission_energy_multiplier==.0,label+" daylight")
+        rig.brake(true)
+        expect(rig.brake_glow.emission_energy_multiplier>tail,label+" brake by day")
+        rig.brake(false)
         preload("res://play/vehicle_shade.gd").fit(rig.vehicle,rig.cargo)
         var shades:=rig.vehicle.find_children("Silhouette","MeshInstance3D",true,false)
         if tune.truck==1:expect(not shades.is_empty(),label+" Bluebell shadows")

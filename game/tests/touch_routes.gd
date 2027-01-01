@@ -1,6 +1,6 @@
 ## Drive through the touch bindings with the stand-in driver's two thumbs.
 ## A spill is a driving result. A lost input, stall or payment mismatch is a failure.
-## -- --qa [all | 0,4,1257] [24,30,40,60]
+## -- --qa [all | 0,4,1257] [24,30,40,60 | uneven] [classic | training] [seed count]
 extends "res://tests/thumbs.gd"
 const Driver:=preload("res://tests/player.gd")
 const SAMPLE:=[0,4,19,25,47,55,3000,3001,3002,3003,3004,1257,1360]
@@ -9,6 +9,7 @@ var where:=[Vector2.ZERO,Vector2.ZERO]
 var runs:=0
 var finished:=0
 var perfect:=0
+var pauses:=0
 
 func move_thumb(id:int,action:String) -> void:
     var before:String=held[id]
@@ -34,7 +35,21 @@ func pedal(driver:Driver) -> String:
     if driver.brake>.1 and buttons.has("brake"):return "brake"
     return ""
 
-func drive_job(id:int,rate:int) -> void:
+func interrupt_trip() -> void:
+    var d:=game.journey.d
+    var at:=d.s
+    var elapsed:=d.time
+    # The QA profile ignores native focus events. Use the normal pause command.
+    game.pause_game()
+    move_thumb(0,"")
+    move_thumb(1,"")
+    advance(.86)
+    expect(game.view=="pause" and d.s==at and d.time==elapsed,"paused distance and time")
+    game.resume()
+    expect(game.view=="drive" and game.bindings.touches.is_empty() and not game.bindings.held("gas"),"resume neutral")
+    pauses+=1
+
+func drive_job(id:int,rate:int,trial:int) -> void:
     game.home()
     game.activate_order(id,"freight" if id>=1000 and id<3000 else "jobs",true)
     advance(1.)
@@ -44,9 +59,18 @@ func drive_job(id:int,rate:int) -> void:
     runs+=1
     var before:=game.profile.coins
     var j:=game.journey
-    var hand:=Driver.new("sharp",id)
-    var dt:=1./rate
-    for tick in 120*rate:
+    var hand:=Driver.new("sharp",id+trial)
+    var uneven:=rate==0
+    var dt:=1./60. if uneven else 1./rate
+    var pause_at:=.23
+    var limit:=9000 if uneven else 120*rate
+    for tick in limit:
+        if uneven:
+            dt=1./[60.,90.,30.,60.][(tick/144)%4]
+            if tick>0 and tick%271==0:dt=.13
+            if j.d.progress()>=pause_at and (held[0] or held[1]):
+                interrupt_trip()
+                pause_at+=.5
         hand.read(j.d,dt)
         # A headless frame doesn't draw the HUD. Rebuild the same live areas.
         game.ui.drive_buttons.clear()
@@ -72,7 +96,7 @@ func drive_job(id:int,rate:int) -> void:
         expect(game.view=="paid","receipt on job %d"%id)
     else:
         expect(j.phase in [Journey.SPILL,Journey.RECOVER],"stalled on job %d"%id)
-    print("Touch ",id," at ",rate," Hz, ",stars," stars, ",roundi(j.d.time)," s")
+    print("Touch ",id," at ","uneven" if uneven else str(rate)+" Hz",", ",stars," stars, ",roundi(j.d.time)," s, seed ",id+trial)
 
 func run() -> void:
     args=OS.get_cmdline_user_args()
@@ -88,6 +112,12 @@ func run() -> void:
         if game.view!="splash":break
     game.profile.prefs.touch=true
     game.profile.prefs.guide=true
+    var handling:=args[3] if args.size()>3 else "classic"
+    var count:=int(args[4]) if args.size()>4 else 1
+    if not expect(handling in ["classic","training"] and count>0,"invalid assist or seed count"):
+        quit(2)
+        return
+    game.profile.prefs.assist=0 if handling=="training" else 1
     game._settings()
     for id in 56:
         game.profile.scores[id]={"stars":3,"time":66.,"tip":100,"runs":1,"best":1.,"stamps":3}
@@ -95,14 +125,21 @@ func run() -> void:
     if args.size()>1:
         jobs=game.board.all.keys() if args[1]=="all" else Array(args[1].split(",",false))
     var rates:=args[2].split(",",false) if args.size()>2 else PackedStringArray()
-    for id in jobs:
-        if rates:
+    for raw in jobs:
+        if not expect(str(raw).is_valid_int() and game.board.all.has(int(raw)),"invalid job "+str(raw)):continue
+        for trial in count:
+            if rates.is_empty():
+                await drive_job(int(raw),[24,30,40,60][runs%4],trial)
+                continue
             for rate in rates:
-                if expect(int(rate) in range(15,121),"invalid rate"):
-                    await drive_job(int(id),int(rate))
-        else:await drive_job(int(id),[24,30,40,60][runs%4])
+                if rate=="uneven":await drive_job(int(raw),0,trial)
+                elif expect(rate.is_valid_int() and int(rate) in range(15,121),"invalid rate "+rate):
+                    await drive_job(int(raw),int(rate),trial)
+    expect(runs>0,"no jobs selected")
+    if "uneven" in rates:expect(pauses>0,"interruption test never paused")
     game.mix.stop_all()
     game.free()
     for n in 4:await process_frame
+    print(handling," ",pauses," pauses")
     print("Touch routes ",finished,"/",runs," delivered, ",perfect," perfect, ",checks," checks, ",errors," issues.")
     quit(1 if errors else 0)

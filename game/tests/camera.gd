@@ -97,6 +97,14 @@ func _init() -> void:
     rig.width=2.1
     rig.height=3.04
     rig.handmade=true
+    var lens:=Camera.new()
+    lens.chase(d,rig,0.,false,true)
+    var eye:=lens.position.y
+    rig.width=4.57
+    lens.chase(d,rig,0.,false,true)
+    expect(lens.position.y>eye+1.8,"Look over the quarry bed")
+    lens.free()
+    rig.width=2.1
     for amount:float in [5.,-9.]:
         var reference:=sample(d,rig,60,amount,1.)
         for fps:int in [10,20,30,40,90,120,240]:

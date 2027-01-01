@@ -13,6 +13,7 @@ var coin_time:=.0
 var blaze:=.0
 var charge_age:=9.
 var brief_time:=.0
+var clear_road:=.0
 var next_goals:Array[String]=[]
 var goal_note:=""
 var goal_time:=9.
@@ -44,6 +45,7 @@ func _clear_run() -> void:
     lost_time=9.
     charge_age=9.
     brief_time=.0
+    clear_road=.0
     next_goals.clear()
     goal_time=9.
     lap_time=9.
@@ -114,10 +116,15 @@ func gauges(dt:float) -> void:
     var t:=_rules()
     if not t:return
     _start_briefing(t.d,t,dt)
+    # Give a catch, a closed crossing or a lost piece the driver's full
+    # attention. Leave a beat before restoring the clock and queued goals.
+    if t.danger()>.0 or t.leap or t.d.hint.get("wait",.0)>.0 or t.d.load_state.shiver>.0 or lost_time<.7:
+        clear_road=.42
+    else:clear_road=maxf(.0,clear_road-dt)
     tip_shown=lerpf(tip_shown,t.tip,1.-exp(-9.*dt))
     # A mission can finish under another notice. Give each earned goal
     # its own turn on screen, including after a trip to the camera.
-    if goal_time>=GOAL_TIME or host.ui.toast or brief_time<BRIEF_TIME:return
+    if goal_time>=GOAL_TIME or host.ui.toast or brief_time<BRIEF_TIME or clear_road>.0:return
     goal_time+=dt
     if goal_time>=GOAL_TIME and next_goals:
         goal_note=next_goals.pop_front()
@@ -176,7 +183,7 @@ func _driving() -> void:
     _booster(t)
     _nudge(d,t)
     # Training and save notices get the same space as the job prompt.
-    if host.ui.toast:return
+    if host.ui.toast or clear_road>.0:return
     if brief_time<BRIEF_TIME:_briefing(t,brief_time)
     elif goal_time<GOAL_TIME:_goal_card()
     elif t.rush:_laps(t)
@@ -527,6 +534,7 @@ func _nudge(d:Drive,t:Rules) -> void:
             words=pass_message
             tone=pass_color
             icon="warning" if tone==RUST else "check"
+        elif brief_time<BRIEF_TIME or clear_road>.0:return
         elif not touch and _can_greet(t):
             words="%s to say hi"%host.key_name("horn")
             tone=SEA
@@ -603,7 +611,7 @@ func _pads(t:Rules) -> void:
     var assist:bool=host.profile.prefs.guide and t.boost<=.0
     var cue:=""
     var road:=""
-    if assist and not _needs_gas(d,t) and d.hint.get("wait",.0)<=.0:
+    if assist and not _needs_gas(d,t) and d.hint.get("wait",.0)<=.0 and d.load_state.shiver<=.0:
         cue=_catch_cue(d) if t.leap.is_empty() else _fish_arrow(t)
         if not cue and t.kind in ["ice","glass","piano","fuse"]:
             road=_shade_arrow(t) if t.kind=="ice" else _lane_arrow(t)
