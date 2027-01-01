@@ -258,12 +258,16 @@ func rattles() -> void:
     advance(.45)
     await draw()
     expect(load_state.shiver>.5 and spirit.visible and spirit.global_transform.is_finite(),"first shiver lifts the sheet")
+    expect(game.ui.clear_road>.0,"quiet the clock and goals during a shiver")
     if not expect(pads.has("horn"),"the driver can calm the spirits by touch"):return
     tap(4,pads.horn.get_center())
     advance(.36)
     await draw()
     expect(load_state.hush>.0 and not load_state.shiver,"horn settles the load")
     expect(not spirit.visible and not pads.has("horn"),"horn retires when the sheet sinks back in")
+    expect(game.ui.clear_road>.0,"keep the acknowledgement clear")
+    advance(.2)
+    expect(game.ui.clear_road==.0,"restore goals after the horn")
     load_state.hush=.0
     load_state.timer=load_state.next_wobble
     advance(.3)

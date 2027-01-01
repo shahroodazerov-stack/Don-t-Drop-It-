@@ -32,8 +32,10 @@ Use a compact phone and a phone with a display cutout. Check both landscape dire
 | First delivery | The splash gives way to the garage. The cake stays visible through the lift. Hold **Go**, steer with the other thumb and slide between arrows. No stuck pedal after lifting either thumb. |
 | Interrupt a slide | Background the app, return and resume. Input starts neutral. No time or distance passes while paused. |
 | House Specials | Catch a fish, honk at the goose, coast with Maple, hit the hay bales and follow the moving shade. Spill the last piece and retry immediately. |
+| Rematch | Finish the cake, inspect **Total pay** and tap **Again**. Look for the striped plane when level with the previous run. Open the camera and check that the plane disappears. Disable **Race your best time** and repeat. |
+| Freight | Drive **Glass Sheets**. At speed, check that each steering cue leaves space for the whole truck. On **Haunted Wardrobe**, honk during a shiver and check that the spirit retreats. Hold a pedal through a retry and confirm the new trip starts still. |
 | Camera | Pause, photograph a safari subject and save a postcard. Verify the stamp, a single reward, correct orientation and a full-resolution PNG in Files. Return to the same paused position. |
-| Cash and equipment | Finish a job, background during handoff and relaunch. Check that the reward appears once. Equip a keepsake and change trucks. A loan should leave the fitted truck intact. |
+| Cash and equipment | Finish a job, background during handoff and relaunch. Check that the reward appears once. Compare the wallet with the pay slip after a promotion, including the previous rank’s tip multiplier. Equip a keepsake and change trucks. A loan should leave the fitted truck intact. |
 | Sustained play | Repeat wet and night drives, visit Riverton, run Rush hour, watch the rocket launch and page through the album. Check heat, audio after interruptions, haptics, memory growth and frame pacing with Instruments. |
 
 ## Local storage
