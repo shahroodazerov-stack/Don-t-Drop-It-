@@ -1,6 +1,6 @@
 # Don't Drop It!
 
-Grandma made the tiny couple on top of the wedding cake. Between the bakery and the orchard lie 349 metres of country road and two trampolines. Get them to the reception in one piece, then try the downhill piano delivery. The brakes are out.
+Grandma made the tiny couple on top of the wedding cake. Between the bakery and the orchard lie 349 metres of country road and two trampolines. Bring the cake to the reception in one piece. Tomorrow it’s milk. The barn cats have learned to wait by the potholes.
 
 **[Play in your browser](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/)** · [Controls and play guide](docs/PLAY.md) · [Build for iPhone](docs/IPHONE.md) · [Build and test](docs/DEVELOPMENT.md)
 
@@ -10,25 +10,30 @@ Grandma made the tiny couple on top of the wedding cake. Between the bakery and 
 
 Choose **Deliver the cake** or press **Enter**. Hold **Go** with your right thumb and slide your left between the arrows to steer. On a keyboard, use **WASD** or the **arrow keys**. If the cake starts to lean, steer the same way to catch it.
 
-From the garage, choose **Drive now** for the next job. Open the **Job board** and tap the star to find **House Specials**. Try catching a fish in midair or keeping an ice swan under a moving cloud.
+After the wedding, take the milk round. When the blue cat sign comes up, tap **Feed** and run a wheel through the dip. You’ll know you’ve done it right when one of the churns has a passenger.
+
+In the garage, **Drive now** continues the story. Tap **Goals** for a job that will get you closer to a promotion. Or go to **Job board → Freight board → Choose a drive** and pick the kind of trouble you want.
 
 | | |
 |:---:|:---:|
-| ![The workshop lift](docs/play/lift.jpg) | ![A sleeping bear on the forest road](docs/play/bear.jpg) |
-| Try a set of springs before you buy | Coast downhill to keep Maple asleep |
-| ![The aquarium delivery in Port Limone](docs/play/docks.jpg) | ![The phone controls on the road](docs/play/phone.jpg) |
-| Get under the ring before the fish lands | Tap the brake in a bend to start a slide |
+| ![Pip boards a milk churn](docs/play/milk.jpg) | ![A robot plugs in by the road](docs/play/night-shift.jpg) |
+| Bring Pip, Dot and Mittens home | Get the night shift back on its feet |
+| ![A sandwich bound for a ski lift](docs/play/lunch.jpg) | ![Two rivals in Riverton](docs/play/overtaking.jpg) |
+| Pull back and let go as the chair passes | Beat the projectionist to the cinema |
+| ![Popping corn under the stars](docs/play/popcorn.jpg) | ![The fishing boats return to Port Limone](docs/play/harbour.jpg) |
+| Pop eight bags in time for the late show | Get the lighthouse working before the fleet comes in |
 | ![Nell alongside the Bluebell](docs/play/coast.jpg) | ![The Honey Wheel and its letter](docs/play/wheel.jpg) |
 | Lift both pedals to take the letter | Wind the key to let the newlyweds ride again |
 | ![A postcard from the road](docs/play/surprise.jpg) | ![The local photo album](docs/play/album.jpg) |
 | Photograph the wildlife | Star a favourite in the album |
 
-- **248 deliveries** across seven districts, with 56 story jobs, five specials and 187 repeatable freight orders.
+- **248 deliveries** across seven districts, with 56 story jobs, five specials and 187 repeatable freight orders. The story teaches [30 ways to carry a load](docs/PLAY.md#one-rule-each).
 - **24 vehicles and a custom chassis**, with trailers, suspension, restraints, twelve free paint options and accessories.
 - **Seven wind-up toys** hidden in [Nell’s post](docs/PLAY.md#nells-post). Find all seven to invite her into your photos.
 - **Paper plane races** against a personal best or a friend’s shared time, plus seven collectible district stamps for postcards.
+- **59 roadside scenes** with their own [wind-up key](docs/PLAY.md#take-in-a-show). Stop by the boxing ring or watch a seal clear a brass hoop.
 - **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
-- **10 original music tracks** and 148 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
+- **10 original music tracks** and 152 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
 
 The game is free. Every route and vehicle is available through play. The separate [iPhone test build](docs/IPHONE.md#test-the-shop) adds two cosmetic paint packs with local StoreKit prices and a voluntary bonus using a Google sample ad. No real payments are enabled.
 

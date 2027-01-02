@@ -29,12 +29,15 @@ find game -name '*.glb.import' -delete
 | Screen flow | [main scene](../game/main.tscn), [game](../game/play/game.gd), [actions](../game/play/actions.gd), [browse](../game/play/browse.gd), [runtime](../game/play/runtime.gd) | Input maps to commands. Runtime owns a single 3D scene, the persistent mixer, a profile and a canvas. The QA pilot is injected by tests. |
 | Interface | [interface](../game/ui/interface.gd), [logbook](../game/ui/logbook.gd), [gauges](../game/ui/gauges.gd), [workshop](../game/ui/workshop.gd), [jobs](../game/ui/jobs.gd), [garage](../game/ui/garage.gd), [catalog](../game/ui/catalog.gd), [album](../game/ui/album.gd), [driving](../game/ui/twist.gd), [receipt](../game/ui/receipt.gd) | Registered hit areas provide mouse targets and keyboard or pad focus. Inspect both compact and wide aspect ratios. |
 | Orders | [dispatch](../game/play/dispatch.gd), [customer replies](../game/play/customers.gd), [roadbook](../game/play/roadbook.gd), [course](../game/play/course.gd) | Job IDs and model IDs are different. Jobs 0–55 are the career. Jobs 3000–3004 are House Specials. Freight keys add 1000 to a cargo ID. Preserve existing IDs across saves. |
+| Delivery rules | [errands](../game/play/errands.gd), [rounds](../game/play/rounds.gd), [road cues](../game/ui/signals.gd), [tuning](../game/play/levels.gd), [freight notes](../game/play/freight.gd) | Match the cargo, truck, difficulty and stops before writing a customer’s request. A thumbnail and the road must give the same instruction. |
+| Garage goals | [missions](../game/play/missions.gd), [ledger](../game/play/ledger.gd), [settlement](../game/play/profile.gd) | Each page can keep one set of distinct marks for loads, districts or rules. Pay once on crossing a goal. Older saves keep their previous page until promotion. |
 | Motion | [drive](../game/play/drive.gd), [balance](../game/play/balance.gd), [encounters](../game/play/encounters.gd), [twist](../game/play/twist.gd) | Simulate at 60 Hz. Presentation and camera motion use a separate clock. Distance runs along a surveyed road. Positive offsets are to the driver’s right. Each load uses a row in `Balance.FEEL`. A truck can yaw in flight, but steering only changes its trajectory on landing. |
 | Controls | [bindings](../game/play/bindings.gd), [game](../game/play/game.gd), [runtime](../game/play/runtime.gd) | Each finger owns its contact. Convert screen coordinates to canvas units once. Consume short taps on the first physics tick, clear held controls on pause and cancel interrupted touches. |
 | Delivery | [journey](../game/play/journey.gd), [dock](../game/play/dock.gd), [accident](../game/play/accident.gd), [station camera](../game/play/station_view.gd), [porter](../game/play/porter.gd) | Finish and settle once on entry to PARK or SPILL. Skipping the handoff, opening the camera or suspending during the receipt must never change a payment. |
 | Truck fitting | [depot](../game/play/depot.gd), [rig](../game/play/rig.gd), [barn](../game/play/barn.gd), [service](../game/play/service.gd) | Preview and fitted parts use the same slots. Keep saved equipment separate from a job loan. |
 | World | [valley](../game/play/valley.gd), [roadside](../game/play/roadside.gd), [dressing](../game/play/dressing.gd), [acts](../game/play/acts.gd), [clouds](../game/play/clouds.gd), [habitat](../game/play/habitat.gd) | Respect road clearances. Use deterministic seeds for scenery and keep interactive subjects independent of detail settings. |
-| Photos | [postcards](../game/play/postcards.gd), [fieldbook](../game/play/fieldbook.gd), [border](../game/play/print_border.gd) | The album stores local PNGs and metadata. Safari credit comes from seeing a target on the right route through the lens. |
+| Roadside scenes | [plots](../game/play/corners.gd), [workshop](../game/play/workshop.gd), [river](../game/play/river_service.gd), [sound](../game/play/foley.gd), [courtyards](../game/play/squares.gd) | Reserve a footprint before scattering trees. Face the front edge towards the road. Tie moving parts to the local clock so a retry, camera visit and low frame rate give the same pose. |
+| Photos | [postcards](../game/play/postcards.gd), [fieldbook](../game/play/fieldbook.gd), [visits](../game/play/visits.gd), [border](../game/play/print_border.gd) | The album stores local PNGs and metadata. Safari credit comes from seeing a target on the right route through the lens. |
 | Saves | [profile](../game/play/profile.gd), [bindings](../game/play/bindings.gd) | Keep old profiles readable. Check both revision markers in the temporary file before rotating `user://bluebell.cfg.previous`. Use an isolated profile for tests. |
 | Art | [asset cache](../game/play/assets.gd), [library](../game/inspection/library.gd), [authoring](../authoring/README.md) | GLBs, marker data and book JSON are versioned together. Use the library to load and tint instances. GLB sidecars and extracted textures are regenerated. [bake.gd](../game/inspection/bake.gd) joins the painted surfaces of each model while Godot imports it. |
 | Audio | [audio guide](AUDIO.md), [mixer](../game/audio/mixer.gd), [soundtrack](../game/play/soundtrack.gd) | Keep loop points, bus assignment, region beds and sound captions in sync. |
@@ -46,6 +49,7 @@ Run scripts from the repository root after import. Each test exits nonzero on a 
 ```sh
 test_game() { script="$1"; shift; "$GODOT" --headless --path game -s "res://tests/$script.gd" -- "$@"; }
 test_game profile
+test_game ledger --qa
 test_game counter
 test_game shop --qa
 test_game race_mail --qa
@@ -67,6 +71,26 @@ test_game cake
 test_game dock dense
 test_game dispatch
 test_game course
+test_game itineraries
+test_game bumpers fleet
+test_game errands
+test_game creamery
+test_game escort
+test_game flurry
+test_game lunch
+test_game premiere
+test_game crane
+test_game polarity
+test_game tinsmith
+test_game workshops all high
+test_game visits --qa
+test_game waterways
+test_game gardens
+test_game squares all high
+test_game salute all
+test_game outcrops all
+test_game location_sound
+test_game visits --qa
 test_game scenery
 test_game turnouts
 test_game rig
@@ -95,6 +119,10 @@ node --test authoring/web/*.test.cjs
 "$GODOT" --path game -s res://tests/safari.gd -- --qa "$PWD/build/reports/safari" all high
 "$GODOT" --path game -s res://tests/render_cost.gd -- --qa "$PWD/build/reports/cost" 0,16,32 0,1,2 capture
 ```
+
+For a new roadside scene, put the camera and orbit centre in local plot coordinates in `visits.gd`. Face the front of the model towards +Z. Give it a sound in the road mix or the close-up table. Check the high and low parts of the action with the photo controls open. The road clock and the safari book must stay put while the player winds the local key. `test_game visits --qa` checks the invitation, the shutter controls, key bindings, captions, framing data and the return to the same job.
+
+When tuning a job, run `test_game handmade 24` with its internal ID. It drives one flat-out attempt and two groups of twelve simulated drivers. Inspect the distribution, including zero-star spills. A perfect drive should require a choice. A first attempt should usually make it to the door. Try a tall cab, a long trailer and Training before changing the rule for every truck.
 
 `touch_routes` sends two simulated fingers through 13 deliveries, rotating between 24, 30, 40 and 60 Hz. It checks inputs, progress and the wallet. It reports spills separately. The rates control simulation steps and do not measure device performance. To repeat difficult routes, keep the same job IDs, seed count and rates across assist settings.
 

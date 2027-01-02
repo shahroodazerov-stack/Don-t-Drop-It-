@@ -1,109 +1,72 @@
 # Don’t Drop It! · Development handoff
 
-**2 January 2027** · [Play the web build](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) · [Previous handoff](https://github.com/shahroodazerov-stack/Don-t-Drop-It-/blob/ec42a9f/docs/HANDOFF.md)
+**2 January 2027** · [Play the web build](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) · [Controls](PLAY.md) · [PR 28 results](https://github.com/shahroodazerov-stack/Don-t-Drop-It-/blob/89ee8dac72a56a36a2cd544ea74cad156df5f0ea/docs/HANDOFF.md)
 
-The game is free. This build has 56 story deliveries, five House Specials and 187 freight orders. **Test Shop** is an optional unsigned iOS export. It uses a separate bundle, two local StoreKit products and Google sample ads. The ordinary exports have no checkout or ad network. The test transactions earn nothing.
+## First play with a new driver
 
-## Nell’s post
+Start a fresh save and hand over the controls. Leave the volume up. Write down what the driver actually does before explaining a rule.
 
-- Start on **Something blue**. Lift both pedals when the envelope appears. Watch for the blue cup on the Honey Wheel, then look for the photographer at the reception. Read Ada’s note and wind the wheel.
-- Try **Let sleeping bears lie** in Pinewood. Wait for the clock to open. Tap the horn near the show to hear its reply. In Riverton, try the horn near the pigeons and look up at the windows above the shops.
-- Miss a letter and deliver the load. Retry with the paper plane visible. The letter should still be available. Once the district has a letter, no other run in that district should award another.
-- A full set unlocks the swallow in photo mode. Check both sides of a framed and a plain shot, then resume the drive.
+1. **Something blue**. Can they save a leaning cake? When Nell appears, see if they lift both pedals. Let them pick the next button on the receipt. Time how long it takes to get back on the road.
+2. **The milk round**. Count the holes they dodge before the blue sign. What do they do when Pip appears? See whether they go back for an animal they missed. Check the garage on the next launch.
+3. **A peck of trouble**. The useful line is close to the houses. Does anyone try to throw from the middle of the road? Ask which side the next customer will be on.
+4. **Freight board**. Give the player a few minutes with no particular assignment. Which card do they pick? Do they turn the page, choose a style or return to the story? Ask them to find a second order that plays differently.
+5. **Photo stop**. Watch for the lemonade stand on the first drive. On the receipt, use the camera to go back there. Stop the juggler at the top of a throw. Save a clean postcard and look for it in the album.
 
-## Freight and paint
+The first player session should answer two questions. Which of the new rules can someone read in the time it takes to cross a yard? What makes them start one more delivery of their own accord?
 
-- **Drive the quarry truck.** On Park Fountain (1328) or Mechanical Bull (1376), steer out of a tight turn in Classic. Above walking speed the truck eases off steering that would take it over the verge. Turning back toward the road releases the extra damping. After parking, watch the bull for eight seconds. On Robot Helper (1352) watch for a wave through the monorail doors.
-- **Pass a time to another player.** On the first seven story jobs, any freight order or any House Special, choose **Copy race link**. Open **Total pay** if another button occupies the space. A browser can replay the challenge even with a fresh save. The [invitation](../game/play/race_mail.gd) carries a job, star rating and sixteen splits. Only the new driver's own performance earns rewards.
-- **Print a postcard.** Deliver the daily order on seven different days. A break keeps every [stamp](../game/ui/landmarks.svg) already collected. Open the album, pick a postmark and take a photo on another road.
-- **Try the test store.** Follow [the Xcode instructions](IPHONE.md#test-the-shop). Twelve paints stay free. Rally and Coast add three designs each, with a local US test price of $2.99 per pack. The only ad placement offers 75 extra coins on eligible receipts. Leaving, declining or cancelling always keeps the delivery pay.
+## Take a second truck
 
-## Road and release checks for Nell’s post
+| Ticket | Try this | Look for |
+|---|---|---|
+| The long way home | Leave room behind Conker. Catch up after a bend and use a carrot. | His pace changes. Chestnut is waiting at the fence. |
+| Keeper of the light | Coast across the copper. | The fishing boats turn for home under the beam. |
+| Snow inside | Cross the road and let the dial click before turning back. Try truck 22 on Training. | Each clean sweep stirs the snow. Early reversals waste distance. |
+| Cable lunch | Let one chair go by with the spring held down. Take the next shot on release. | Payment waits for the sandwich to reach the skier. |
+| The late show | Hold out for a double serving and watch the kettle on the descent. | Watch the film at the drive-in when the truck pulls up. |
+| Now showing | Follow a rival to pick up speed, pull out and pass. Try clipping a bumper on a different run. | Finish order and contact both affect the result. |
+| Something to chew on | Stay off the brake until the birds land on the skull. | The jaws snap and the birds scatter. Look for the egg at the museum. |
+| Hook, line and power | Lock the hook over the first robot. Let go in time to connect the next one. | The lights in each face follow the charge. |
+| Haunted Wardrobe (1360) | Wait for the sheet to lift. Tap the horn once. | The shiver stops. There should be no lookout on this run. |
+| Sewer Pipe (1274) | Wait at the loading bay, then drive towards the lift. | There is room beneath the hitch at rest. The camera tilts towards the chairlift as the truck pulls away. |
 
-The drivers below are scripts. They use the real simulation. Their completion rates tell us where to look for difficulty spikes. They cannot establish what a new player will notice.
+## What the scripts checked
 
-| Test | Delivered | Three stars | Spills |
-|---|---:|---:|---:|
-| Classic, uneven steps with pauses | 241/248 | 172 | 7 |
-| Classic, 60 Hz | 239/248 | 173 | 9 |
-| Training, 60 Hz | 243/248 | 214 | 5 |
+The [test guide](DEVELOPMENT.md#regression-checks) gives the commands. Run from the repository root with matching Godot 4.8 templates. The numbers below come from Linux. They describe specific simulations and inspections. Keep a separate log of real players and physical phones.
 
-- [Touch controls](../game/tests/touch_routes.gd) passed 123,794 checks in those 744 drives. For the uneven run the driver changed between 60, 90 and 30 Hz, introduced occasional 130 ms frames and paused and resumed 493 times. The other two runs used fixed steps.
-- The 21 spills involved 20 jobs. On those jobs only, eight seeds per order delivered 137/160 in uneven Classic, 139/160 in uneven Training, 136/160 in fixed Classic and 140/160 in fixed Training. These include the original seed. Every order had at least one finish on each setting.
-- **Gallery Bust** had the worst record across the four sets, 19/32. Training still lets you hit a pothole fast enough to crack glass. Across seven fragile loads, a separate driver who slowed before every pothole and saved the boost kept all three pieces in 336/336 attempts at about 44 seconds per run. A faster driver delivered 268/336. The ticket, brake cue and retry advice now give a safe speed in the selected units. Handling and scoring are unchanged.
-- **Letter timing** used the [courier](../game/play/courier.gd) on all 56 story roads, two driving styles, 12 seeds and seven input patterns. With identical retry seeds, 227 of 1,160 ordinary finishers banked a letter. Deliberately lifting after 0.62 s brought that to 1,173 of 1,176. Waiting 2.1 s earned 1,155 of 1,172. At 2.4 s the rate fell to 777 of 1,166. Each pattern started with 1,344 attempts. The high early catch rate assumes recognition of the cue.
-- **Render cost** increased. At standard detail the mean rose from 544 to 592 draw calls and from 533,389 to 559,506 submitted primitives. The [paired test](../game/tests/render_cost.gd) used four positions on eight roads at 844 × 432, comparing ec42a9f with the new scenery before the glass wording change. Measure frame pacing and heat on a phone before increasing density.
-- **Touch boundaries** failed at four points on a 1024 × 768 tablet. The larger selected pin used to take a neighbouring district’s corner. Reset also competed with the workshop action button. Making the pin targets equal and reserving space for Reset cleared the four failures on rerun.
-- **Toy collection** opened and closed 64 times with the seven letters unlocked. Each visit wound and turned every model. At each return to the album the scene had 663 nodes, 598 resources and no orphaned nodes. This checks the lifetime of the toy viewport in that session.
-- **Coverage** included 56 story sites, 265 dock and truck combinations, 1,183 interface checks and 21 browser tests. One live input check missed its resume deadline under heavy software rendering. Three unchanged reruns passed. A previous race link opened Gallery Bust with its 27.90-second target in the new web build. With HTTP caching disabled, the browser requested 195 distinct chunks in 197 requests on that race. The earlier cake drive fetched 156 chunks without duplicates.
-- **Exports** verified 7,202 pack entries in each native archive, including 1,500 models and 138 audio cues. The unsigned Xcode project includes Test Shop. Signing, StoreKit’s purchase sheet and Google’s sample video still require device testing.
-
-## Earlier shop checks (PR 27)
-
-These are scripted runs on Linux. The input rates describe simulated time. They cannot establish iPhone performance, how many people will return or whether anyone will pay.
-
-| Check | Result |
+| Area | Result |
 |---|---|
-| Driving | 248 jobs × 25 attempts. Full throttle alone never earned three stars. Across 2,976 attempts each, the casual driver made 2,541 deliveries with 1,153 perfect and the practiced driver made 2,868 with 1,980 perfect. |
-| Quarry steering | Identical seeds on two orders at 24, 30, 40, 60, 90 and 120 Hz. Classic improved from 48 to 72 deliveries in 96 attempts, with three stars rising from 34 to 64. Training delivered all 96 with 87 perfect. A wider change was dropped because other routes fell outside their difficulty targets. |
-| Touch interruptions | 493 pauses across all 248 jobs with uneven timing. Classic delivered 241 orders, 172 with three stars. All 46,726 checks passed. |
-| Handoffs | 265 route and vehicle combinations, 25 trucks and 112 sites. All 697,859 dense checks passed, including quarry sightlines, the robot turning on the platform, livestock facing the camera and the bell and bull coming to rest. |
-| Presentation | 248 distinct order requests and 744 distinct replies fit their text boxes. The fleet test covered ten new finishes on both sides of 25 trucks in 500 captures. |
-| Browser | 21 Node tests passed. Chromium opened a 26.05-second challenge from a link and displayed the time gap while driving. Four shader tours covered 438 programs. Software rendering was slow. |
-| Story receipts | Two [scripted campaigns](DEVELOPMENT.md#test-the-shop-and-postcards) each earned the same stars and 64 prizes. Skipping all 38 offers left 64,726 coins. Accepting every offer triggered the cooldown and earned 16 tips, leaving 65,926 coins. Responses were instantaneous. No video played. |
-| Store | The [Swift and Godot test](DEVELOPMENT.md#test-the-shop-and-postcards) simulated a purchase, loss of ownership and a single earned reward. It checked the saved balance, acknowledgements and per-launch counts. No Apple payment sheet or Google ad ran in the Linux tests. |
+| Variety | 30 rule types across 56 story jobs. All seven districts occur on every page of freight. Each full page has at least 11 rule types across 12 cards. The last seven cards all differ. |
+| Road shapes | The [itinerary test](../game/tests/itineraries.gd) sampled 259,281 points on the 248 assigned routes and 2,841 additional truck fits. It found no repeated centre lines within the assigned set or within the jobs available to any single vehicle. |
+| Opening camera | The [bumper check](../game/tests/bumpers.gd) covered 3,089 truck and cargo pairings. Five lowboy loads had too little room below the tail. With the revised lens, even the lowest hitch leaves 6% of the picture clear. |
+| Players and places | 248 requests, 744 different receipt lines, 131 loading and receiving sites. The [dock test](../game/tests/dock.gd) checked 265 combinations across 25 vehicles and passed 698,592 assertions. |
+| Story | A scripted trip through the 56 jobs earned 65 prizes and passed 682 integration checks. The [milk test](../game/tests/creamery.gd) ran 202 trips. The [foal test](../game/tests/escort.gd) ran 96. |
+| Frostcap | 162 snow globe drives in 18 trucks, 140 perfect. 170 lunch drives in 17 trucks. The initial camera test found a low hitch. A repeat with the lift in view cleared the bottom of the phone. |
+| Riverton and Rocket Ridge | The picture race covered 15 vehicles, 105 drives and 146,496 checks. The night shift covered 72 drives. Polarity covered 160 across 16 trucks. |
+| Input | The first uneven Classic pass delivered 247 of 248. Chicken Coop ran off a cliff. After moving the turn and rebuilding the crossing, 12 drives across three timings and four seeds kept all three straps. The touch suite also caught an overlap between a greeting and feeding Dot. The new site leaves at least ten metres between prompts on every compatible truck. |
+| Photo stops | The [visits test](../game/tests/visits.gd) passed 673 checks headless and 679 with screenshots. [Location sound](../game/tests/location_sound.gd) passed 5,968 checks on 21 timed effects. |
+| Browser | 21 loader tests passed. The local packer produced 893 files, 468 MB of game data in all, with the first 35 MB required for startup. Engine and page files are extra. The loader fetches more data for the first road. |
 
-Before using the iOS build for a player study, compile and sign it in Xcode. Check the actual consent, cancellation, reward, restore and refund flows on hardware. Compare eligible receipts with first taps using the [test report](IPHONE.md#read-a-test-run). Keep scripted and human sessions separate. Two one-time packs eventually run out of buyers in a fixed audience.
+## Store and saved progress
 
-## Four trips to try
+The ordinary exports have no checkout or ad network. The optional unsigned iOS **Test Shop** uses a separate bundle. The [Xcode setup](IPHONE.md#test-the-shop) has two local StoreKit products and a Google sample ad unit. Test transactions earn nothing.
 
-1. **Something blue**. Start with a fresh profile, press **Go** and slide between the steering arrows. Pause with both thumbs down, release them and resume. At the orchard, tap **Total pay** and compare the delivery fee, new stars, tips and bonuses with the wallet. Tap **Again** to race the folded paper plane. It uses the saved splits for that truck and trailer. A faster trip can still earn fewer stars.
-2. **Flying fish**. Watch the fish leave the tank and return to the rim. Follow the yellow ring until the check mark appears. Repeat with a trailer. In **Melting point**, follow the blue seam beneath the moving cloud.
-3. **Freight board**. In **Glass Sheets** (1257), compare the steering cue with the gap beside each pothole. Take a photo at the dock. Both faces should be visible around the glass. In **Haunted Wardrobe** (1360), honk as the spirit rises, then retry while it is still shaking. On ordinary loads, try **Say hi** near the road crew and finish to collect their tip.
-4. **Mechanical Bull** (1376). Look left for the stop sign at the bridge. The raised chase camera clears the far lip of the quarry bed. Tap Brake to see the running lights brighten.
-
+- Leave all twelve free paint options available. Rally and Coast each add three designs. The US test price is $2.99 per pack.
+- On eligible receipts an optional rewarded ad offers 75 coins. Declining, cancelling or losing the network must preserve the original pay. Opening the receipt twice must never award an extra bonus.
+- Upgrade an existing profile. Check its album, old goal cards, district stamps and story unlocks before and after a promotion. A change of garage recommendation must leave the chosen truck and paint intact.
+- Copy a race link from one of the first seven story jobs, a House Special or a freight order. Try it on a fresh browser profile. The [invitation](../game/play/race_mail.gd) contains the order, stars and sixteen splits. Only the recipient’s driving earns pay.
 ## Where to make changes
 
 | Area | Entry points and behaviour to preserve |
 |---|---|
+| Delivery rules | [Assignments](../game/play/errands.gd), [progress](../game/play/rounds.gd), [instructions](../game/ui/twist.gd). Test the new input with a thumb already on the accelerator. Reserve a separate window for crew greetings. |
+| Stopping to look | [Plot survey](../game/play/corners.gd), [workshop](../game/play/workshop.gd), [photo stops](../game/play/visits.gd). Frame the local action from the far kerb and check both sides of the road. Winding a toy must leave the truck, delivery clock and coins alone. |
+| Garage goals | [Ledger](../game/play/ledger.gd), [promotions](../game/play/missions.gd). Each suggested ticket needs a working example of the action on its card. A retired goal on a previous save must still be possible. |
 | Roadside shows | [Placement](../game/play/fair.gd), [moving parts](../game/play/tin.gd), [pavement flock](../game/play/crumbs.gd), [banks](../game/play/bank.gd). Check the approach on both sides of the road and retry from a spill. |
 | Flying post | [Handoff](../game/play/courier.gd), [tray](../game/ui/letters.gd), [stage](../game/play/theatre.gd). The seven bits of `mail` on disk are separate from daily stamps. A catch counts only on delivery. |
 | Steering and cargo | [Bindings](../game/play/bindings.gd), [drive](../game/play/drive.gd), [twists](../game/play/twist.gd), [levels](../game/play/levels.gd). The simulation advances at 60 Hz. Short taps are consumed once. Keep physics independent of presentation. |
 | Retry and settlement | [Runtime](../game/play/runtime.gd), [journey](../game/play/journey.gd), [profile](../game/play/profile.gd). Reuse scenery only for a matching job, vehicle setup and graphics setting. Preserve saved splits and reset world interactions. Pay on reaching the terminal state, even if the handoff is skipped. |
 | Presentation | [Station camera](../game/play/station_view.gd), [actors](../game/play/actor.gd), [scenery](../game/play/scenery.gd), [interface](../game/ui/interface.gd). Preserve the photographed subject independently of the space reserved for the receipt. Keep touch targets clear of the device cutout. |
 | Delivery and builds | [Development guide](DEVELOPMENT.md), [iPhone guide](IPHONE.md), [web packer](../authoring/web.py). The existing Pages workflow builds on changes to the game on main. Use the tracked source and matching export templates to regenerate binaries. |
-
-## Previous road test (PR 26)
-
-The [development guide](DEVELOPMENT.md) includes commands for repeating the tests with disposable profiles. Results below come from scripted play and rendered captures on Linux.
-
-| Check | Result |
-|---|---|
-| Driving with two thumbs | `touch_routes --qa all` rotated through 24, 30, 40 and 60 Hz. The driver delivered 236 of 248 jobs on the first attempt, 164 with three stars. All 44,214 input and payment checks passed. |
-| Spills | The 12 missed jobs were each replayed at six rates from 24 to 120 Hz. The driver finished 51 of 72 attempts and delivered every job at least once. The timing values control simulation steps. They do not measure phone frame rate. |
-| Fixed 60 Hz | The same seeds finished 238 of 248 jobs in Classic and 243 in Training. Three-star finishes rose from 172 to 214. All 45,286 Classic and 31,217 Training checks passed. |
-| Interrupted touches | The uneven-rate driver paused 493 times over 248 jobs and hit a 130 ms hitch every 271 frames. It made 241 deliveries, 171 with three stars. All 46,752 checks passed. |
-| Mechanical Bull | On freight order 1376, eight driver seeds at six rates gave 20 of 48 finishes in Classic and 48 of 48 in Training. Watch how new players handle the bend around 200 m before changing the difficulty. |
-| Recovery sweep | A separate journey simulation reached 248 destinations with 44 automatic recoveries and 2,729 checks passed. The roles report passed 858 checks. |
-| Balance | Across the story, special and freight trials, no route awarded three stars for holding the accelerator without steering. On job 4 the unsteered run earned two stars. All 12 casual trials finished that job. |
-| Camera and animation | The dense dock and portrait tests covered 265 load and vehicle cases at 112 sites. The rig test checks the red lens positions against both sides of 18 imported hulls. The largest measured fish discontinuity was below 0.000031 m across four carrier configurations. |
-| Input and receipts | A rendered Linux run used 387 touch events through the cake delivery, pause, rematch and aquarium. The rematch cut 1.23 seconds and lost one tier. The receipt suite checked 744 outcomes. |
-| Photography and audio | Photo safari captured 18 subjects on 13 routes. All 271 album checks passed. The mix check covered 131 imports and the live bus test passed 31 checks. |
-| Browser | Chromium WebGL reached the cake route, accelerated, steered, paused at 152 m and resumed. The run made 151 pack requests with no duplicates or synchronous fallbacks. The opening pack was 33 MB before the engine download. All 19 Node tests passed. |
-| Packaging | Both Linux and unsigned iOS archives passed verification with 7,137 pack entries, 1,500 models and 131 sound cues. The extracted Linux build passed `release_check.py` through the garage, native window close and save. The iOS launch storyboard uses Center for the 316 × 221 point image. |
-
-## Previous rendering measurements (PR 26)
-
-The comparison used the same camera stops on jobs 0, 16 and 32 at 16%, 34%, 54% and 75% of each route. Each row compares the combined counts for those four frames before and after the tree and vehicle shadow changes. The renderer was Mesa llvmpipe at 844 × 432. Draw calls and primitives measure graphics work. Frame pacing and thermal behaviour need measurement on a phone.
-
-| Job | Detail | Fewer draw calls | Fewer primitives |
-|---|---|---:|---:|
-| 0 | Standard | 3.19% | 10.89% |
-| 16 | Standard | 2.82% | 6.03% |
-| 32 | Standard | 2.74% | 7.84% |
-| 0 | High | 5.17% | 17.36% |
-| 16 | High | 4.58% | 11.00% |
-| 32 | High | 4.43% | 11.93% |
 
 ## Before a public release
 
