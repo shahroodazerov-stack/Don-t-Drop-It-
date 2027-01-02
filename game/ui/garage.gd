@@ -2,7 +2,7 @@
 ## camera pans. The two lower panels leave room for the pickup.
 extends "res://ui/paper.gd"
 const Station:=preload("res://play/barn.gd")
-var ledger_open:=false
+
 
 # Give the truck and its driver more room between the job cards on
 # tablets, keeping the same minimum touch area as the phone.
@@ -257,10 +257,10 @@ func _garage_goals(pos:Vector2) -> void:
     var m=host.profile.missions
     var width:=470.
     var goals:Array=m.current()
-    if not ledger_open:pos.y+=154.
+    pos.y+=154.
     var top:=Rect2(pos,Vector2(width,83.))
     var active:=register("ledger",top)
-    var pad:=Rect2(pos,Vector2(width,237. if ledger_open else 83.))
+    var pad:=top
     shadow(pad,6.)
     soft(pad.grow(4.),9.,Color("612f26"))
     felt(pad,6.,Color("fff1cb") if active else Color("f5dfb0"))
@@ -273,18 +273,7 @@ func _garage_goals(pos:Vector2) -> void:
         var mark:bool=m.got[i]>=goals[i][2]
         soft(Rect2(x-Vector2(36.,6.),Vector2(73.,12.)),3.,PINE if mark else Color("d9b987"))
     line(pos+Vector2(400.,12.),pos+Vector2(400.,71.),CRUST,2.)
-    symbol("down" if ledger_open else "up",pos+Vector2(435.,41.),20.,INK)
-    if not ledger_open:return
-    dash(pos+Vector2(35.,83.),pos+Vector2(width-18.,83.),CRUST,2.,6.)
-    for i in 3:
-        var at:=pos+Vector2(41.,106.+49.*i)
-        var have:int=m.got[i]
-        var target:int=goals[i][2]
-        var finished:=have>=target
-        text_at(goals[i][1],at,24,PINE if finished else TARMAC,.0,width-156.)
-        if finished:symbol("check",at+Vector2(width-87.,0.),15.,PINE,FOAM)
-        else:text_at("%d/%d"%[have,target],at+Vector2(width-64.,0.),23,UMBER,1.,84.)
-        bar(Rect2(at+Vector2(0.,17.),Vector2(width-64.,8.)),float(have)/target,PINE if finished else BUTTER,BISCUIT,CRUST)
+    symbol("right",pos+Vector2(435.,41.),20.,INK)
 
 func _forever(p:Vector2) -> void:
     var loop:=PackedVector2Array()
@@ -325,3 +314,79 @@ func _room_frame() -> void:
 
 func _display_radius(key:String) -> float:
     return get_viewport_rect().size.y*Station.Service.display_radius(key)/ui_scale
+
+## Leave the pencil line running across the fold. Each tab opens the
+## ticket on the right, so the player can see the job before setting off.
+func _ledger()->void:
+    var m:Profile.Missions=host.profile.missions
+    var goals:=m.current()
+    var due:=m.promotion_pay()
+    shade(.67)
+    section("Courier rank %d"%(m.rank+1),"Finish the page for %d coins"%due)
+    back("Garage")
+    var width:=minf(w-168.,1134.)
+    var fold:=width*.493
+    var book:=Rect2(home-Vector2(width*.5,254.),Vector2(width,508.))
+    board(book.grow(18.),24.,Color("284e52"),Color("183038"),10.)
+    corner_stitch(book.grow(10.),18.,Color("3c736e"))
+    soft(book,11.,FOAM)
+    felt(book.grow(-3.),9.,Color("fbebc7"))
+    var p:=book.position
+    for offset in [-7.,-3.,.0,4.]:
+        line(p+Vector2(fold+offset,.0),p+Vector2(fold+offset,book.size.y),trim(UMBER,.12),4.)
+    for i in [0,1,2,3,4,5]:
+        var stud:=p+Vector2(-12.,40.+i*86.)
+        dot(stud+Vector2(38.,.0),10.,NUT)
+        line(stud,stud+Vector2(39.,.0),UMBER,10.)
+        line(stud-Vector2(.0,2.),stud+Vector2(38.,-2.),BUTTER,5.)
+    text_at("Goals",p+Vector2(60.,34.),30,PINE,.0,164.)
+    text_at("Tips x%.1f"%m.multiplier(),p+Vector2(fold-22.,34.),24,UMBER,1.,210.)
+    text_at("Jobs to try",p+Vector2(fold+27.,34.),30,PINE,.0,303.)
+    text_at("%d / 3"%(host.ledger.page+1),p+Vector2(width-27.,34.),24,UMBER,1.,130.)
+    for i in 3:
+        var y:=65.+i*142.
+        line(p+Vector2(44.,y),p+Vector2(width-18.,y),CRUST,2.)
+        var entry:=Rect2(p+Vector2(45.,y+5.),Vector2(width-60.,132.))
+        var row:=entry.get_center().y
+        var tag:="offer."+str(i)
+        var id:int=host.ledger.order(i)
+        var done:=m.done(i)
+        var right:=Vector2(p.x+fold,row)
+        var left:=Vector2(p.x+60.,row)
+        var target:int=goals[i][2]
+        var have:=m.got[i]
+        var span:=fold-90.
+        if id>=0 and not done:
+            var job:Dictionary=host.board.all[id]
+            var lit:=register(tag,entry)
+            if lit:
+                soft(entry,12.,trim(BUTTER,.48))
+                draw_rect(entry.grow(-2.),PINE,false,3.)
+            var to:=right+Vector2(width-fold-46.,.0)
+            var rise:=4. if down==tag else (-2. if lit else .0)
+            right.y+=rise
+            stamp(job.cargo,right+Vector2(86.,.0),Vector2(134.,113.))
+            job_pin(job.twist,right+Vector2(144.,27.),24.)
+            var room:=width-fold-261.
+            text_at(job.title,right+Vector2(182.,-20.),31,TARMAC,.0,room)
+            text_at(Board.REGIONS[job.zone],right+Vector2(182.,24.),25,UMBER,.0,room,true)
+            dot(to+Vector2(.0,5.),29.,NUT)
+            dot(to+Vector2(.0,rise),29.,BUTTER)
+            symbol("right",to+Vector2(.0,rise),19.,TARMAC,BUTTER)
+        elif done:
+            turn(right+Vector2((width-fold)*.5,.0),-.09)
+            var mark:=Rect2(-137.,-38.,274.,76.)
+            draw_rect(mark,PINE,false,5.)
+            draw_rect(mark.grow(-8.),PINE,false,2.)
+            symbol("check",Vector2(-93.,0.),23.,PINE)
+            text_at("Paid",Vector2(-32.,.0),34,PINE,.5,91.)
+            coin(Vector2(36.,.0),18.)
+            text_at("+"+str(m.FEE),Vector2(85.,.0),29,PINE,.5,76.)
+            begin_print()
+        text_at(goals[i][1],left+Vector2(.0,-33.),31,PINE if done else TARMAC,.0,span)
+        bar(Rect2(left+Vector2(.0,4.),Vector2(span-152.,19.)),float(have)/target,PINE if done else BUTTER,BISCUIT,CRUST)
+        text_at("%d / %d"%[have,target],left+Vector2(span-8.,13.),26,PINE if done else UMBER,1.,139.)
+        if not done:
+            coin(left+Vector2(15.,43.),15.)
+            text_at("+"+str(m.FEE),left+Vector2(44.,43.),22,UMBER,.0,164.)
+    chip("shuffle_goals",Vector2(mid,h-66.),Vector2(312.,71.),"Other jobs","again",BUTTER,TARMAC,30)

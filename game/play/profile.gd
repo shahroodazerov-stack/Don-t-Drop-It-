@@ -298,9 +298,11 @@ func count_goal(key:String,amount:=1) -> String:
 ## Seal the result, goals, rank and pay in the same save. The handoff and
 ## receipt can be skipped, or interrupted by suspending the app at the door.
 ## Price the tip before promotion. A new multiplier starts with the next job.
-func _settle(pay:Dictionary, delivered:=false, perfect:=false, tip:=0) -> Dictionary:
+func _settle(pay:Dictionary, delivered:=false, perfect:=false, tip:=0,job:={}) -> Dictionary:
     var earlier:=goal_fees
-    if delivered:count_goal("home")
+    if delivered:
+        count_goal("home")
+        count_goal(missions.postmark(job))
     if perfect:count_goal("perfect")
     if tip>0:count_goal("tip",tip)
     pay.goal_bonus=goal_fees
@@ -486,4 +488,4 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     var pay:={"letter":letter,"district_stamp":stamp_id,"cash":reward,"old_tip":int(old.get("tip",0)),
         "fee":fee,"gratuity":gratuity,"rate":rate,"stars_pay":stars_pay,"crew":crew,
         "old_time":float(old.time),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
-    return _settle(pay,true,gold==3,int(result.get("tip",0)))
+    return _settle(pay,true,gold==3,int(result.get("tip",0)),job)

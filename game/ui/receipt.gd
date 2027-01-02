@@ -278,7 +278,7 @@ func _payment() -> void:
     _receipt_total(purse,p+Vector2(0.,510.),motion)
     var label:="Next job"
     if int(j.job.key)==55:label="Credits"
-    elif int(j.job.key)>=1000 and int(j.job.key)<3000 and host.ticket_from!="garage":label="Freight"
+    elif int(j.job.key)>=1000 and int(j.job.key)<3000 and host.ticket_from not in ["garage","ledger"]:label="Freight"
     chip("retry",p+Vector2(-119.,608.),Vector2(166.,75.),"Again","again",FOAM,COCOA,29)
     chip("next",p+Vector2(96.,608.),Vector2(213.,75.),label,"right",BUTTER,COCOA,30)
     _after_drive()

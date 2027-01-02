@@ -162,6 +162,7 @@ func _draw() -> void:
         "splash":_splash()
         "opening":_opening()
         "garage":_garage()
+        "ledger":_ledger()
         "jobs":_pinned_board()
         "freight":_manifest()
         "ticket":_ticket()

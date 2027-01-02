@@ -51,6 +51,10 @@ func go_back() -> void:
     match view:
         "garage","opening":confirm("quit")
         "jobs","collection","shelf","paid","crash":home()
+        "ledger":
+            order_id=profile.selected
+            home()
+            ui.wants="ledger"
         "studio":catalogue("collection",true)
         "wildlife":
             open_album()
@@ -80,6 +84,10 @@ func go_back() -> void:
             elif ticket_from=="freight":catalogue("freight",true)
             elif ticket_from=="studio":exhibit(showing)
             elif ticket_from=="wildlife":open_safari(false)
+            elif ticket_from=="ledger":
+                barn.rebuild(profile.build)
+                barn.goto(Room.HOME)
+                screen("ledger","offer."+str(ledger.pin))
             else:home()
         "freight":
             if choosing_drive:open_trays(false)
@@ -439,8 +447,19 @@ func command(tag:String) -> void:
                 ui.notice("Saved in "+folder,Paper.SEA,6.)
         "ledger":
             if view=="garage" and profile.medals(0)>0:
-                ui.ledger_open=not ui.ledger_open
+                ledger.open(profile,board)
+                screen("ledger","offer."+str(ledger.pin) if ledger.pin>=0 else "back")
                 mix.varied(&"page",-9.)
+        "shuffle_goals":
+            if view=="ledger":
+                ledger.page=(ledger.page+1)%ledger.SHEETS
+                mix.varied(&"page",-9.)
+        "offer":
+            if view!="ledger" or not value.is_valid_int():return
+            var match_id:=ledger.order(id)
+            if match_id<0 or profile.missions.done(id):return
+            ledger.pin=id
+            activate_order(match_id,"ledger")
         "letters":
             if view in ["paid","garage","album"]:
                 if view=="paid":letter_id=journey.earnings.get("letter",-1)
@@ -519,7 +538,7 @@ func command(tag:String) -> void:
         "next":
             var last:=int(journey.job.key)
             if last==55:credits(true)
-            elif last>=1000 and last<3000 and ticket_from!="garage":
+            elif last>=1000 and last<3000 and ticket_from not in ["garage","ledger"]:
                 catalogue("freight",ticket_from=="freight")
             else:activate_order(profile.selected,"jobs",false,last)
         _:push_warning("Unhandled menu action "+tag)

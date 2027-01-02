@@ -57,6 +57,7 @@ var load_ratio:=.0
 var route_pack:JavaScriptObject
 var packing_start:=.0
 var ticket_from:="garage"
+var ledger:=preload("res://play/ledger.gd").new()
 var calls:Array[int]=[]
 var bench_from:="garage"
 var stack:=[]
@@ -421,10 +422,10 @@ func _select_ticket(job:Dictionary,source:String,direct:bool)->void:
     order_id=id
     zone=Board.page(id) if id<56 or id>=3000 else int(job.zone)
     current_order=job
-    if id<56 or (id>=3000 and profile.count()==56):
+    if source!="ledger" and (id<56 or (id>=3000 and profile.count()==56)):
         profile.selected=id
         profile.save()
-    loan=source=="wildlife"
+    loan=source in ["wildlife","ledger"]
     _order()
     if direct:
         start_route()
@@ -538,7 +539,11 @@ func _event(key:String,data) -> void:
         "boost":_tally("boosts")
         "ramp":_tally("ramps")
         "lap":_tally("home")
-        "tip":_tally(Profile.Missions.TRICKS.get(data[1],""))
+        "tip":
+            _tally(Profile.Missions.TRICKS.get(data[1],""))
+            _tally("combo",int(data[2]))
+        "served":
+            for goal in Profile.Missions.STOPS.get(current_order.twist,[]):_tally(goal)
     match key:
         "impact","collision","gate":bindings.rumble(.71,.226)
         "knock":
