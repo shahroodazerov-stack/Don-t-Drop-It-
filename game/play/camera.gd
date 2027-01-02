@@ -201,7 +201,10 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         side=lerpf(side,.0,tight)
         back=lerpf(back,behind+maxf(4.7,height*1.37),tight)
     if mode==0 and overhead>.0 and not reverse:
-        var amount:=overhead*(1.-tight)*comfort
+        # On short approaches the lift can already be in view at the
+        # loading bay. Keep the rear bumper clear of the home indicator
+        # until the player pulls away, then follow the cable overhead.
+        var amount:=overhead*(1.-tight)*comfort*smoothstep(.0,15.,s-route.start)
         aim+=.996*amount
         aperture+=4.03*amount
     var f := route.tangent(s+1.,4.1)
