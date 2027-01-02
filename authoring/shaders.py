@@ -20,7 +20,13 @@ import web
 
 ROOT = Path(__file__).resolve().parents[1]
 # Quality first, then jobs: every district, night, rain and the odd loads.
-TOURS = ["1,0,9,19,30,33", "1,3000,3003,16,26,41,55", "0,0,24,43", "2,0,12,37,47"]
+TOURS = [
+    "1,0,9,19,30,33",
+    "1,3000,3003,16,26,41,55",
+    "1,1,10,28,36,42,48,52",
+    "0,0,24,43",
+    "2,0,12,37,47",
+]
 
 
 def squeeze(lists):
@@ -62,8 +68,16 @@ def main(godot):
         subprocess.run([godot, "--headless", "--path", game, "--export-release", "Web", site / "index.html"], check=True, stdout=subprocess.DEVNULL)
         web.build(site)
         (site / "shaders.json").unlink()
-        seen = subprocess.run(["node", ROOT / "authoring/web/tour.cjs", site, os.environ.get("CHROMIUM", ""), *TOURS], check=True, stdout=subprocess.PIPE)
-    result = squeeze(json.loads(seen.stdout))
+        # Each browser holds the whole art pack in memory. Close it before
+        # starting the next trip to keep this practical on a small machine.
+        results = []
+        for tour in TOURS:
+            seen = subprocess.run(
+                ["node", ROOT / "authoring/web/tour.cjs", site, os.environ.get("CHROMIUM", ""), tour],
+                check=True, stdout=subprocess.PIPE,
+            )
+            results.extend(json.loads(seen.stdout))
+    result = squeeze(results)
     (ROOT / "authoring/web/shaders.json").write_text(json.dumps(result, separators=(",", ":")) + "\n")
     print(result["title"], "at the title,", result["first"], "at standard detail,", len(result["programs"]), "total programs")
 
