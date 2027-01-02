@@ -109,6 +109,11 @@ const SPILLWAYS:={
     1309:[629,632,629,676,629,-632,629,655,629,"snow",629,-632,629,632,629,629]
 }
 
+# Pinewood's henhouse run. Give the plank bridge a straight run-in.
+# The two crossings between opposing turns have their rails up.
+const HENHOUSE:=[-632,654,632,626,626,641,632,626,626,651,626,636,628,
+        626,626,626,632,660,-632,626,626,628,"log",626,626,626,632,650,-632]
+
 ## The approaches to Red Mesa should still feel different when the
 ## high cab takes the open bypass around the galleries.
 const MESA:={
@@ -128,7 +133,9 @@ static func route(job: Dictionary, specs: Dictionary) -> Array:
     # lengths of the other streets, even when their signals are switched off.
     var calm: bool = job.twist not in ["strap","salvage","slosh","sail"]
     var road: Array
-    if MESA.has(job.key):
+    if job.key==1271:
+        road=HENHOUSE
+    elif MESA.has(job.key):
         road=MESA[job.key]
     elif job.twist=="slosh" and SPILLWAYS.has(job.key):
         road=SPILLWAYS[job.key]
