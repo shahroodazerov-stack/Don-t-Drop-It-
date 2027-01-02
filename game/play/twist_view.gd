@@ -25,6 +25,8 @@ const Saucers:=preload("res://play/saucers.gd")
 var saucers:Saucers
 const Pony:=preload("res://play/pony.gd")
 var pony:Pony
+const Snowmaker:=preload("res://play/snowmaker.gd")
+var globe:Snowmaker
 const Chute:=preload("res://play/chutes.gd")
 var carts:Array[Chute]=[]
 const Floe:=preload("res://play/floe.gd")
@@ -164,6 +166,9 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 add_child(seat)
                 seat.install(d,rig,stop,sling)
                 seats.append(seat)
+        "flurry":
+            globe=Snowmaker.new()
+            add_child(globe)
         "colt":
             pony=Pony.new()
             add_child(pony)
@@ -642,6 +647,11 @@ func event(key:String,data) -> void:
         "pulley":
             _sound(&"latch",-6.,.82)
             _sound(&"creak",-9.,1.64)
+        "lost_flake":_sound(&"snap",-4.,1.18)
+        "flurry":
+            _sound(&"clack",-10.,1.34)
+            _sound(&"ping2" if data>0. else &"ping3",-5.,.839+t.errand.good*.039)
+            effects.fling(_tank(),true,14)
         "ratchet":_sound(&"clack",-4.,1.02+data*.25)
         "pole":
             _sound(&"clack",-7.,1. if data>0 else .74)
@@ -1067,6 +1077,7 @@ func draw(dt:float,driving:bool) -> void:
     for cart in carts:cart.tick(d,rig,effects,mixer,clock)
     for market in markets:market.tick(d,rig,effects,mixer,dt,clock)
     if core:core.draw(d,rig,clock,driving)
+    if globe:globe.draw(d,rig,driving)
     for worker in crew:
         worker.tick(d,clock)
         worker.arc(d,rig)

@@ -277,6 +277,7 @@ func _open_road(from:float,to:float) -> bool:
 func _line(at:float) -> float:
     if errand and kind in ["round","local","span","dynamo","relay","shoal"]:return errand.line(at)
     match kind:
+        "flurry":return errand.globe.trail(at)
         "colt":return errand.foal.line(at)
         "premiere":
             var run:float=at-d.route.start

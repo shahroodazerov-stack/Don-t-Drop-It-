@@ -232,6 +232,11 @@ func tick(dt:float) -> void:
     var exposure := 0. if drive.route.road(drive.s).id in Course.TUNNELS else 1.
     under=move_toward(under,exposure,dt*2.2)
     if drizzle:
+        if drive.twist and drive.twist.kind=="flurry":
+            var q:=drive.twist.errand
+            # Each click of the clockwork lets it snow a little harder outside, too.
+            var amount:=.06+.94*float(q.good)/q.due
+            drops.multimesh.visible_instance_count=roundi(drops.multimesh.instance_count*amount)
         drizzle.set_shader_parameter("focus",camera.position)
         drizzle.set_shader_parameter("time",clock)
         drizzle.set_shader_parameter("intensity",under)

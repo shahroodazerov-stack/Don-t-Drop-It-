@@ -34,7 +34,7 @@ const REPLIES := {
     23:["", "We’ve patched worse at sea.", "That’s a land barnacle.", "Safe in her shed. Good old girl."],
 
     # Frostcap
-    24:["", "It’s snowing on my boots.", "Now both houses have a draught.", "There’s our igloo. There’s us!"],
+    24:["", "One landed on the step.", "The roof’s turning white.", "Look! We’re snowed in!"],
     25:["", "Set it down by the drain.", "Do swans need ears?", "Get the chisel. It needs your name."],
     26:["", "Hello, you two.", "They’ve made a tiny shoal!", "I’ll get the big tank down."],
     27:["", "Where do we keep the mop?", "I’ll take the sticky case.", "Toast for everyone!"],

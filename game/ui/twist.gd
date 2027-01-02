@@ -67,6 +67,7 @@ func delivery_notice(what:String,details) -> void:
         "bank":
             _note("Banked  +%d"%details[0],true)
             coin_time=.22
+        "lost_flake":_note("Bump!   −1 snowflake",false)
         "bust":_note("Lost combo   -%d"%details,false)
         "regain":coin_time=.16
         "lap":lap_time=.0

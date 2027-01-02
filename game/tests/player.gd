@@ -78,7 +78,7 @@ func read(d,dt:float) -> void:
         if t.kind=="kettle":turn=work.exact+work.bad
         elif t.kind=="colt":turn=work.foal.at
         elif t.kind=="roost":turn=work.good+work.bad
-        elif t.kind in ["stars","premiere"]:turn=work.good
+        elif t.kind in ["stars","premiere","flurry"]:turn=work.good
         if target!=turn:
             target=turn
             tempo=rng.randfn(0.,.067 if sharp else .216)
@@ -155,6 +155,11 @@ func read(d,dt:float) -> void:
                 if gap<23.+notice:
                     aim=work.wire(stop,ahead-gap)+pace
                     coasting=gap<2.7+notice and d.v>3.
+            "flurry":
+                if work.good<work.due:
+                    var side:float=work.globe.side
+                    aim=.0 if work.globe.latched else side*(work.globe.reach(d)+.785+pace*.79)
+                    top=minf(top,11.82 if sharp else 13.)
             "colt":
                 var foal=work.foal
                 aim=foal.line(d.s+ahead)+pace*.636

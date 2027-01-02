@@ -414,7 +414,12 @@ func _turn(dt:float,grip:bool) -> void:
             lateral_grip=lerpf(9.2,arc,smoothstep(.0,.48,twist.slide))
         max_turn = minf(max_turn,atan(wheelbase*lateral_grip/maxf(9.,speed*speed)))
     if steering_assist == TRAINING:
-        max_turn *= .86
+        if setup.truck==22 and twist and twist.kind=="flurry":
+            # The lowboy needs its Classic steering lock to rock the globe
+            # across the centre line. Keep the stronger lane guidance.
+            command=input_axis*.75
+        else:
+            max_turn *= .86
     # At speed, soften the wheel slightly. Apply extra damping only if
     # the driver is still steering towards the verge as it approaches.
     if quarry_assist and steering_assist==CLASSIC and not sliding:

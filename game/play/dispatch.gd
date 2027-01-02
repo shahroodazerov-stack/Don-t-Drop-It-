@@ -48,7 +48,7 @@ const PINNED := [
     [370,22,1291,1071,3,"Duck, duck, boat","The harbour master’s put springs under the duck. See how many hurdles she clears.","duck"],
     [382,13,570,1095,3,"Back from the deep","She made it through the storm. Take the trawler back to her shed, barnacles and all.","wide"],
 
-    [258,16,1301,1099,1,"Snow inside","We live in a snow globe, so naturally I wanted a smaller one. Look out for drifts.","powder"],
+    [258,16,1301,1099,1,"Snow inside","Grandad made a tiny copy of our house. Shake it gently. Hit the wall and a flake drops off.","powder"],
     [337,6,1294,1100,2,"A very cold welcome","They carved this overnight. Catch the shaded road to the ice hall while it still has ears.","statue"],
     [310,1,1299,1096,2,"Fishing on ice","The lake froze over. The seals will flip the little ones out for you. Get the bowl underneath.","thin"],
     [225,14,581,1080,2,"Breakfast club","Six cases of jam and one very bad road. Nobody wants to lick it up again.","jam"],

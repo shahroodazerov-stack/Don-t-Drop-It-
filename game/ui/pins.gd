@@ -6,7 +6,7 @@ const WORK_INK:={
     "span":Color("aa4233"),"sail":Color("25657c"),"slosh":Color("20638b"),
     "lookout":Color("4c486f"),"dynamo":Color("1e6f6d"),"hop":Color("45673b"),"relay":Color("33597a"),"shoal":Color("1d6a83"),
     "salvage":Color("913749"),"kettle":Color("b2382f"),"stars":Color("41356a"),"premiere":Color("5b3561"),"roost":Color("4e496b"),"colt":Color("166561"),"coil":Color("42315a"),"crane":Color("1b5768"),"sling":Color("783655"),"bear":Color("413e65"),"eggs":Color("873c34"),
-    "piano":Color("963529"),"glass":Color("394f79")}
+    "flurry":Color("176685"),"piano":Color("963529"),"glass":Color("394f79")}
 const CLASSIC_PINS:={"cake":Tile.CAKE,"strap":Tile.STRAP,"fuse":Tile.FUSE,"fish":Tile.FISH,"ice":Tile.ICE}
 
 func job_pin(kind:String,p:Vector2,r:float,full:=true)->void:
@@ -64,6 +64,15 @@ func job_pin(kind:String,p:Vector2,r:float,full:=true)->void:
                 line(p+Vector2(11.*s,-11.)*u,p+Vector2(.0,-6.)*u,bright,2.25*u,true)
             dot(p+Vector2(.0,-7.)*u,3.72*u,body)
             line(p,p+Vector2(.0,13.)*u,bright,6.*u,true)
+        "flurry":
+            var center:=p+Vector2.UP*2.6*u
+            arc(center,10.46*u,-PI*1.27,PI*.27,body,2.52*u)
+            for j in 6:
+                var branch:=Vector2.UP.rotated(j*TAU/6.)
+                line(center,center+branch*6.755*u,body,2.67*u,true)
+            dot(center,3.24*u,bright)
+            line(p+Vector2(-8.,7.)*u,p+Vector2(8.,7.)*u,bright,3.36*u,true)
+            line(p+Vector2(-10.,11.)*u,p+Vector2(10.,11.)*u,body,4.616*u,true)
         "colt":
             arc(p-Vector2(0.,1.)*u,10.1*u,-.734,PI+.734,bright,6.1*u)
             for side:float in [-1.,1.]:

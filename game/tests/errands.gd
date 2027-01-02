@@ -70,6 +70,9 @@ func survey()->void:
         var q:Duties=d.twist.errand
         var r:=d.route
         check(q!=null and q.rule==k,"rule "+str(job.key))
+        if k=="flurry":
+            check(q.globe and q.stops.is_empty() and q.due==12 and r.bays.is_empty(),"snow globe")
+            continue
         if k=="colt":
             check(q.foal and q.stops.is_empty() and q.due==8 and r.bays.is_empty(),"pinewood escort")
             continue

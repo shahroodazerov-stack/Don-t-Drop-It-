@@ -7,6 +7,8 @@ const Premiere:=preload("res://play/premiere.gd")
 var race:Premiere
 const Conker:=preload("res://play/conker.gd")
 var foal:Conker
+const Flurry:=preload("res://play/flurry.gd")
+var globe:Flurry
 const Polarity:=preload("res://play/polarity.gd")
 var field:Polarity
 const Slew:=preload("res://play/slew.gd")
@@ -73,7 +75,12 @@ func _init(drive)->void:
     rule=drive.job.twist
     rank=drive.job.rank
     _seed.seed=int(drive.job.seed)+4189
-    if rule=="colt":
+    if rule=="flurry":
+        globe=Flurry.new()
+        globe.first=drive.route.start
+        due=Flurry.TARGET
+        drive.route.bays.clear()
+    elif rule=="colt":
         foal=Conker.new()
         due=Conker.TOTAL
         drive.route.bays.clear()
@@ -248,6 +255,7 @@ func reset(tuning:=1.)->void:
     if motor:motor.reset()
     if lunch:lunch.reset()
     if foal:foal.reset(d,tuning)
+    if globe:globe.reset(d,tuning)
     if roost:roost.reset(d,tuning)
     if race:race.start(d,tuning)
     good=0
@@ -840,6 +848,10 @@ func _count(t)->void:
 
 func step(t,dt:float)->void:
     late=maxf(0.,late-dt)
+    if globe:
+        globe.step(d,t,self,dt)
+        _count(t)
+        return
     if foal:
         foal.step(d,t,self,dt)
         _count(t)

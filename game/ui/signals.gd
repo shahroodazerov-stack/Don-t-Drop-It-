@@ -108,6 +108,12 @@ func _instruction(t)->void:
                 else:_call("Hold","clock")
             elif gap<39.87:_call("Hold "+button,"sound",true)
             elif guided and gap<55.:_call("Lift ahead","road")
+        "flurry":
+            if d.time-q.globe.click<.26:_call("Snow!","star",true,1.)
+            elif q.globe.latched:_call("Steady","check",true,q.progress)
+            elif guided and q.good<q.due:
+                if q.globe.side<0.:_call("Steer left","back",false,q.progress)
+                else:_call("Steer right","right",false,q.progress)
         "colt":
             var f:=q.foal
             if q.good==q.due:return

@@ -4,7 +4,7 @@ extends RefCounted
 
 const STORY:={
     2:"round",4:"local",6:"band",7:"span",10:"colt",11:"relay",13:"band",14:"lookout",15:"span",
-    18:"sail",20:"dynamo",21:"slosh",22:"hop",23:"span",26:"shoal",28:"sling",31:"sail",
+    18:"sail",20:"dynamo",21:"slosh",22:"hop",23:"span",24:"flurry",26:"shoal",28:"sling",31:"sail",
     32:"salvage",33:"relay",34:"round",35:"slosh",36:"kettle",37:"stars",38:"local",40:"band",41:"dynamo",42:"premiere",43:"roost",
     44:"span",47:"local",48:"crane",51:"hop",52:"coil",53:"sail",54:"strap"
 }
@@ -108,6 +108,10 @@ const TEXT:={
         "label":"Lunch lift","goal":"Serve three riders",
         "how":"Hold to pull. Let go in the green",
         "lost":["One rider still hungry","Down to the last lunch","No lunch on the lifts"]},
+    "flurry":{
+        "label":"Snow globe","goal":"Shake loose twelve snowflakes",
+        "how":"Steer left, then right. Keep weaving",
+        "lost":["The snow’s settling","Still a little bare","We missed the snow"]},
     "colt":{
         "label":"Pony trail","goal":"Earn eight horseshoes",
         "how":"Stay in the green behind Conker",
