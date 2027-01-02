@@ -402,7 +402,22 @@ func _photo() -> void:
         var title:String=host.board.label(id) if id else "Vehicle"
         var active:bool=id and guide.framed(host.journey.camera,host.journey.earth)==id
         var swap:="D-pad" if pad else ("Switch" if touch else "[   ]")
-        chip("catch",Vector2(mid-149. if id else mid,62.),Vector2(369.,64.),title+"   •   "+swap,"next",FOAM,TARMAC,27,"Switch subject")
+        var visit=host.journey.visits
+        if visit.shop:title=visit.shop.site.title
+        elif not id and guide.nearby[0].has("shop"):title="Visit "+guide.nearby[0].title
+        var has_tab:bool=id or visit.shop
+        var width:=421. if visit.shop else (482. if not id else 369.)
+        chip("catch",Vector2(mid-149. if has_tab else mid,62.),Vector2(width,64.),title+"   •   "+swap,"next",FOAM,TARMAC,27,"Switch subject")
+        if visit.shop:
+            var word:="Hold still" if visit.left>0. else "Wind the key"
+            if pad:word+="   R3"
+            elif not touch:word+="   "+host.key_name("horn")
+            chip("clockwork",Vector2(mid+216.,62.),Vector2(277.,64.),word,"pause" if visit.left>0. else "again",BUTTER,TARMAC,26)
+            if host.profile.prefs.captions and visit.ttl>.0:
+                var pos:=Vector2(mid,h-162.)
+                var space:=measure(visit.caption,23,true)+45.
+                pill(pos,Vector2(space,46.),15.,TARMAC)
+                text_at(visit.caption,pos,23,IVORY,.5,space-28.,true)
         if id:
             var check:String="In frame" if guide.seen.has(id) else "In frame    +%d"%guide.FEE
             badge(Vector2(mid+190.,62.),check if active else "Reframe subject","photo",263.,PINE if active else RUST,IVORY,24)

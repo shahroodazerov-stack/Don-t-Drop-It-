@@ -118,6 +118,7 @@ func toggle_photo() -> void:
         if not journey.photo:return
         profile.safari.reset()
         if journey.phase==Journey.DRIVING:profile.safari.find_nearby(journey.houses.shore.exhibits,journey.d.s)
+        if journey.phase in [Journey.DRIVING,Journey.PAID]:journey.visits.add_stops(profile.safari,journey)
         popup("photo","snap")
         mix.play(&"swipe",-9.)
 
@@ -176,7 +177,11 @@ func change_focus(delta:int)->void:
     ui.flash=.0
     ui.toast=""
     guide.choice=posmod(guide.choice+delta+1,guide.nearby.size()+1)-1
+    journey.visits.leave(journey)
     if guide.choice<0:center_camera()
+    elif guide.nearby[guide.choice].has("shop"):
+        journey.visits.aim(journey,guide.nearby[guide.choice].shop)
+        mix.varied(&"tick",-9.)
     else:
         var animal:Dictionary=guide.nearby[guide.choice]
         guide.aim_at(animal,journey.camera,journey.route)
@@ -410,6 +415,17 @@ func command(tag:String) -> void:
             license_page=0
             popup("licenses","license+1")
         "photo":toggle_photo()
+        "visit":
+            if view!="paid" or not journey.visits.attraction:return
+            toggle_photo()
+            if view!="photo":return
+            var guide=profile.safari
+            for i in guide.nearby.size():
+                if guide.nearby[i].get("title","")==journey.visits.attraction:
+                    guide.choice=i-1
+                    change_focus(1)
+                    command("clockwork")
+                    break
         "album":open_album()
         "wildlife":open_safari()
         "wild_shot":
@@ -420,6 +436,10 @@ func command(tag:String) -> void:
             var job_id:=int(profile.safari.MARKERS[id][0])
             activate_order(job_id,"wildlife")
         "catch":change_focus(1)
+        "clockwork":
+            if view=="photo" and journey and journey.visits.shop:
+                journey.visits.wind()
+                mix.varied(&"latch",-8.)
         "enlarge":open_print(id)
         "favorites":open_album(not album.favorites_only)
         "keep":

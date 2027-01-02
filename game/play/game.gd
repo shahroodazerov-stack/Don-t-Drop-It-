@@ -259,6 +259,8 @@ func _key(event:InputEventKey) -> void:
     elif view in ["freight","collection"] and (code==KEY_SLASH or (code==KEY_F and event.ctrl_pressed)):
         command("search")
         get_viewport().set_input_as_handled()
+    elif view=="photo" and action=="horn" and journey.visits.shop:
+        if not event.echo:command("clockwork")
     elif view=="pause" and action=="pause":
         if not event.echo:resume()
     elif view in ["photo","paid","crash","pause","studio"] and action=="photo":
@@ -313,6 +315,8 @@ func _pad_button(button:int) -> void:
             if view in ["shop","fleet"]:command("fit")
             elif view=="studio":command("demo")
             elif view=="photo":command("hide")
+        JOY_BUTTON_RIGHT_STICK:
+            if view=="photo":command("clockwork")
         JOY_BUTTON_Y:
             if view in ["photo","studio","ticket","shop","fleet"]:center_camera()
         _:
@@ -321,6 +325,7 @@ func _pad_button(button:int) -> void:
 func _process(dt:float) -> void:
     super(dt)
     if view!="photo" or shutter or closed:return
+    journey.visits.run(clampf(dt,.0,.12),journey.camera.position,mix)
     var pan:=Vector2.ZERO
     for code in Bindings.MENU:
         if Input.is_physical_key_pressed(code):pan+=Bindings.MENU[code]

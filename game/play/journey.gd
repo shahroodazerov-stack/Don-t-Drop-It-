@@ -72,6 +72,7 @@ var started:=false
 var hit:=false
 var moved:=false
 var photo:=false
+var visits:=preload("res://play/visits.gd").new()
 var reverse:=false
 var terminal:=false
 var stats:Dictionary={}
@@ -421,6 +422,7 @@ func _arrive() -> void:
     if job.key==55:
         launch=Launch.new()
         launch.install(end.model,effects)
+    visits.advertise(self)
     _change(PAID)
     _station_view(end,1.)
     effects.celebrate(end.focus()+Vector3.UP*1.22,.86,43)
@@ -456,6 +458,7 @@ func invite(framed:bool)->void:
 
 func toggle_photo() -> void:
     if photo:
+        visits.leave(self)
         photo=false
         picture_side=0
         if sitter:sitter.hide()

@@ -282,8 +282,14 @@ func _payment() -> void:
     chip("retry",p+Vector2(-119.,608.),Vector2(166.,75.),"Again","again",FOAM,COCOA,29)
     chip("next",p+Vector2(96.,608.),Vector2(213.,75.),label,"right",BUTTER,COCOA,30)
     _after_drive()
+    var free:=w-343.-(left+465.)
     if purse.get("letter",-1)>=0:
-        chip("letters",Vector2(w-465.,65.),Vector2(238.,68.),"Read letter","mail",BUTTER,TARMAC,28)
+        var dim:=minf(238.,free)
+        chip("letters",Vector2(w-343.-dim*.5,65.),Vector2(dim,68.),"Read letter","mail",BUTTER,TARMAC,28)
+    elif j.visits.attraction and not itemized and free>=184.:
+        var note:String=j.visits.SHOWS[j.visits.attraction]
+        var dim:=minf(free,maxf(222.,measure(note,28)+79.))
+        chip("visit",Vector2(w-343.-dim*.5,65.),Vector2(dim,67.),note,"play",FOAM,TARMAC,28,"Wind the key in photo mode")
     if not _countdown():
         var shop=host.profile.counter
         var slot:=Vector2(w-202.,165.)

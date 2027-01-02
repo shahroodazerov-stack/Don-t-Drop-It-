@@ -17,6 +17,8 @@ const CONTACT:={
     "Boatyard":[&"belly_flop",1./.232,.862/.232,Vector3(-1.5,.6,.0),.817],
     "Ski jump":[&"ski_tips",Ski.GAP,Ski.RUN+Ski.AIR,Vector3(Ski.END_X,Ski.LAND,Ski.LANE),1.],
     "Snow works":[&"ski_tips",Patrol.PERIOD,Patrol.FLIGHT,Patrol.TARGET+Vector3.UP*1.8,.796],
+    "Avalanche school":[&"bark",Patrol.LEGS,Patrol.DASH+.69,Vector3(.0,.92,2.569),.81],
+    "Lost property":[&"hatbox",5.468,.712,Vector3(-.673,2.8,1.863),1.144],
     "Wild west":[&"clapper",3.741,.807,Vector3(.0,1.6,2.),1.],
     "Dust-up":[&"clapper",3.741,.807,Vector3(.0,1.6,2.),.927],
     "Street repairs":[&"manhole",5.738,1.383,Vector3(-.91,1.27,1.03),1.],
@@ -57,6 +59,7 @@ const PASS:={
 }
 
 const DESCRIPTIONS:={
+    &"bark":"Dog barks", &"hatbox":"Hat pops up",
     &"joinery":"Hammer taps", &"twin_mallets":"Drumsticks", &"heartwood":"Wood clunks",
     &"belly_flop":"Splash", &"ski_tips":"Snow crunches", &"skates":"Blades on ice",
     &"clapper":"Clapperboard snaps", &"manhole":"Tuba and tin lids",
