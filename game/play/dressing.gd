@@ -58,7 +58,7 @@ const PROPS := [
 const HERD := [[1020,1020,1022,1023,1024,1026,1030],[1031,1032,1034,1037,1038,1039],[1029,1054,1059,1061],[1042,1025,1031,1036],[1048,1047,1049,1027],[1059,1060,1058],[1030,1058,1044,1033]]
 const FLY := [1060,1062,1061,1060,1063,1060,1064]
 const RAILS := [680,680,684,686,683,681,682]
-const BOULDERS := [0,831,828,831,827,831,826]
+const BOULDERS := [0,831,828,831,827,0,826]
 var valley: Valley
 var db: Library
 var r: Course
@@ -153,6 +153,7 @@ func install(floor_field:Valley) -> void:
     fair.install(self)
     acts.picking(self)
     _town()
+    if zone==5:preload("res://play/neighbours.gd").new().build(self)
     _encounters()
     shore.install(self)
     preload("res://play/promenade.gd").new().install(self,fair)
@@ -215,7 +216,7 @@ func _reserve() -> void:
                 for v:float in [-.7,0.,.7]: used(rec.pose*Vector3(u*reach,0.,v*reach),reach*.36)
         if rec.id in Course.TUNNELS and rec.id!=654: used(r.at(rec.x),6.)
     for s in [r.start,r.finish]:
-        var apron := 1. if int(job.key)%2 else -1.
+        var apron := r.apron(s==r.finish)
         var length := 18. if s==r.finish or int(job.origin)<1480 else 10.5
         used(r.at(s,apron*length*.77),length+3.)
         if s==r.start: used(r.at(s,-apron*6.),7.)

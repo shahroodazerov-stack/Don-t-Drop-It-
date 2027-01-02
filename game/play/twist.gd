@@ -52,15 +52,13 @@ const PLAIN := {
 const Freight:=preload("res://play/freight.gd")
 
 ## Career jobs with a rule other than the straps, and the animal in a chase.
-const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],6:["glass"],8:["bear"],9:["eggs",1033],10:["bear"],11:["eggs",1039],12:["fuse"],14:["bear"],16:["fish"],17:["glass"],19:["ice"],25:["ice"],
-    26:["eggs",1057],27:["glass"],28:["eggs",1025],30:["bear"],31:["strap"],33:["eggs",1035],36:["eggs",1049],37:["glass"],43:["eggs",1058],
+const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],8:["bear"],9:["eggs",1033],10:["bear"],12:["fuse"],14:["bear"],16:["fish"],17:["glass"],19:["ice"],25:["ice"],
+    27:["glass"],28:["eggs",1025],30:["bear"],31:["strap"],
     44:["strap"],46:["bear"],48:["fuse"],50:["bear"]}
 ## Jobs that borrow a rule but not its words.
 const OWN := {
     1:{"goal":"Don't spill the milk","how":"Every pothole spills some. Weave between them",
         "lost":["There goes a pint!","The cats are following us!","No use crying over it"]},
-    6:{"goal":"Bring the cello with all four strings","how":"Every pothole costs a string. Weave between them",
-        "lost":["There goes the A!","That was the G!","Four strings, none of them attached"]},
     55:{"goal":"Keep the rocket cool to the pad","how":"Run the front wheels through the blue pools",
         "lost":["First fuse gone!","One fuse left!","Launch scrubbed!"]}}
 const PESTS := [1023,1033,1061,1025,1049,1058,1035]
@@ -72,7 +70,7 @@ const GLASS_SPEED := 5. ## m/s, safe crossing speed for a pothole
 ## Two on the left, two on the right, then a switch at the last bend.
 ## Give the driver room to straighten out as the opening corner
 ## unwinds. The coins use these same measured offsets.
-const FIRST_HOLE:={24:-1.658,42:-1.498,45:1.512}
+const FIRST_HOLE:={24:-1.658,45:1.512}
 const GLASS_SHEETS := [1.2,-.7,-.9,1.1,1.1,-.9]
 ## Move these potholes toward the outside of the bends. A second
 ## dodge immediately after landing is particularly hard on a long bed.
@@ -268,8 +266,11 @@ func _open_road(from:float,to:float) -> bool:
 
 ## Where a good driver would be. The coins follow it.
 func _line(at:float) -> float:
-    if errand and kind in ["round","local","span","dynamo"]:return errand.line(at)
+    if errand and kind in ["round","local","span","dynamo","relay","shoal"]:return errand.line(at)
     match kind:
+        "premiere":
+            var run:float=at-d.route.start
+            return 1.31*(smoothstep(14.,33.,run)-2.*smoothstep(102.,143.,run)+smoothstep(289.,325.,run))
         "ice":return LANE*.8*sin((at-d.route.start)*.062)
     var marks:Array=hay if kind in ["fuse","piano","glass"] and hay else d.route.stamps
     for i in range(marks.size()-1,-1,-1):
@@ -318,7 +319,7 @@ func _blocked(s:float,x:float) -> bool:
     return false
 
 func reset() -> void:
-    if errand:errand.reset()
+    if errand:errand.reset(level)
     left=FULL
     last_loss=""
     if rush:
@@ -504,6 +505,7 @@ func drop(why:="",short_order:=false) -> bool:
     if kind=="strap":d.load_state.reseat=1.86
     _balance_load()
     var message:String=words(d.job,"lost")[FULL-left-1]
+    if why=="fender":message="Broken bulb" if left==2 else "Last bulb"
     if errand and why=="lean":message="Lashing slipped" if left==2 else "One lashing left"
     d.emit("lose",[FULL-left,message,why,lost])
     return true
@@ -517,6 +519,9 @@ func pedals(gas:float,foot:float) -> Vector2:
 
 ## Extra push along the road, in m/s².
 func push() -> float:
+    # The telescope spends the charge on the lens stabiliser.
+    if kind=="stars":return .0
+    if kind=="premiere" and boost<=0. and errand.race.launch>.0:return errand.race.assist()
     if boost<=0. and kick>0.:return 9.
     if boost>EASE:return 9.
     # Hand the truck back at a speed the next bend can take.
@@ -876,5 +881,12 @@ func _ice(dt:float) -> void:
 
 func result() -> Dictionary:
     var score:={"stars":clampi(left,1,FULL),"tip":roundi(tip),"finale":finale,"line":words(d.job,"said")[clampi(left,1,FULL)]}
-    if errand:score.errand={"good":errand.good,"bad":errand.bad,"exact":errand.exact,"total":errand.stops.size()}
+    if errand:score.errand={"good":errand.good,"bad":errand.bad,"exact":errand.exact,"total":errand.due if errand.due else errand.stops.size()}
+    if kind=="premiere":
+        score.errand.total=errand.race.cars.size()
+        score.errand.place=errand.race.place
+        if score.stars!=4-score.errand.place:
+            score.line="Split the tickets and the repairs?"
+            if score.errand.place==1:
+                score.line="You won! I’ll pay for the bulb." if score.stars==2 else "You won! I’ll pay for the bulbs."
     return score

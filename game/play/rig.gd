@@ -12,6 +12,7 @@ const Residents := preload("res://inspection/people.gd")
 const Traffic := preload("res://inspection/traffic.gd")
 const Street := preload("res://inspection/street.gd")
 const Liquid := preload("res://inspection/liquid.gd")
+const BOWL:=preload("res://play/bowl.gdshader")
 const Depot := preload("res://play/depot.gd")
 const PAINTS := ["Factory","Tangerine","Spruce","Butter","Bluebird","Raspberry","Plum","Mint",
     "Air mail","Checker","Ripples","Clover","Hairpin","Pit crew","Club racer","Sunset","Sea glass","Sardine"]
@@ -254,6 +255,13 @@ func _load() -> bool:
     if not depot.loads.mount(bed,carrier_id,cargo,item):
         cargo.free()
         return false
+    if id==334:
+        # Face the hinged jaw toward the tailgate. The skull sits
+        # slightly off-centre on the plinth. Keep the fitted box fixed.
+        var center:=(Library.vector(item.minimum)+Library.vector(item.maximum))*.5
+        var place:=cargo.transform*center
+        cargo.rotate_object_local(Vector3.UP,PI)
+        cargo.position=place-cargo.basis*center
     if id == 263 and carrier_id == 1:
         batten = depot.shop.secure_milk(vehicle)
     return true
@@ -347,6 +355,17 @@ func bind_payload(payload: Node3D) -> void:
         _strap(clamp_node,STRAP_DYE[setup.strap])
     if id == 210: toppers = couple(cargo.find_child("Topper",true,false))
     fish.clear()
+    if id==310:
+        var bowl:=cargo.find_child("Hull",true,false) as MeshInstance3D
+        for i in bowl.mesh.get_surface_count():
+            # Only the thin shell. The clear foot, the gravel and the
+            # moving liquid keep their separate surface treatments.
+            var glass:=bowl.get_active_material(i) as BaseMaterial3D
+            if glass and glass.albedo_color.a<.12:
+                var glaze:=ShaderMaterial.new()
+                glaze.shader=BOWL
+                glaze.render_priority=2
+                bowl.set_surface_override_material(i,glaze)
     if id == 303:
         for i in range(1,4):
             var f := wildlife.stock(cargo,i)
@@ -858,6 +877,9 @@ func pose(sway: Vector2, wave: Vector2, clock: float, stress: float, held := fal
     elif id in [303,304,310]:
         var grade := cargo_home.basis.inverse()*Vector3(wave.x,0,wave.y)
         Liquid.tilt(cargo,item,Vector2(grade.x,grade.z))
+        if id==310:
+            Motion.pose(cargo,item,"Tail_1",sin(clock*10.16)*16.)
+            Motion.pose(cargo,item,"Goldfish_1",cos(clock*2.26)*22.)
         for i in fish.size(): wildlife.tank_pose(fish[i],sin(clock*2.17+i)*11.,clock*.94+.333*i)
         axis = Basis(Vector3.BACK,-a*.035)*Basis(Vector3.RIGHT,b*.036)
     elif id == 365:

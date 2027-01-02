@@ -7,7 +7,7 @@ const RANGE:={
     "ice":[.4,3.],"fuse":[.5,3.],"glass":[.2,2.4],
     "slosh":[.92,1.69],"round":[.82,1.6],"local":[.76,1.48],"span":[.64,1.49],
     "sail":[.52,1.72],"hop":[.76,1.63],"band":[.84,1.46],"lookout":[.66,1.6],
-    "dynamo":[.71,1.82],"salvage":[.76,1.62]
+    "dynamo":[.71,1.82],"relay":[.78,1.65],"shoal":[.73,1.59],"kettle":[.82,1.62],"stars":[.79,1.72],"premiere":[.7,1.56],"roost":[.72,1.79],"salvage":[.76,1.62]
 }
 
 func score(d:Drive,level:float) -> Dictionary:

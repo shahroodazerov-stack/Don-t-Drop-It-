@@ -80,7 +80,8 @@ func delivery_notice(what:String,details) -> void:
         "served":
             signal_time=.0
         "passed":
-            if _rules().kind in Duties.CALLS:say("Missed one",RUST,1.25)
+            if _rules().kind=="relay":say("Cart left empty",RUST,1.25)
+            elif _rules().kind in Duties.CALLS:say("Missed one",RUST,1.25)
         "goose":say("HONK" if _rules().d.job.pest==1029 else "Here comes the %s!"%_rules().d.job.pest_name,RUST,1.6)
         "shoo":say("That did it",PINE,1.3)
         "calm":say("All quiet",PINE,1.2)
@@ -300,6 +301,20 @@ func _speedometer(d:Drive,boosting:bool) -> void:
         var q:=Vector2(p.x-60.+u*120.,p.y-25.+11.*pow(2.*u-1.,2.))
         var len0:=9. if n%3==0 else 5.
         line(q,q+Vector2((.5-u)*len0*.73,len0),RED if n>9 else SHAFT,3.)
+    if d.job.twist in ["relay","stars"]:
+        var work:=d.twist.errand
+        var cart:=work.next()
+        var sky:=work.rule=="stars" and work.good<work.due
+        if sky or cart and work.gap()<35.:
+            var target:float=(work.sight() if sky else cart.speed)*3.6/95.
+            var margin:float=(work.aperture() if sky else work.margin())*3.6/95.
+            var aligned:=absf(roll-target)<=margin
+            var paint:=PINE if aligned else Color("bf7521")
+            for i in 8:
+                var u:=target+margin*(.25*i-1.)
+                var a:=Vector2(p.x-60.+u*120.,p.y-25.+11.*pow(2.*u-1.,2.))
+                var b:=u+margin*.25
+                line(a,Vector2(p.x-60.+b*120.,p.y-25.+11.*pow(2.*b-1.,2.)),paint,10.,true)
     var pointer:=Vector2(p.x-60.+roll*120.,p.y-28.+11.*pow(2.*roll-1.,2.))
     poly(PackedVector2Array([pointer+Vector2(-6.,.0),pointer+Vector2(6.,.0),pointer+Vector2(.0,13.)]),RED)
     var unit:="mph" if mph else "km/h"
@@ -648,7 +663,9 @@ func _nudge(d:Drive,t:Rules) -> void:
             icon="sound"
         elif host.journey.courier and host.journey.courier.flying():return
         elif t.charged and not t.wanted and t.boosts==0 and charge_age<3.1:
-            words="Boost to bank your combo" if touch else "%s to boost and bank"%host.key_name("brace")
+            if t.kind=="stars":
+                words="Focus steadies the lens" if touch else "%s to focus"%host.key_name("brace")
+            else:words="Boost to bank your combo" if touch else "%s to boost and bank"%host.key_name("brace")
             tone=PINE
             icon="flame"
         else:
@@ -767,8 +784,10 @@ func _pads(t:Rules) -> void:
     elif t.errand and t.errand.in_use():
         var cooling:bool=t.kind=="salvage" and t.errand.pulse>0.
         var label:String=BUTTON_NAMES[t.kind] if not cooling else "%d s"%ceili(t.errand.pulse)
-        _pedal("horn",INK if cooling else SEA,"clock" if cooling else "sound",label,
-            t.errand.cue() and (host.profile.prefs.guide or t.kind=="band"))
+        var butter:bool=t.kind=="kettle" and t.errand.progress>=t.errand.butter()
+        var lit:bool=t.errand.cue() and (host.profile.prefs.guide or t.kind in ["band","kettle"])
+        _pedal("horn",RUST if butter else (INK if cooling else SEA),
+            "clock" if cooling else "sound","Double" if butter else label,lit)
     elif drive_buttons.has("horn"):
         var haunted:bool=d.job.kind=="haunt"
         _pedal("horn",SEA,"sound","Honk" if haunted else "Say hi",haunted and assist)
@@ -815,6 +834,8 @@ func _slide(t:Rules) -> void:
 func _booster(t:Rules) -> void:
     var touch:=host.touch() as bool
     var p:=Vector2(w-389.,h-110.) if touch else Vector2(w-103.,h-98.)
+    var name0:="Focus" if t.kind=="stars" else "Boost"
+    var glyph:="star" if t.kind=="stars" else "flame"
     var active:=t.boost>.0
     var full:=t.charged and not active
     var charged:=full and not t.wanted
@@ -838,9 +859,9 @@ func _booster(t:Rules) -> void:
             if amount>.0:arc(p,r-6.,a,a+TAU*.86/Rules.CHAIN*amount,BUTTER if not active else IVORY,8.)
     if active:
         text_at("%.1f"%t.boost,p-Vector2(0.,10.),32,TARMAC)
-        text_at("Boost",p+Vector2(0.,18.),23,TARMAC)
+        text_at(name0,p+Vector2(0.,18.),23,TARMAC)
     elif full:
-        symbol("clock" if t.wanted else "flame",p-Vector2(0.,13.),27.,TARMAC,BUTTER)
-        text_at("Queued" if t.wanted else "Boost",p+Vector2(0.,21.),24,TARMAC,.5,r*1.55)
+        symbol("clock" if t.wanted else glyph,p-Vector2(0.,13.),27.,TARMAC,BUTTER)
+        text_at("Queued" if t.wanted else name0,p+Vector2(0.,21.),24,TARMAC,.5,r*1.55)
         if not touch and charged:badge(p-Vector2(0.,r+38.),host.key_name("brace"),"",124.,TARMAC,BUTTER,24)
-    else:symbol("flame",p,r*.56,IVORY if t.fuel else Color("91a5b8"),INK)
+    else:symbol(glyph,p,r*.56,IVORY if t.fuel else Color("91a5b8"),INK)

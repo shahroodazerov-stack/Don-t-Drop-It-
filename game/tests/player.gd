@@ -63,12 +63,17 @@ func read(d,dt:float) -> void:
                     break
     var coasting:=false
     var stopping:=false
+    var snap:=false
     var work=t.errand
     if work and style!="regular":
         var stop=work.next()
         var gap:float=work.gap()
-        if target!=work.index:
-            target=work.index
+        var turn:int=work.index
+        if t.kind=="kettle":turn=work.exact+work.bad
+        elif t.kind=="roost":turn=work.good+work.bad
+        elif t.kind in ["stars","premiere"]:turn=work.good
+        if target!=turn:
+            target=turn
             tempo=rng.randfn(0.,.067 if sharp else .216)
             notice=rng.randfn(.0,.87 if sharp else 2.65)
             pace=rng.randfn(.0,.16 if sharp else .51)
@@ -88,6 +93,17 @@ func read(d,dt:float) -> void:
                             stopping=false
                             top=2.
                         if gap< -work.bay_length()+.45 and work.slow<=0.:stopping=false;top=7.
+            "shoal":
+                if gap<27.+notice:
+                    aim=wanted
+                    var pace0:float=work.to_hoop(stop)
+                    top=clampf(pace0+pace*1.07-.85,1.2,16.)
+            "relay":
+                if gap<26.+notice:
+                    aim=wanted
+                    var lead:float=work.trolley(stop)-d.s
+                    var chase:float=clampf(lead*.67,-5.,4.) if stop.release>=0. else maxf(0.,gap-7.-notice)*.42
+                    top=stop.speed+chase+pace*1.63-.84
             "band":
                 if stop and work.beat>0 and work.clock>=2.*stop.tempo+tempo-wait*.4:horn=true
             "span":
@@ -107,6 +123,35 @@ func read(d,dt:float) -> void:
                 if gap<23.+notice:
                     aim=work.wire(stop,ahead-gap)+pace
                     coasting=gap<2.7+notice and d.v>3.
+            "roost":
+                var birds=work.roost
+                if birds.count:
+                    var enough:float=clampf((.467 if sharp else .641)+tempo*.96,.214,.943)
+                    snap=not birds.waiting and not birds.slow and (birds.warning>=enough or birds.count>=3)
+                    if not snap:
+                        top=maxf(top,birds.speed+.87)
+                        coasting=d.v>top and d.v<top+2.85
+            "premiere":
+                var race=work.race
+                var car=race.leader
+                if car:
+                    var free:float=car.lead(d)
+                    var width:float=maxf(.0,d.width-2.45)
+                    var pullout:float=clampf((d.v-car.v)*.91,3.62,9.2)+notice+width*1.46
+                    var draft:bool=not car.spent and not car.ready and car.id!=1154
+                    if not draft or free<maxf(2.82,pullout) or free<12. and d.x*car.side< -1.1:
+                        aim=-car.side*(minf(1.46*d.route.span,d.route.width(d.s)-d.width*.458)+pace*.357)
+                    elif free<25.:aim=car.side*.919*d.route.span
+                elif d.route.finish-d.s<50.:top=16.
+            "stars":
+                if work.good<work.due:
+                    top=work.sight()+pace*1.26-(.34 if sharp else .61)
+                    coasting=d.v>top and d.v<top+1.92
+            "kettle":
+                # Aim for a double. Take a single at the end of the drive.
+                var at:float=work.butter()+(.02 if sharp else -.017)+tempo*.453
+                if d.route.finish-d.s<4.:at=work.popping()
+                horn=work.progress>=at
             "salvage":
                 var part=work.scrap()
                 if part and part.type=="iron" and work.pulse<=.0:horn=part.s-d.s<d.v*(.65+tempo)
@@ -140,6 +185,10 @@ func read(d,dt:float) -> void:
     if coasting and room>24.:
         gas=0.
         brake=0.
+    if snap:
+        gas=0.
+        brake=1.
+        fire=false
     if stopping:
         gas=0.
         brake=1. if d.v>.18 else 0.

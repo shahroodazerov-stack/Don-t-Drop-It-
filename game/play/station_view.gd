@@ -125,6 +125,62 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
             target=target.lerp(stop.reception.portrait(together),together)
             radius=lerpf(radius,6.16*maxf(1.,1.58/aspect),together)
             aperture=lerpf(aperture,37.,together)
+        if stop.nightfall and t>=1.:
+            var u:=smoothstep(.471,2.817,time) if sway>.05 else 1.
+            var scope:=stop.item.global_position+Vector3.UP*2.426
+            var eye:Vector3=-(stop.model.basis*stop.nightfall.TOWARD)-Vector3.UP*.147
+            offset=lerpf(offset,lerpf(.359,.201,smoothstep(1.36,1.936,aspect)),u)
+            target=target.lerp(scope,u)
+            bounds=AABB(bounds.position.lerp(scope-Vector3.ONE*.428,u),bounds.size.lerp(Vector3.ONE*.856,u))
+            dir=dir.slerp(eye.normalized(),u)
+            radius=lerpf(radius,5.296*maxf(1.,1.589/aspect),u)
+            aperture=lerpf(aperture,49.,u)
+        if stop.fledgling and t>=1.:
+            var u:=smoothstep(.264,2.218,time) if sway>.05 else 1.
+            var meet:=stop.model.global_transform*Vector3(5.417,3.91,7.583)
+            bounds=AABB(bounds.position.lerp(meet-Vector3.ONE*.616,u),bounds.size.lerp(Vector3.ONE*1.232,u))
+            target=target.lerp(meet,u)
+            offset=lerpf(offset,.149,u)
+            aperture=lerpf(aperture,38.,u)
+            radius=lerpf(radius,7.866*maxf(1.,1.514/aspect),u)
+            var toe:=atan(offset*aspect*tan(deg_to_rad(.5*aperture)))
+            var angle:Vector3=stop.model.basis.z.rotated(Vector3.UP,-toe+.113)+Vector3.UP*.167
+            dir=dir.slerp(angle.normalized(),u)
+        if stop.orbit and t>=1.:
+            var u:=smoothstep(.428,3.574,time) if sway>.05 else 1.
+            var screen:=stop.model.global_transform
+            var picture:=screen*AABB(Vector3(-5.67,.0,-.405),Vector3(11.34,14.9,8.617))
+            bounds=AABB(bounds.position.lerp(picture.position,u),bounds.size.lerp(picture.size,u))
+            target=target.lerp(screen*Vector3(.0,6.643,2.532),u)
+            offset=lerpf(offset,.352,u)
+            radius=lerpf(radius,maxf(23.063,26.182/aspect),u)
+            aperture=lerpf(aperture,42.,u)
+            var toe:=atan(offset*aspect*tan(deg_to_rad(.5*aperture)))
+            var end_view:Vector3=stop.model.basis.z.rotated(Vector3.UP,-toe+.214)+Vector3.UP*.133
+            dir=dir.slerp(end_view.normalized(),u)
+        if stop.matinee and t>=1.:
+            var u:=smoothstep(.383,2.174,time) if sway>.05 else 1.
+            var screen:=stop.model.global_transform
+            var picture:=screen*AABB(Vector3(-7.386,3.14,.443),Vector3(14.772,9.221,.412))
+            bounds=AABB(bounds.position.lerp(picture.position,u),bounds.size.lerp(picture.size,u))
+            target=target.lerp(screen*Vector3(.0,6.469,.564),u)
+            offset=lerpf(offset,.364,u)
+            radius=lerpf(radius,maxf(20.653,36.411/aspect),u)
+            aperture=lerpf(aperture,42.,u)
+            var toe:=atan(offset*aspect*tan(deg_to_rad(.5*aperture)))
+            dir=dir.slerp(stop.model.basis.z.rotated(Vector3.UP,-toe),u)
+        if stop.site_id==1286 and t>=1.:
+            # First show the keeper at the door. As the lamp turns, reveal
+            # the tower above and the boats beyond the new sea wall.
+            var u:=smoothstep(.48,3.28,time) if sway>.05 else 1.
+            var tower:=stop.model.global_position
+            var target_box:=AABB(tower+Vector3(-2.,.0,-2.),Vector3(4.,19.8,4.))
+            var whole:=bounds.merge(target_box)
+            bounds=AABB(bounds.position.lerp(whole.position,u),bounds.size.lerp(whole.size,u))
+            target=target.lerp(tower+Vector3.UP*8.355,u)
+            dir=dir.slerp(Vector3(.938*side,.624,-.266).normalized(),u)
+            radius=lerpf(radius,26.,u)
+            aperture=lerpf(aperture,44.,u)
         if stop.final_pad and stop.final_pad.connected and t>=1.:
             _launch(camera,stop,aspect,center,bounds,dir,time,sway)
             return

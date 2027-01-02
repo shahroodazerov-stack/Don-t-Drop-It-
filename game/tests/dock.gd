@@ -113,9 +113,12 @@ func _inspect(job: Dictionary, spec: Dictionary) -> void:
     var remote := delivery.begin(d,rig,true)
     check(remote,"receiver")
     check(_near(rig.global_transform,d.frame) and _near(item.global_transform,pose) and item.get_parent()==deck,"preload moved cargo")
-    check(delivery.side()==(1. if int(job.key)%2 else -1.),"lane orientation")
+    var shoulder:=1. if int(job.key)%2 else -1.
+    var cape:bool=job.zone==2 and job.end==1286
+    check(delivery.side()==(1. if cape else shoulder),"lane orientation")
     var loading := pickup.begin(d,rig,false)
     check(loading,"origin")
+    if loading:check(pickup.side()==shoulder,"loading lane")
     check(rig.cargo==item and item.get_parent()==deck,"preload detached cargo")
     if remote and loading:
         trucks[int(spec.truck)] = true

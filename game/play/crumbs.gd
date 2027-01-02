@@ -24,8 +24,8 @@ var crust:MeshInstance3D
 var current:=-1
 var alarm:=-1.
 
-func _pigeon(k:int)->void:
-    var down:Color=PIGEONS[k]
+func _pigeon(k:int,loaf:=true)->void:
+    var down:Color=PIGEONS[k%PIGEONS.size()]
     var t:=Tin.new()
     t.oval(O,Vector3(.183,.171,.282),down)
     t.oval(Z*.136+Y*.044,Vector3(.165,.154,.145),SLATE,8,5)
@@ -50,7 +50,7 @@ func _pigeon(k:int)->void:
         t.bulb(eye+X*side*.018+Z*.014,.034,Tin.INK)
         t.bulb(eye+X*side*.039+Z*.026+Y*.013,.011,Tin.WHITE)
     heads.append(t.fit(bodies[k],"Peck",HEAD))
-    if k==1:
+    if k==1 and loaf:
         t=Tin.new()
         t.block(O,Vector3(.317,.091,.078),LOAF)
         t.block(Y*.007,Vector3(.289,.071,.083),Tin.CREAM)

@@ -57,11 +57,13 @@ var spacing := 2.94
 var margin := 0.
 var height_min := 999.
 var lake_height := -3.2
+var cape:=false
 var rng := RandomNumberGenerator.new()
 
 func prepare(road:Course, sky_light:Weather) -> void:
     name="Landscape"
     r=road
+    cape=r.waterfront()
     sky=sky_light
     zone=r.job.zone
     span=r.span
@@ -83,7 +85,7 @@ func prepare(road:Course, sky_light:Weather) -> void:
         var rear:=9.6 if r.wide else 3.2
         var setback:=11.9 if r.wide else 7.9
         if Vector2(setback+size.z,rear+.5*size.x).length()>radius-1.5:
-            var side:=1. if int(r.job.key)%2 else -1.
+            var side:=r.apron(end==r.finish)
             var offset:=r.frame(end,.0)*Vector3(-side*(setback+.5*size.z),.0,-rear)
             var depth:=.5*Vector2(size.x,size.z).length()+5.5
             platforms.append({"point":offset,"length":depth,"rise":center.y,"warehouse":true})
@@ -108,10 +110,10 @@ func prepare(road:Course, sky_light:Weather) -> void:
             var road_side:=r.at(part.x)
             # Side roads lie level with ours for as far as they go.
             platforms.append({"point":Vector3(center.x,road_side.y,center.z),"length":maxf(size[0],size[2])*.5,"rise":road_side.y})
-    if r.job.twist in ["round","local"]:
+    if r.job.twist in ["round","local","relay","shoal"]:
         for bay in r.bays:
             var curb:=r.at(bay.x,bay.y*(r.width(bay.x)+1.6))
-            platforms.append({"point":curb,"length":3.2,"rise":curb.y})
+            platforms.append({"point":curb,"length":3.85 if r.job.twist=="relay" else 3.2,"rise":curb.y})
     turnout.plan(r,waters)
     corners.plan(r,waters,turnout)
     _survey()
@@ -315,6 +317,12 @@ func _vertex(point:Vector2i,index:int,platforms_here:Array[Dictionary],sites:Arr
     var dark := .996 - .119*(1.-smoothstep(.1,1.21,edge))
     tint=maxf(tint,smoothstep(14.,21.,absf(h)-crown*7.))
     var slope_y:=h
+    if cape and x>14. and absf(s-r.finish)<47.:
+        # A narrow headland for the light, with the harbour below. Smooth
+        # the far side too, or the breakwater cuts a square hole in the sea.
+        var seaward:=smoothstep(14.8,23.4,x-1.22*slope)
+        var width:=1.-smoothstep(34.,47.,absf(s-r.finish))
+        h=lerpf(h,lake_height-1.341,seaward*width)
     if turnout.id and d>2.96*span and absf(s-turnout.station)<18.:
         h=turnout.level(p,d,h,span)
     if sites: h=corners.level(p,d,h,span,sites)

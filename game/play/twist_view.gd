@@ -21,13 +21,23 @@ const Garland:=preload("res://play/garland.gd")
 var strings:Array[Garland]=[]
 const Market:=preload("res://play/market.gd")
 var markets:Array[Market]=[]
+const Chute:=preload("res://play/chutes.gd")
+var carts:Array[Chute]=[]
+const Floe:=preload("res://play/floe.gd")
+var floes:Array[Floe]=[]
 const Perch:=preload("res://play/perch.gd")
+const Motorcade:=preload("res://play/motorcade.gd")
+const StarChart:=preload("res://play/starchart.gd")
+const Popcorn:=preload("res://play/popcorn.gd")
 const Peck:=preload("res://play/peck.gd")
+const Maestro:=preload("res://play/maestro.gd")
 const Dozer:=preload("res://play/dozer.gd")
 const SpiritLevel:=preload("res://play/spirit_level.gd")
 var perch:Perch
 const Filings:=preload("res://play/filings.gd")
 var filings:Filings
+const PeckingOrder:=preload("res://play/pecking_order.gd")
+var pecking:PeckingOrder
 const Rattle:=preload("res://play/rattle.gd")
 const Parasol:=preload("res://play/parasol.gd")
 const GRAVITY := 13.
@@ -95,22 +105,46 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
     mixer=sound
     wildlife=Animals.new(d.route.db)
     rng.seed=77
-    if t.kind in ["round","local","span","hop","dynamo","sail"]:
+    if t.kind in ["round","local","span","hop","dynamo","sail","relay"]:
         for stop in t.errand.stops:
             Chalk.new().paint_stop(d.route,t.errand,stop,self)
     match t.kind:
+        "roost":
+            pecking=PeckingOrder.new()
+            add_child(pecking)
+            pecking.build()
+        "premiere":
+            perch=Motorcade.new()
+            perch.install(self,d,rig)
         "salvage":
             filings=Filings.new()
             add_child(filings)
             filings.build()
             filings.hide()
-        "band","lookout","slosh":
+        "band","lookout","slosh","kettle","stars":
             match t.kind:
-                "band":perch=Peck.new()
+                "band":perch=Maestro.new() if d.job.cargo==346 else Peck.new()
+                "stars":perch=StarChart.new()
+                "kettle":
+                    perch=Popcorn.new()
+                    perch.hot_mark=t.errand.popping()
+                    perch.extra=t.errand.butter()
                 "lookout":perch=Dozer.new()
                 "slosh":perch=SpiritLevel.new()
             add_child(perch)
             perch.mount(rig)
+        "shoal":
+            for stop in t.errand.stops:
+                var hole:=Floe.new()
+                add_child(hole)
+                hole.build(d,rig,wildlife,stop)
+                floes.append(hole)
+        "relay":
+            for stop in t.errand.stops:
+                var cart:=Chute.new()
+                add_child(cart)
+                cart.build(d,stop)
+                carts.append(cart)
         "dynamo":
             for stop in t.errand.stops:
                 var lights:=Garland.new()
@@ -330,7 +364,7 @@ func _shine(dt:float,driving:bool) -> void:
         pads[p].transform=d.route.frame(t.pads[p].s,t.pads[p].x).scaled_local(Vector3(1.05-give*.2,.62*(1.+give),1.05-give*.2))
     # The simulation holds its finish-line state during the handoff. Let
     # the last wind streaks die away and keep the parked exhaust quiet.
-    var lit:=driving and t.boost>0.
+    var lit:=driving and t.boost>0. and t.kind!="stars"
     burn=move_toward(burn,1. if lit else 0.,dt*(7. if lit else 2.5))
     var motion:=effects.camera.comfort
     var gust_count:=int(gusts.size()*burn*lerpf(.35,1.,motion)) if motion>0. else 0
@@ -545,11 +579,26 @@ func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
 
 func event(key:String,data) -> void:
     match key:
+        "tow":
+            _sound(&"swipe",-4.,.966)
+            effects.spark(d.frame*Vector3(.0,.53,rig.rear),12)
+        "fender":
+            effects.thud(d.frame*Vector3(.0,.56,rig.front),data,8)
         "repelled":
             effects.spark(d.route.at(data.s,data.x)+Vector3.UP*.64,13)
         "slop":
             if perch is SpiritLevel:perch.spill(rig,data,effects)
+        "flip":
+            _sound(&"splash",-7.,1.18)
+            _sound(&"swipe",-6.,.81)
+        "pulley":
+            _sound(&"latch",-6.,.82)
+            _sound(&"creak",-9.,1.64)
+        "ratchet":_sound(&"clack",-4.,1.02+data*.25)
         "served":
+            if carts:
+                carts[data.n].send(rig)
+                _sound(&"twang",-9.,.77)
             if markets:
                 markets[data.n].arrive(rig)
                 _sound(&"swipe",-8.,1.34 if t.kind=="round" else .8)
@@ -570,10 +619,14 @@ func event(key:String,data) -> void:
             _sound(&"splinter",-3.,1.1)
             _crumbs(d.route.frame(data.s,data.x).origin+Vector3.UP*.5,d.frame.basis.z*4.+Vector3.UP,26)
         "boost":
+            if t.kind=="stars":
+                _sound(&"lift",-7.,1.23)
+                return
             _sound(&"lift_off",-7.,1.7)
             _sound(&"airhorn",-7.,1.25)
             effects.celebrate(d.frame*Vector3(0.,1.6,rig.front),.8,30)
-        "boost_end":_sound(&"gust",-8.,.8)
+        "boost_end":
+            if t.kind!="stars":_sound(&"gust",-8.,.8)
         "bank":
             _sound(&"coin",-5.,1.+.04*data[1])
             if data[2]>1:_sound(&"winner",-6.,1.15)
@@ -932,16 +985,21 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
+    for hole in floes:hole.tick(d,rig,effects,mixer,clock,dt if driving else .0)
+    for cart in carts:cart.tick(d,rig,effects,mixer,clock)
     for market in markets:market.tick(d,rig,effects,mixer,dt,clock)
     for post in crossings:post.tick(d,clock)
     for sock in socks:sock.tick(d,clock)
     for lights in strings:lights.tick(d,clock)
+    if pecking:
+        pecking.visible=driving
+        if driving:pecking.tick(d,rig)
     if filings:
         if driving:filings.tick(d,rig,clock)
         else:filings.hide()
     if perch:
         perch.visible=driving
-        if driving:perch.tick(d,rig,clock)
+        if driving or perch is Motorcade:perch.tick(d,rig,clock)
     _shine(dt,driving)
     _spilt(dt)
     if driving:_sparks(dt)
@@ -1119,6 +1177,7 @@ func _refill() -> void:
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
     for market in markets:market.close()
+    if pecking and is_instance_valid(rig.cargo):rig.Motion.pose(rig.cargo,rig.item,"Jaw",.0)
     if t.kind=="local" and d.job.cargo==336 and is_instance_valid(rig.cargo):
         for key in ["End_1","End_2"]:rig.Motion.pose(rig.cargo,rig.item,key,0.)
     if spirit:spirit.reset()

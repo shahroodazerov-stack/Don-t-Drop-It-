@@ -49,7 +49,10 @@ const RUNS := {
     "duck":[625,634,625,"jet",625,-634,625,659,625,646,625,643,625,"gulls",625,694,625,625,634,625,625],
     "powder":[629,634,629,"yeti",629,-634,629,674,629,655,629,"goat",629,629,1254,629,634,629,629],
     "statue":[629,632,629,"goat",629,676,629,-632,629,673,629,639,629,"snow",629,629,652,629,629,1254,629],
-    "thin":[629,1254,629,645,629,"yeti",629,632,629,670,629,655,629,-632,629,"snow",629,1254,629,629],
+    # Give both seals a firm bank before each crossing. Leave time
+    # to watch the fish come down before the road starts to turn.
+    "thin":[629,629,629,629,629,1254,629,632,629,629,629,629,670,629,-632,655,
+        629,629,629,629,634,1254,629,629,629,629,629],
     "jam":[629,-638,629,634,629,676,629,"gate",629,629,679,629,-634,629,"goat",629,641,629,652,629,629],
     "snowfall":[629,632,629,"gate",629,676,629,-632,629,"snow",629,639,629,669,629,634,629,652,629,-634,629,629],
     "medic":[629,636,629,1254,629,"cutter",629,629,644,629,671,629,632,629,"gate",629,655,629,641,629,629],
@@ -137,7 +140,7 @@ static func route(job: Dictionary, specs: Dictionary) -> Array:
                 road.append(CROSSES[job.zone][rng.randi_range(0,CROSSES[job.zone].size()-1)])
                 road.append(b)
             if options.is_empty(): options = SECTIONS[job.zone].duplicate(true)
-    if job.twist in ["round","local","span","band","lookout","dynamo","hop"]:
+    if job.twist in ["round","local","span","band","lookout","dynamo","hop","relay","shoal"]:
         var through:=[]
         for part in road:
             if part is String and part not in SCENERY:

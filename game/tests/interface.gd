@@ -42,8 +42,12 @@ func run() -> void:
         catch_hints()
         await options()
         await dispatch(false)
-        for key in [0,2,3,4,5,1314,1341,1370]:
+        for key in [0,2,3,4,5,6,1314,1341,1370]:
             await drive(key)
+        var prior:=game.profile.scores.duplicate(true)
+        for i in 56:game.profile.scores[i]={"stars":2}
+        for key in [11,20,26,32,36,37,42,43]:await drive(key)
+        game.profile.scores.assign(prior)
         await rewards()
         await dispatch(true)
         await ticket_fit()
@@ -76,7 +80,7 @@ func drive(id:int) -> void:
     expect("brace" in pads,kind+" charged boost is live")
     for key in ["left","right","gas"]:expect(key in pads,kind+" needs "+key)
     expect(pads.has("brake")==(kind!="piano"),kind+" brake")
-    expect(pads.has("horn")==(kind in ["eggs","round","band","hop","salvage"]),kind+" horn")
+    expect(pads.has("horn")==(kind in ["eggs","round","band","hop","salvage","kettle"]),kind+" horn")
     for key:String in pads:
         var area:Rect2=pads[key]
         expect(active.encloses(area),kind+" off screen "+key)
@@ -86,6 +90,16 @@ func drive(id:int) -> void:
         for other:String in pads:
             if key<other:
                 expect(not area.grow(7.9).intersects(pads[other]),kind+" gap "+key+" / "+other)
+    if id==37:
+        game.journey.started=true
+        var previous:int=game.profile.prefs.unit
+        for unit in 2:
+            game.profile.prefs.unit=unit
+            game.ui._instruction(d.twist)
+            var goal:String=["30 km/h","19 mph"][unit]
+            expect(game.ui.instruction.ends_with(goal),"telescope uses the selected unit")
+        game.profile.prefs.unit=previous
+        game.journey.started=false
     if id==0:await false_start(d)
     if pads.has("gas"):
         touch(0,"gas",true)
@@ -242,8 +256,9 @@ func lane_hints() -> void:
         game.profile.prefs.unit=choice
         var target:String=["17 km/h","10 mph"][choice]
         expect(ui._pothole_speed()==target,"brake cue uses the speedometer unit")
-        for order in [1,6,1253]:
+        for order in [1,17,27,1253]:
             expect(ui._driving_tip(game.board.all[order]).ends_with(target),"pothole target on ticket "+str(order))
+        expect("honk" in ui._driving_tip(game.board.all[6]),"the cello ticket explains the conductor")
         expect(ui._driving_tip(game.board.all[0])==ui.Twists.words(game.board.all[0],"how"),"cake retains the steering lesson")
     game.profile.prefs.unit=unit
     for id in [1,3003,55]:

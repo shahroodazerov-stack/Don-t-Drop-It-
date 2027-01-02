@@ -209,6 +209,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     var prior_v := v
     var prior_s := s
     if twist:
+        if twist.kind=="roost":twist.errand.roost.pedal(self,foot,handbrake)
         twist.button(grip)
         grip = false
         var feet := twist.pedals(gas,foot)
@@ -235,6 +236,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     _acceleration(dt,control,handbrake)
     _turn(dt,grip)
     if state!=RUNNING: return
+    if twist and twist.kind=="premiere":twist.errand.race.advance(self,prior_s,dt)
     delta_s = s-prior_s
     distance_moved += absf(v)*dt
     trip += v*dt

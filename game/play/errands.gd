@@ -3,9 +3,9 @@
 extends RefCounted
 
 const STORY:={
-    2:"round",4:"local",7:"span",13:"band",14:"lookout",15:"span",
-    18:"sail",21:"slosh",22:"hop",23:"span",31:"sail",
-    32:"salvage",34:"round",35:"slosh",38:"local",40:"band",41:"dynamo",
+    2:"round",4:"local",6:"band",7:"span",11:"relay",13:"band",14:"lookout",15:"span",
+    18:"sail",20:"dynamo",21:"slosh",22:"hop",23:"span",26:"shoal",31:"sail",
+    32:"salvage",33:"relay",34:"round",35:"slosh",36:"kettle",37:"stars",38:"local",40:"band",41:"dynamo",42:"premiere",43:"roost",
     44:"span",47:"local",51:"hop",53:"sail",54:"strap"
 }
 ## Load IDs. Keep a new type of drive within a swipe or two on every page.
@@ -60,6 +60,14 @@ const TEXT:={
         "label":"Pickups","goal":"Make three pickups",
         "how":"Brake in the painted bays",
         "lost":["Missed the pickup","Just one stop left","We missed every stop"]},
+    "shoal":{
+        "label":"Ice fishing","goal":"Catch three flying fish",
+        "how":"Drive through the ring as it closes",
+        "lost":["The seal caught it","One flip left","They’re all back in the lake"]},
+    "relay":{
+        "label":"Cable carts","goal":"Load three moving carts",
+        "how":"Drive beside each cart. Match its speed",
+        "lost":["Missed the cart","One cart left","Last cart went empty"]},
     "band":{
         "label":"The band","goal":"Play along three times",
         "how":"Two knocks, then honk on three",
@@ -88,6 +96,22 @@ const TEXT:={
         "label":"Frog springs","goal":"Hop over the little hurdles",
         "how":"Honk at the arrow to jump",
         "lost":["Knocked one down","Two bars down","Three in a row"]},
+    "roost":{
+        "label":"Chatterbox","goal":"Shake off 11 pigeons",
+        "how":"Tap Brake at speed once they land",
+        "lost":["Short a few teeth","Last tooth","Nothing left but gums"]},
+    "premiere":{
+        "label":"Picture race","goal":"Win without hitting either car",
+        "how":"Follow close, then pull out for a burst",
+        "lost":["Second place","Last over the line","Out of the race"]},
+    "stars":{
+        "label":"Stargazing","goal":"Trace the Hare’s six stars",
+        "how":"Hold the speed on the dial. Focus helps",
+        "lost":["A few gaps in the chart","We got the ears","No stars on the plate"]},
+    "kettle":{
+        "label":"Popcorn","goal":"Pop eight bags for the late show",
+        "how":"Drive to heat. Pop on green. Gold pays double",
+        "lost":["A few seats short","Pass the bag around","Just burnt kernels"]},
     "salvage":{
         "label":"Scrap run","goal":"Pick up tools with the magnet",
         "how":"Steer to tools. Honk to repel bikes",

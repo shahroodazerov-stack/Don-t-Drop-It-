@@ -4,8 +4,8 @@ extends "res://ui/icons.gd"
 const WORK_INK:={
     "round":Color("b95032"),"local":Color("25645b"),"band":Color("774566"),
     "span":Color("aa4233"),"sail":Color("25657c"),"slosh":Color("20638b"),
-    "lookout":Color("4c486f"),"dynamo":Color("1e6f6d"),"hop":Color("45673b"),
-    "salvage":Color("913749"),"bear":Color("413e65"),"eggs":Color("873c34"),
+    "lookout":Color("4c486f"),"dynamo":Color("1e6f6d"),"hop":Color("45673b"),"relay":Color("33597a"),"shoal":Color("1d6a83"),
+    "salvage":Color("913749"),"kettle":Color("b2382f"),"stars":Color("41356a"),"premiere":Color("5b3561"),"roost":Color("4e496b"),"bear":Color("413e65"),"eggs":Color("873c34"),
     "piano":Color("963529"),"glass":Color("394f79")}
 const CLASSIC_PINS:={"cake":Tile.CAKE,"strap":Tile.STRAP,"fuse":Tile.FUSE,"fish":Tile.FISH,"ice":Tile.ICE}
 
@@ -34,6 +34,51 @@ func job_pin(kind:String,p:Vector2,r:float,full:=true)->void:
             for side:float in [-1.,1.]:
                 dot(p+Vector2(6.*side,5.8)*u,2.1*u,paint)
                 line(p+Vector2(5.*side,10.)*u,p+Vector2(8.*side,13.)*u,bright,3.*u,true)
+        "roost":
+            dot(p+Vector2(-2.,3.)*u,8.8*u,body)
+            dot(p+Vector2(5.,-5.)*u,7.7*u,bright)
+            dot(p+Vector2(6.9,-6.2)*u,2.24*u,TARMAC)
+            poly(PackedVector2Array([p+Vector2(11.,-5.)*u,p+Vector2(16.,-2.7)*u,p+Vector2(9.,-.8)*u]),body)
+            line(p+Vector2(-12.,1.9)*u,p+Vector2(-2.,6.)*u,paint,4.8*u,true)
+            line(p+Vector2(-11.,.2)*u,p+Vector2(-4.,2.8)*u,bright,4.*u,true)
+        "premiere":
+            line(p+Vector2(-9.,-11.)*u,p+Vector2(-9.,12.)*u,bright,2.9*u,true)
+            for i in 4:
+                for k in 3:
+                    var q:=p+Vector2(-7.+4.99*i,-10.+4.68*k)*u
+                    var check:=body if (i+k)%2==0 else TARMAC
+                    poly(PackedVector2Array([q,q+Vector2(5.1,.0)*u,q+Vector2(5.1,4.7)*u,q+Vector2(.0,4.7)*u]),check)
+        "stars":
+            var tube:=Vector2(1.,-.441).normalized()
+            for i in [-1.,1.]:line(p,p+Vector2(i*6.26,12.4)*u,body,2.13*u,true)
+            line(p-tube*11.*u,p+tube*8.*u,body,6.*u,true)
+            line(p-tube*15.*u,p-tube*8.*u,bright,3.65*u)
+            line(p+tube*6.*u,p+tube*11.*u,bright,9.*u)
+            star(p+Vector2(-7.,-9.)*u,5.2*u,bright,bright,.0)
+        "kettle":
+            poly(PackedVector2Array([p+Vector2(-11.,-3.)*u,p+Vector2(11.,-3.)*u,
+                p+Vector2(8.,12.)*u,p+Vector2(-8.,12.)*u]),body)
+            for i:float in [-1.,.0,1.]:
+                line(p+Vector2(i*7.2,-2.)*u,p+Vector2(i*5.7,12.)*u,paint,3.*u)
+            for i in 3:
+                dot(p+Vector2(-7.+7.*i,-5.-3.*(i%2))*u,5.3*u,bright)
+                dot(p+Vector2(-8.+7.*i,-6.5-3.*(i%2))*u,2.6*u,body)
+            line(p+Vector2(-11.,-1.)*u,p+Vector2(11.,-1.)*u,body,2.2*u,true)
+        "shoal":
+            arc(p+Vector2(.0,2.)*u,10.84*u,.214,PI-.214,body,3.6*u,true)
+            poly(PackedVector2Array([p+Vector2(-13.,-9.)*u,p+Vector2(-13.,3.)*u,
+                p+Vector2(-4.,-3.)*u]),bright)
+            pill(p+Vector2(3.,-3.)*u,Vector2(17.,12.)*u,6.*u,bright)
+            dot(p+Vector2(6.,-4.)*u,2.28*u,paint)
+        "relay":
+            line(p+Vector2(-15.,-7.)*u,p+Vector2(15.,-12.)*u,bright,2.85*u,true)
+            line(p+Vector2(0.,-10.)*u,p,body,3.*u)
+            for x0:float in [-5.,5.]:
+                dot(p+Vector2(x0,-10.-x0*.17)*u,3.*u,bright)
+            poly(PackedVector2Array([p+Vector2(-13.,-2.)*u,p+Vector2(13.,-2.)*u,
+                p+Vector2(9.,11.)*u,p+Vector2(-9.,11.)*u]),body)
+            line(p+Vector2(-12.,-2.)*u,p+Vector2(12.,-2.)*u,bright,3.*u,true)
+            line(p+Vector2(-6.,4.5)*u,p+Vector2(6.,4.5)*u,paint,2.4*u,true)
         "band":
             symbol("musical",p,16.*u,bright,paint)
         "span":

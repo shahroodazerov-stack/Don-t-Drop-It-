@@ -102,7 +102,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         aim=height*.473-.058
         aperture=31.+speed*2.
         side=1.084
-    if d.boosting():
+    if d.boosting() and d.twist.kind!="stars":
         # The world stretches and the truck pulls ahead.
         aperture+=9.*comfort
         back+=.5
@@ -133,7 +133,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         # the player judge the jump with a moving horizon.
         if d.twist and d.twist.errand:
             match d.twist.kind:
-                "hop","span","dynamo":
+                "hop","span","dynamo","relay","shoal":
                     var rise:=1.58+.39*height+.19*maxf(.0,behind-3.)
                     if d.twist.kind=="span":rise*=.89
                     if d.twist.kind=="dynamo":rise*=.82

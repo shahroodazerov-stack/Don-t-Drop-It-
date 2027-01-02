@@ -4,7 +4,6 @@ extends RefCounted
 const Twist := preload("res://play/twist.gd")
 
 const REGIONS := ["Buttercup Valley", "Pinewood", "Port Limone", "Frostcap", "Red Mesa", "Riverton", "Rocket Ridge", "House Specials"]
-const ORIGINS := [517, 575, 548, 554, 542, 547, 585]
 const SONGS := [&"switchback", &"hairpins", &"brine", &"drifts", &"arroyo", &"fete", &"orbit"]
 const BEDS := [&"uplands", &"pines", &"harbour", &"ridge", &"canyon", &"market", &"hangar"]
 const SPECIAL := [210,1021,303,314]
@@ -28,13 +27,13 @@ const PINNED := [
     [268,8,1273,1086,2,"Against the grain","Take my tractor and the hay wagon. Do not tell the goose what is in the sacks.","grain"],
     [273,20,505,1093,2,"Brick by brick","I’m three bricks short of a chimney. Stop at the green awnings. They’ve put a few aside.","forks"],
     [266,4,1275,1113,2,"Pumpkin royalty","I spent all summer growing this one. Take the back way past the flower stalls.","prize"],
-    [346,21,1270,1109,2,"Four strings","Our cellist is at the chapel. The cart is tiny, but the cello fits. Every bump costs a string.","strings"],
+    [346,21,1270,1109,2,"Four strings","Our cellist is up at the chapel. Hear the two taps? Your horn comes in on the third.","strings"],
     [380,13,502,1074,3,"A house call","They’ve given us half the road for the house. My kitchen alone takes up most of that.","wide"],
 
     [1021,1,575,1099,1,"Let sleeping bears lie","Maple fell asleep at the ranger station. Leave the horn alone and coast over the loose boards.","nap"],
     [227,5,1280,1069,1,"Lunch in the branches","We left our lunch at the trailhead. Bring it up before the raccoons find it.","trail"],
     [1026,1,508,1086,2,"The long way home","Chestnut hates sudden stops. Bring her round the lake in the horse float.","colt"],
-    [277,12,1278,1101,2,"Down the chute","The mill’s out of cedar. Start braking before the downhill bends with those logs.","logs"],
+    [277,12,1278,1101,2,"Down the chute","The flume’s frozen over. Run the cedar up to the mill on the cable carts.","logs"],
     [288,1,540,1092,2,"Lights out","The river took out our turbine. This generator runs hot, so be glad of the rain.","rain"],
     [230,6,1284,1112,2,"Piano in the pines","The woodpeckers know the tune. They’ll drum twice. You come in on the horn.","piano"],
     [365,7,1281,1114,3,"Bad manners","The owl keeps watch on this trunk. Stand still when she wakes or she’ll sound the alarm.","mimic"],
@@ -44,14 +43,14 @@ const PINNED := [
     [305,15,1287,1080,1,"Lemons at noon","The bell ringers get thirsty. That jug is older than the town. Keep it out of the holes.","lemon"],
     [325,1,1290,1096,2,"Dry land sailor","A boat on a trailer catches every breeze. Watch the flags when you leave the harbour.","boat"],
     [213,2,1293,1081,2,"The last scoop","My freezer’s packing up. Take the little postal trike while the sundae still has a cherry.","melt"],
-    [256,1,1286,1097,2,"Keeper of the light","The beam went dark at dusk. Spare bulbs are packed in straw. Mind the rails.","light"],
+    [256,1,1286,1097,2,"Keeper of the light","The fleet’s due in at dusk. Charge the harbour lights on the way up to the tower.","light"],
     [306,1,1288,1098,2,"A fresh start","The basin’s run dry. A full tote should get the fountain going again.","water"],
     [370,22,1291,1071,3,"Duck, duck, boat","The harbour master’s put springs under the duck. See how many hurdles she clears.","duck"],
     [382,13,570,1095,3,"Back from the deep","She made it through the storm. Take the trawler back to her shed, barnacles and all.","wide"],
 
     [258,16,1301,1099,1,"Snow inside","We live in a snow globe, so naturally I wanted a smaller one. Look out for drifts.","powder"],
     [337,6,1294,1100,2,"A very cold welcome","They carved this overnight. Catch the shaded road to the ice hall while it still has ears.","statue"],
-    [310,1,1299,1096,2,"Fishing on ice","The lake froze before I could take him home. Bring the bowl across the ice slowly.","thin"],
+    [310,1,1299,1096,2,"Fishing on ice","The lake froze over. The seals will flip the little ones out for you. Get the bowl underneath.","thin"],
     [225,14,581,1080,2,"Breakfast club","Six cases of jam and one very bad road. Nobody wants to lick it up again.","jam"],
     [227,9,1295,1099,2,"Cable lunch","It’s the last gondola up. The weather can turn before you reach the top station.","snowfall"],
     [315,1,1300,1091,3,"Mountain air","Our rescue flight needs those bottles. Give the snow cutter plenty of room.","medic"],
@@ -59,18 +58,18 @@ const PINNED := [
     [385,13,554,1107,3,"A mammoth task","The tusks won’t clear a tunnel. Use the old freight road across the glacier.","wide"],
 
     [314,1,1303,1103,1,"Sticky business","We lost our tools along the canyon. The magnet picks up bikes too. Give the horn a tap to send them back.","iron"],
-    [340,18,1303,1102,2,"Pay dirt","There’s a payday in the back of that little van. Be gentle over the tracks.","ore"],
+    [340,18,1303,1103,2,"Pay dirt","It’s payday down the mine. Sling the gold into the carts as they pass.","ore"],
     [226,4,1302,1080,2,"Boot full of pizza","The night shift can’t leave the pit. Toss a pizza in each basket on the way down.","dust"],
     [306,7,1305,1102,2,"Water for the herd","There’s a rockslide at the well. The monster truck should float right over the rubble.","ram"],
-    [215,19,1306,1109,2,"The late show","The film’s already started. Keep the popcorn in the cart and bring it round the screen.","movie"],
-    [350,6,1304,1104,3,"A clear night","We can see the comet from the rim tonight. One good knock and we see two of them.","stars"],
+    [215,19,1306,1109,2,"The late show","Eight cars and nobody’s got popcorn. The back wheels turn the crank. Watch that little dial!","movie"],
+    [350,6,1304,1107,3,"A clear night","Gran says there’s a hare hiding in the stars. The faster you go, the higher the telescope points.","stars"],
     [1150,10,534,1068,3,"A little lift","We threw the spare parts out to get up the pass. Bring them back with the little green car.","tow"],
     [354,17,586,1107,3,"Dust under glass","The microscope just fits the buggy. Find a rhythm in the ruts or the lens is toast.","rally"],
 
     [235,2,1309,1084,1,"One minute to midnight","The clock’s lost its chime. Give us a toot after each tick and tock. The train’s waiting.","clock"],
     [352,24,1311,1072,2,"Learning to walk","He was two steps from the kettle when the lights went out. Charge his feet on the rails.","robot"],
-    [260,5,1313,1082,2,"Now showing","The cinema sign points the wrong way. We’ll take a new one before the matinee.","neon"],
-    [334,12,1314,1090,2,"Something to chew on","That dinosaur jaw is real. We’ve had enough trouble getting all the teeth in order.","fossil"],
+    [260,5,1313,1082,2,"Now showing","The projectionist took a cab. I’m in the orange coupe. Last one to the cinema buys the tickets.","neon"],
+    [334,12,1314,1107,2,"Something to chew on","The pigeons keep pinching Rex’s teeth. Tap the brakes to make him snap his jaws. It scares them silly.","fossil"],
     [324,140,1315,1077,2,"A prickly customer","Try the truck you built. We need those cacti at the glasshouse before the rain sets in.","glass"],
     [246,6,1316,1083,3,"Crystal clear","The old lift can’t take another broken chandelier. Slow right down on the cobbles.","chime"],
     [347,22,1312,1110,3,"Make some noise","Don’t ring the gong until you reach the stands. That’s the signal to start the race.","gong"],
@@ -100,21 +99,7 @@ static func trail() -> Array:
 ## Board page of an order.
 static func page(id: int) -> int:
     return SPECIAL_PAGE if id>=3000 else clampi(id>>3,0,6)
-const STARTS := {210:1480,1021:1481,303:1482,267:1483,263:1484,277:1485,256:1486,230:1487,273:1488,306:1489,288:1490,337:1491,314:1492}
 const TRAILERS := {1020:86,1022:86,1023:86,1025:86,1026:86,1027:86,325:87}
-const FROM := {
-    "edible":[517,519,525,521,518], "furniture":[553,504,555,594], "fragile":[544,553,522],
-    "farm":[505,506,509,511], "construction":[537,545,542], "industrial":[535,530,538],
-    "liquids":[523,546,536], "hazardous":[535,586], "oversized":[550,551,552], "valuables":[592,553,594],
-    "science":[583,586,588], "strange":[526,553,588], "oddities":[526,521,504], "milestones":[550,551,552]
-}
-const TO := {
-    "edible":[1271,521,589,1293,572,1306], "furniture":[485,487,492,501,553,589,594], "fragile":[1314,1316,544,572],
-    "farm":[505,506,508,511,516,549], "construction":[537,542,545,535,538,540], "industrial":[530,535,538,539,541],
-    "liquids":[536,546,1289,1305], "hazardous":[585,586,587,1317,1321], "oversized":[551,552,1290,1314],
-    "valuables":[1284,1314,1316,592], "science":[583,586,588,1318,1320,1324], "strange":[488,526,583,1281],
-    "oddities":[526,1274,1291,1306], "milestones":[547,550,551,1314,1318,1320]
-}
 var db
 var fits
 var orders: Array[Dictionary] = []
@@ -144,31 +129,17 @@ func _init(library, garage) -> void:
         specials.append(job)
     # A separate, repeatable freight list covers every regular cargo and the animal stalls.
     for id: int in range(210,390) + [1021] + LIVESTOCK:
-        var row: Dictionary = db.assets[id]
         var rank := 1 + (id*17 % 3)
         var zone := (id*31+7) % 7
         var vehicle := int(fits.suggest(id))
-        var receiver := 508
-        var person := 1086
-        if id < 1020:
-            var slots: Array = TO.get(row.family,[547])
-            receiver = slots[(id*23+3)%slots.size()]
-            person = [1080,1099,1097,1100,1102,1067,1107][zone]
-            for site in range(1270,1325):
-                var index: Dictionary = db.assets[site]
-                if index.get("receive",{}).get("default",0) == id:
-                    receiver = site
-                    zone = region_of(site)
-                    break
-        elif id == 1021:
-            receiver = 575
-            person = 1099
-            zone = 1
-        else:
-            zone = 0
+        var address:Array=Twist.Freight.ADDRESSES[id]
+        var receiver:int=address[1]
+        var person:int=address[2]
+        if id in LIVESTOCK:zone=0
+        elif id==1021:zone=1
+        elif db.assets[receiver].get("receive",{}).get("default",0)==id:
+            zone=region_of(receiver)
         var dispatch := _new(1000+id, zone, id, vehicle, receiver, person, rank, label(id), "", "freight")
-        if dispatch.origin == receiver:
-            dispatch.origin = 547 if receiver != 547 else 550
         dispatch.note = Twist.Freight.NOTES[id][0]
         extra.append(dispatch)
     for cargo: int in Twist.Errands.SHELVES:
@@ -191,12 +162,7 @@ static func region_of(site: int) -> int:
 
 func _new(key: int, district: int, cargo: int, cab: int, receiver: int, npc: int, rank: int, title: String, note: String, event: String) -> Dictionary:
     var family: String = db.assets[cargo].family
-    var origins: Array = FROM.get(family,[ORIGINS[district]])
-    var origin := int(origins[(key+2)%origins.size()])
-    if STARTS.has(cargo):
-        origin = STARTS[cargo]
-    if event == "tow":
-        origin = 1495
+    var origin:int=1495 if event=="tow" else Twist.Freight.ADDRESSES[cargo][0]
     var kind := behaviour(cargo)
     var dark := event in ["movie","light","stars","clock","neon","organ","tram","launch","piano"]
     var rainy := event in ["rain","glass","tram","thin"]

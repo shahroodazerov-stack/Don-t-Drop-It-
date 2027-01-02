@@ -173,6 +173,34 @@ func event(key:String,data) -> void:
             if data==5:
                 bus.play(&"ding",-6.,1.4)
                 say("Lights on",2,.82)
+        "perched":
+            bus.play(&"bird",-11.,.913+data*.082,.478)
+            say("Pigeon lands",1,.457)
+        "chatter":
+            bus.play(&"rattle",-7.,1.073,.117)
+            bus.play(&"close",-9.,1.235+data*.071)
+            say("Jaws snap",2,.61)
+        "tooth":
+            bus.varied(&"twang",-8.,.109,.159)
+            say("Tooth stolen",2,.96)
+        "fender":
+            bus.varied(&"thump",-6.,.157)
+            say("Bumpers touch",2)
+        "passed_car":
+            bus.play(&"beep" if data==1154 else &"horn",-9.,1.251)
+            say("Overtake",2)
+        "rattle_pan":
+            bus.play(&"rattle",-10.,1.55)
+        "butter":
+            bus.play(&"ding",-8.,1.823)
+        "popcorn":
+            if data:
+                bus.play(&"confetti",-8.,1.25)
+                say("Double pop!" if data==2 else "Popcorn",2,.78)
+            else:
+                bus.play(&"gust",-6.,1.83)
+                bus.play(&"denied",-8.,.77)
+                say("Kettle hissing",2,.78)
         "reverse_poles":
             bus.play(&"lift",-8.,1.68)
             say("Magnet reversed",2,.93)
@@ -219,7 +247,11 @@ func event(key:String,data) -> void:
             if level>.34: bus.varied(&"rattle",-13.,.12,.52)
         "rut":bus.varied(&"knock",-25.+data*28.,.14,.18)
         "coin":bus.play(&"ping1",-13.,.62*pow(2.,SCALE[mini(data[1]-1,SCALE.size()-1)]/12.),0.)
-        "boost":say("Boost",2)
+        "boost":say("Focus" if d.twist.kind=="stars" else "Boost",2)
+        "exposure":
+            bus.play(&"snap",-9.,.846)
+            bus.play(&"ding",-6.,1.+.087*data)
+            say("Shutter",1,.843)
         "charged":say("Boost ready",2)
         "slide_ready":
             # A wooden click at the first notch, a firmer one at full charge.

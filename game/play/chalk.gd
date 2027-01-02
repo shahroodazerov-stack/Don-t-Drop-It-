@@ -24,6 +24,19 @@ func paint_stop(r,q,stop:Dictionary,parent:Node3D)->void:
         "span":
             _arrow(s-6.4,dir*1.42,r.span*.83,SAFFRON)
             _arrow(s-2.65,dir*1.42,r.span*.83,FLOUR)
+        "relay":
+            for start in [s-q.STARTER,s-q.STARTER-4.]:
+                _arrow(start,stop.x,.84,SAFFRON)
+            # Tick marks cross the curb line like the ties on a narrow gauge.
+            var inside:float=q.edge()*dir
+            var curb:float=dir*(r.width(s)-.22)
+            _ruled(s-q.STARTER,s+q.RAIL,inside-.071,inside+.071,FLOUR)
+            for i in 16:
+                var at:=s+i*2.
+                _ruled(at,at+.24,curb,curb-dir*(.67 if i%2==0 else .43),FLOUR)
+            for i in 3:
+                var at:float=s+q.RAIL-1.7+i*.74
+                _ruled(at,at+.37,inside,curb,RED if i%2==0 else FLOUR,.018)
         "dynamo":
             _winding(s,q.STRIP,stop.x,q.spread(),stop.turn)
         "hop":

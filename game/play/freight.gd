@@ -1,6 +1,212 @@
 ## The first line goes on the ticket. At the door, the same customer
 ## signs for the load with a different reply for each surviving star.
 extends RefCounted
+## By load number, the pickup, the address on the note, and who will
+## answer the door. The same workshop supplies the numbered story jobs.
+const ADDRESSES:={
+    # Produce and the bake sale
+    210:[1480,1271,1075], # wedding cake
+    211:[546,589,1080], # emmental wheel
+    212:[525,521,1080], # watermelon crate
+    213:[518,1293,1081], # ice cream sundae
+    214:[517,1306,1109], # wobble jelly
+    215:[521,1306,1109], # popcorn cart
+    216:[517,1293,1081], # pie stack
+    217:[512,589,1087], # giant pear
+    218:[549,521,1080], # market carrots
+    219:[517,1271,1079], # birthday cupcake
+    220:[517,1306,1080], # bread basket
+    221:[521,572,1080], # giant burger
+    222:[521,1293,1081], # syrup pancakes
+    223:[521,589,1080], # noodle pot
+    224:[517,521,1079], # chocolate fountain
+    225:[525,1271,1076], # preserves case
+    226:[519,1302,1080], # pizza tower
+    227:[517,1280,1099], # picnic hamper
+    228:[517,1293,1081], # strawberry tart
+    229:[518,589,1111], # cotton candy
+    # Furnishings
+    230:[1487,1284,1112], # grand piano
+    231:[538,501,1074], # oak wardrobe
+    232:[504,589,1082], # velvet sofa
+    233:[553,485,1085], # rocking chair
+    234:[553,492,1083], # drawers longcase
+    235:[553,1309,1084], # grandfather clock
+    236:[490,594,1090], # bunk bed
+    237:[538,487,1090], # reading chair
+    238:[572,501,1073], # billiards table
+    239:[594,589,1090], # oak bookcase
+    240:[521,485,1077], # cafe table
+    241:[572,492,1085], # mattress stack
+    242:[495,553,1083], # vanity mirror
+    243:[538,594,1090], # coat tree
+    244:[589,487,1110], # upright piano
+    245:[594,501,1088], # rolltop desk
+    # Glass and porcelain
+    246:[544,1316,1083], # crystal chandelier
+    247:[553,1314,1082], # cut glass vase
+    248:[553,572,1080], # porcelain stack
+    249:[553,544,1082], # gilded mirror
+    250:[544,1316,1083], # stained glass
+    251:[555,1314,1090], # lamp shade
+    252:[504,572,1080], # tea service
+    253:[1314,544,1082], # gallery bust
+    254:[528,1316,1112], # crystal ball
+    255:[588,1314,1107], # ceramic amphora
+    256:[1486,1286,1097], # lightbulb box
+    257:[550,544,1093], # glass sheets
+    258:[526,1301,1099], # snow globe
+    259:[553,1314,1083], # stoneware set
+    260:[544,1313,1109], # neon arrow
+    # Farm
+    261:[549,505,1085], # hay round
+    262:[505,549,1086], # straw bales
+    263:[1484,1272,1085], # milk churns
+    264:[513,511,1087], # egg trays
+    265:[516,508,1086], # honey hive
+    266:[489,506,1113], # prize pumpkin
+    267:[1483,505,1087], # apple bushels
+    268:[509,1273,1085], # seed sacks
+    269:[546,516,1085], # cheese press
+    270:[538,511,1087], # fence posts
+    271:[513,508,1086], # chicken coop
+    272:[508,506,1086], # wool bundles
+    # The works
+    273:[1488,537,1093], # brick pallet
+    274:[537,540,1093], # sewer pipe
+    275:[550,538,1101], # scaffold set
+    276:[542,535,1092], # sandbag stack
+    277:[1485,1278,1101], # timber bundle
+    278:[535,542,1103], # girder pack
+    279:[542,537,1093], # ready mix
+    280:[549,540,1093], # wheelbarrows
+    281:[537,538,1101], # road roll
+    282:[545,535,1093], # tile pallet
+    283:[539,545,1093], # insulation rolls
+    284:[535,542,1103], # steel rebar
+    285:[542,537,1093], # concrete barriers
+    286:[538,540,1093], # lumber sheet
+    287:[530,538,1101], # cable reel
+    288:[1490,538,1101], # field generator
+    289:[528,530,1072], # compressor
+    290:[538,539,1093], # lathe machine
+    291:[530,535,1093], # upright drill
+    292:[537,541,1093], # cement mixer
+    293:[530,538,1101], # valve block
+    294:[535,530,1072], # furnace
+    295:[535,539,1093], # boiler chest
+    296:[540,535,1093], # transformer
+    297:[535,541,1093], # turbine rotor
+    298:[540,538,1101], # pump skid
+    299:[529,530,1072], # forklift motor
+    300:[538,539,1093], # rotary saw
+    301:[530,535,1093], # press station
+    302:[530,541,1093], # industrial fan
+    # Water and other liquids
+    303:[1482,1289,1095], # goldfish aquarium
+    304:[541,1305,1102], # open cistern
+    305:[525,1287,1084], # lemonade jug
+    306:[1489,1305,1102], # water tote
+    307:[510,536,1087], # wine cask
+    308:[521,1305,1080], # hot soup cauldron
+    309:[535,1289,1082], # paint buckets
+    310:[565,546,1085], # fishbowl
+    311:[553,536,1087], # lava lamp
+    312:[582,1305,1102], # bath tub
+    # Special handling
+    313:[552,587,1107], # festival rockets
+    314:[1492,585,1105], # giant magnet
+    315:[591,1317,1105], # pressure bottles
+    316:[587,586,1107], # glowing drum
+    317:[529,1321,1105], # battery rack
+    318:[538,587,1107], # buzz saw case
+    319:[535,585,1105], # hot coals
+    320:[552,1317,1112], # fireworks wheel
+    321:[544,586,1107], # laboratory flasks
+    322:[587,1321,1105], # unstable core
+    323:[582,587,1107], # steam geyser
+    324:[512,1315,1077], # cactus cluster
+    # Outsize loads
+    325:[570,1290,1095], # fishing boat
+    326:[487,552,1074], # garden shed
+    327:[542,551,1093], # marble column
+    328:[499,1314,1082], # park fountain
+    329:[538,1290,1097], # windmill sails
+    330:[573,552,1097], # lighthouse cap
+    331:[567,551,1082], # whale sculpture
+    332:[505,1314,1083], # water tower
+    333:[583,1290,1107], # observatory dome
+    334:[588,1314,1107], # dinosaur skull
+    335:[550,551,1111], # fairground horse
+    336:[550,1310,1089], # rail car
+    337:[1491,1294,1100], # ice statue
+    338:[584,1324,1105], # radio dish
+    339:[542,551,1093], # stone lion
+    # The museum, the theatre and the tower
+    340:[535,1303,1103], # bullion stack
+    341:[553,1316,1110], # royal harp
+    342:[568,1314,1082], # gallery canvas
+    343:[567,1284,1112], # treasure chest
+    344:[567,592,1088], # pearl necklace
+    345:[553,1316,1076], # sapphire ring
+    346:[589,1314,1083], # vintage cello
+    347:[535,1312,1110], # ceremonial gong
+    348:[553,592,1083], # glass slipper
+    349:[539,1323,1104], # silk bolts
+    # Science
+    350:[583,1304,1107], # telescope
+    351:[551,1320,1105], # research rover
+    352:[530,1311,1072], # robot helper
+    353:[586,1320,1107], # lab centrifuge
+    354:[588,1318,1107], # microscope
+    355:[587,1318,1106], # cryo pod
+    356:[586,1322,1104], # weather balloon
+    357:[587,583,1107], # gravity coil
+    358:[586,1319,1107], # seismic array
+    359:[587,1320,1105], # vacuum chamber
+    # The magician's collection
+    360:[553,1281,1114], # haunted wardrobe
+    361:[588,583,1107], # alien egg
+    362:[533,526,1112], # ghost lantern
+    363:[594,488,1114], # spellbook
+    364:[588,1281,1114], # floating crystal
+    365:[553,583,1107], # mimic chest
+    366:[586,526,1112], # bottled storm
+    367:[553,488,1114], # cursed mirror
+    368:[553,1281,1114], # levitating cauldron
+    369:[586,583,1107], # time machine
+    # Fairground
+    370:[526,1274,1111], # rubber duck
+    371:[535,526,1112], # toilet throne
+    372:[513,1306,1109], # chicken balloon
+    373:[521,1291,1097], # giant toaster
+    374:[550,1274,1111], # runaway bowling
+    375:[539,526,1112], # giant shoe
+    376:[505,1306,1109], # mechanical bull
+    377:[526,1291,1098], # trampoline
+    378:[589,1274,1111], # chair tower
+    379:[552,526,1112], # party cannon
+    # Rail, harbour and sky
+    380:[538,550,1074], # farmhouse move
+    381:[535,547,1088], # cathedral bell
+    382:[567,1320,1095], # stranded trawler
+    383:[588,1318,1107], # fossil skeleton
+    384:[585,1314,1107], # crashed saucer
+    385:[548,551,1107], # frozen mammoth
+    386:[551,550,1105], # rocket stage
+    387:[535,547,1088], # turbine blade
+    388:[550,1320,1108], # coaster loop
+    389:[553,1318,1110], # concert organ
+    # Animals
+    1020:[505,508,1086], # buttercup sheep
+    1021:[1481,575,1099], # maple the bear
+    1022:[514,508,1085], # daisy cow
+    1023:[505,508,1085], # piglet
+    1025:[576,508,1086], # mountain goat
+    1026:[487,508,1086], # chestnut pony
+    1027:[593,508,1088], # pack donkey
+}
+
 const NOTES := {
     # Wedding Cake
     210:["We’re doing the vows again. Same orchard, same cake, taller children.",

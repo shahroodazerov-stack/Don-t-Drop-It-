@@ -16,6 +16,8 @@ func _init()->void:
     survey()
     baskets()
     halts()
+    handoffs()
+    ice_fishing()
     rhythm()
     barriers()
     jump()
@@ -23,6 +25,10 @@ func _init()->void:
     coast()
     glass()
     watch()
+    kettle()
+    stargazing()
+    picture_race()
+    chatterbox()
     iron()
     print("Errands: ",checks," checks, ",failures," issues")
     quit(int(failures>0))
@@ -63,6 +69,18 @@ func survey()->void:
         var q:Duties=d.twist.errand
         var r:=d.route
         check(q!=null and q.rule==k,"rule "+str(job.key))
+        if k=="roost":
+            check(q.roost and q.stops.is_empty() and q.due==11 and r.bays.is_empty(),"museum delivery")
+            continue
+        if k=="premiere":
+            check(q.race and q.race.cars.size()==2 and q.stops.is_empty() and r.bays.is_empty(),"cinema grid")
+            continue
+        if k=="stars":
+            check(q.due==6 and q.stops.is_empty() and q.sight()>0.,"six points, no stops")
+            continue
+        if k=="kettle":
+            check(q.due==8 and q.stops.is_empty() and r.bays.is_empty(),"heat from wheels, no stops")
+            continue
         if k=="salvage":
             check(q.due>0 and q.due<=d.world.tools,"available tools")
             continue
@@ -93,6 +111,98 @@ func approach(d:Drive,gap:float)->void:
     d.x=q.next().x
     d.time+=DT
     q.input(false)
+
+func handoffs()->void:
+    for key in [11,33]:
+        var d:=make(board.all[key])
+        var t=d.twist
+        var q:Duties=t.errand
+        var cart:=q.next()
+        approach(d,6.)
+        d.time+=7.
+        q.step(t,DT)
+        check(cart.release<0. and q.trolley(cart)==cart.s,"cart waits on latch")
+        approach(d,q.STARTER-.05)
+        q.step(t,DT)
+        check(q.wait_for_clear() and cart.release>=0.,"approach starts cable before the truck is alongside")
+        d.v=cart.speed+3.
+        check(q.direction(cart)=="down","no call to speed up while ahead of the starting pawl")
+        d.time+=.64
+        check(is_equal_approx(q.trolley(cart)-cart.s,.32*cart.speed),"trolley acceleration")
+        d.s=q.trolley(cart)
+        d.v=cart.speed
+        d.x=-cart.x
+        q.step(t,DT)
+        check(q.progress==0. and q.direction(cart)==("right" if cart.side>0. else "back"),"pull up on the cart side")
+        d.x=cart.x
+        d.v=cart.speed+q.margin()+.26
+        q.step(t,DT)
+        check(q.progress==0. and q.pedal(cart)<0,"running ahead")
+        d.v=cart.speed-q.margin()-.26
+        q.step(t,DT)
+        check(q.progress==0. and q.pedal(cart)>0,"lagging behind")
+        d.v=cart.speed
+        for k in 20:
+            d.time+=DT
+            d.s=q.trolley(cart)
+            q.step(t,DT)
+        var starting:=q.progress
+        d.x=-cart.x
+        for k in 3:
+            d.time+=DT
+            q.step(t,DT)
+        check(starting>.25 and q.progress==starting,"small correction doesn't empty the cart")
+        d.x=cart.x
+        for k in 60:
+            d.time+=DT
+            d.s=q.trolley(cart)
+            q.step(t,DT)
+        check(q.index==1 and q.good==1 and q.exact==1 and cart.success,"one smooth exchange")
+        check(q.trolley(cart)>cart.from+1.,"skip rolls with the load")
+        for k in 2:
+            cart=q.next()
+            approach(d,3.)
+            d.v=.0
+            q.step(t,DT)
+            d.time+=8.
+            q.step(t,DT)
+            check(cart.hit and not cart.success and t.left==3-k,"unused cart runs out of track")
+        d.again()
+        cart=q.next()
+        check(q.index==0 and cart.release<0. and q.progress==0.,"all pulleys latched again")
+        approach(d,-q.RAIL-1.)
+        q.step(t,DT)
+        check(q.bad==1 and q.index==1,"blast past the trolley")
+
+func ice_fishing()->void:
+    var d:=make(board.all[26])
+    var t=d.twist
+    var q:Duties=t.errand
+    var offsets:=[Vector2(.0,.0),Vector2(1.05,.0),Vector2(.0,1.01),Vector2(-.85,.92)]
+    var lengths:={}
+    for i in 4:
+        var stop:=q.next()
+        approach(d,q.CAST+1.)
+        q.step(t,DT)
+        check(stop.release<0. and q.splash_in(stop)==stop.tempo,"wait for truck")
+        check(d.route.road(stop.s).id==629,"clear banks on both sides")
+        lengths[q.to_hoop(stop)]=true
+        d.v=q.to_hoop(stop)
+        approach(d,q.CAST)
+        q.step(t,DT)
+        check(stop.release==d.time and q.wait_for_clear(),"seal flips at the mark")
+        d.time+=stop.tempo-DT*.56
+        q.step(t,DT)
+        check(not stop.hit,"wait for the bottom of the arc")
+        d.time+=DT
+        var pos:Vector2=offsets[i]*q.net()
+        d.x=stop.x+pos.x
+        d.s=stop.s+pos.y+d.v*DT*.44
+        q.step(t,DT)
+        check(stop.hit and stop.success==(i==0 or i==3),"one catch at the waterline")
+    check(lengths.size()==4 and q.good==2 and t.left==2,"four throws, two returns")
+    d.again()
+    check(q.next().release<0. and q.index==0 and q.bad==0,"seals back on station")
 
 func baskets()->void:
     var d:=make(board.all[2])
@@ -306,3 +416,176 @@ func iron()->void:
         q.good=delivered
         q.step(t,DT)
         check((t.left==3)==(delivered>=q.due),"only a full counter pays three stars")
+
+func kettle()->void:
+    var d:=make(board.all[36])
+    var q:Duties=d.twist.errand
+    var t=d.twist
+    q.input(true)
+    q.step(t,DT)
+    check(q.good==0 and q.progress==0. and not q.cue(),"cold tap")
+    d.s+=q.PAN[0]*.776
+    q.input(true)
+    q.step(t,DT)
+    check(q.good==0 and q.cue(),"no automatic serving from a held button")
+    var heat:=q.progress
+    d.s-=10.
+    q.input(false)
+    q.step(t,DT)
+    d.s+=10.
+    q.step(t,DT)
+    check(is_equal_approx(q.progress,heat),"reverse cannot fill the tub")
+    q.input(true)
+    q.step(t,DT)
+    check(q.good==1 and q.batch==1 and q.servings()==1,"one on green")
+    q.input(false)
+    d.s+=q.PAN[1]*.936
+    q.step(t,DT)
+    q.input(true)
+    q.step(t,DT)
+    check(q.good==3 and q.batch==2 and q.exact==2,"two in butter")
+    d.s+=q.PAN[2]+.1
+    q.step(t,DT)
+    check(q.good==3 and q.batch==0 and q.bad==1 and q.progress==.0,"a scorched batch costs time")
+    d.again()
+    check(q.progress==.0 and q.batch==-1 and q.bad==0 and q.exact==0,"wipe down the kettle")
+    for count in range(10):
+        d.again()
+        q.good=count
+        d.s=d.route.finish
+        q.step(t,DT)
+        var limit:=3 if count>=8 else (2 if count>=4 else int(count>0))
+        check(t.left==limit and (count==0)==(d.state==Drive.FAILED),"seats served %d"%count)
+
+func stargazing()->void:
+    var d:=make(board.all[37])
+    var t=d.twist
+    var q:Duties=t.errand
+    var opening:=q.aperture()
+    d.v=q.sight()
+    d.s+=7.
+    q.step(t,DT)
+    check(q.still() and q.progress==7.,"in focus")
+    d.s-=4.
+    q.step(t,DT)
+    d.s+=4.
+    q.step(t,DT)
+    check(q.progress==7.,"winding back cannot fill a plate")
+    d.v+=opening+.1
+    d.s+=3.
+    q.step(t,DT)
+    check(not q.still() and q.progress<7. and q.progress>2.,"a little blur")
+    var soft:=q.progress
+    t.boost=2.
+    d.s+=7.
+    q.step(t,DT)
+    check(q.still() and t.push()==.0 and q.progress>soft+7.,"focus widens the field and shortens the exposure")
+    d.again()
+    check(q.progress==.0 and q.snapped==-INF and q.good==0,"fresh plate")
+    for k in q.due:
+        d.v=q.sight()
+        check(q.still(),"aim at star %d"%k)
+        d.s+=q.expose()+.04
+        q.step(t,DT)
+        check(q.good==k+1 and q.exact==q.good,"advance one star %d"%k)
+        if k==0:check(q.aperture()<opening,"wider first field")
+    check(not q.still() and q.servings()==3,"six exposures complete the chart")
+    d.s=d.route.finish
+    q.step(t,DT)
+    check(q.good==q.due and t.result().errand.total==6,"stars cannot be milked for tips")
+    d.again()
+    d.s=d.route.finish
+    q.step(t,DT)
+    check(t.left==0 and d.state==Drive.FAILED,"no stars found")
+
+func picture_race()->void:
+    var d:=make(board.all[42])
+    var t:=d.twist
+    var q:Duties=t.errand
+    var race:=q.race
+    check(race.place==3 and race.cars[0].x<0. and race.cars[1].x>0.,"opposite lanes")
+    for manual in [false,true]:
+        d.again()
+        var cab:=race.cars[0]
+        check(race.launch==0. and race.pulls==0 and cab.s==cab.origin and not cab.ready,"grid on retry")
+        d.x=cab.x
+        for k in 62:
+            d.v=cab.v+6.
+            d.s=cab.s+cab.tail-d.nose-8.
+            d.time+=DT
+            race.advance(d,d.s-DT*d.v,DT)
+        check(race.behind and cab.ready and race.launch==0.,"tow stored")
+        d.x=1.67
+        d.input_axis=1. if manual else .0
+        race.advance(d,d.s,DT)
+        check((race.assist()>0.)==manual and cab.spent==manual,"driver chooses when to pull out")
+        d.input_axis=0.
+        for k in 110:race.advance(d,d.s,DT)
+        check(race.assist()==0. and race.pulls==int(manual),"one tug per car")
+    # Meet on the line at unequal speeds. The faster of two vehicles
+    # at the end of a simulation step need not be the first across.
+    for delay:float in [.2,.8]:
+        d.again()
+        var cab:=race.cars[0]
+        cab.s=d.route.finish-delay*DT*15.
+        cab.v=15.
+        d.time=23.
+        d.v=9.
+        d.x=1.72
+        d.s=d.route.finish+DT*4.5
+        race.advance(d,d.s-DT*d.v,DT)
+        race.finish(d,t,q)
+        check(is_equal_approx(race.stamp,23.-DT*.5) and cab.time<23.,"fractional crossing times")
+        check(race.place==(2 if delay<.5 else 1) and t.left==4-race.place,"finish by time")
+    d.again()
+    var first:=race.cars[0]
+    first.v=4.
+    d.v=17.
+    d.x=first.x
+    d.s=first.s+first.tail-d.nose-.146
+    race.advance(d,d.s-d.v*DT,DT)
+    race.finish(d,t,q)
+    check(t.left==2 and first.clipped and d.v<4.,"broken bulb and loss of speed")
+    d.again()
+    check(t.left==3 and race.brushes==0 and not is_finite(race.stamp),"fresh bulbs")
+
+func chatterbox()->void:
+    var d:=make(board.all[43])
+    var t:=d.twist
+    var q:Duties=t.errand
+    var flock:=q.roost
+    check(flock.birds.size()==13 and flock.speed>0. and not flock.waiting,"no stowaways")
+    d.v=4.
+    d.s=flock.birds[1].s
+    flock.pedal(d,1.,false)
+    flock.step(d,t,q)
+    check(q.good==0 and flock.count==2,"a slow stop cannot shake the roost")
+    d.v=13.
+    flock.pedal(d,1.,false)
+    flock.step(d,t,q)
+    check(q.good==0,"held brake cannot fire twice")
+    flock.pedal(d,.0,false)
+    flock.pedal(d,.0,true)
+    flock.step(d,t,q)
+    check(q.good==2 and q.exact==1 and flock.count==0,"a pair on the handbrake")
+    d.time+=3.
+    flock.step(d,t,q)
+    check(flock.clear>0.,"the spring winds by distance")
+    d.s=flock.birds[4].s
+    flock.pedal(d,.0,false)
+    flock.step(d,t,q)
+    check(flock.count==3 and flock.clear==0.,"three birds over the bridge")
+    d.time+=3.
+    flock.step(d,t,q)
+    check(q.good==2 and q.bad==3 and t.left==2,"third stolen tooth costs a star")
+    d.again()
+    check(t.left==3 and q.good==0 and q.bad==0 and flock.clear==0.,"refit the teeth")
+    d.v=13.
+    for i in [1,4,6,7,9,12]:
+        d.s=flock.birds[i].s
+        flock.pedal(d,0.,false)
+        flock.step(d,t,q)
+        d.time+=.196
+        flock.pedal(d,1.,false)
+        flock.step(d,t,q)
+    check(q.good==13 and q.exact==5 and t.left==3,"clear every perch in six snaps")

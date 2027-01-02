@@ -206,6 +206,14 @@ func width(s: float) -> float:
 func road(s: float) -> Dictionary:
     return stretches[layer[locate(s)]]
 
+## The doors of Cape Swallow face inland. The keeper must stand on
+## the same shoulder as the tower, clear of the harbour cut.
+func waterfront()->bool:
+    return job.zone==2 and job.get("end",0)==1286
+
+func apron(arrival:bool)->float:
+    return 1. if int(job.key)%2 or (arrival and waterfront()) else -1.
+
 func is_bridge(s: float) -> bool:
     return road(s).id in BRIDGES
 

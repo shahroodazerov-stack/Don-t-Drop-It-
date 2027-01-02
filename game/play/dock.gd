@@ -3,6 +3,16 @@
 extends Node3D
 
 const LaunchPad := preload("res://play/launch_pad.gd")
+const Beacon:=preload("res://play/beacon.gd")
+var beacon:Beacon
+const Matinee:=preload("res://play/matinee.gd")
+var matinee:Matinee
+const Orbit:=preload("res://play/orbit.gd")
+var orbit:Orbit
+const Hatchling:=preload("res://play/hatchling.gd")
+var fledgling:Hatchling
+const Asterism:=preload("res://play/asterism.gd")
+var nightfall:Asterism
 const Drive := preload("res://play/drive.gd")
 const Rig := preload("res://play/rig.gd")
 const Library := preload("res://inspection/library.gd")
@@ -100,7 +110,7 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
     _rig = rig
     _db = d.route.db
     _row = row
-    _side = 1. if int(d.job.key)%2 else -1.
+    _side = d.route.apron(arriving)
     _size = Library.vector(rig.item.size)
     _base = Library.vector(rig.item.minimum) + Vector3(_size.x,0,_size.z)*.5
     site_id = stop
@@ -157,12 +167,32 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
         if d.job.get("handmade",false):
             porter = Porter.new(self)
             Porter.lamp(model,Vector3(.4,3.5,2.1),1.9)
+    if inbound and site_id==1304 and d.job.twist=="stars":
+        nightfall=Asterism.new()
+        nightfall.open(self)
+    if inbound and site_id==1314 and d.job.twist=="roost":
+        fledgling=Hatchling.new()
+        fledgling.lay(item)
+        fledgling.garden(model,_db)
+        _lamp(model.transform*Vector3(5.067,6.231,10.48),Color("ffdfad"),7.626)
+    if inbound and site_id==1313 and d.job.twist=="premiere":
+        orbit=Orbit.new()
+        orbit.open(self)
+    if inbound and site_id==1306 and d.job.twist=="kettle":
+        matinee=Matinee.new()
+        matinee.rig(self)
     if inbound and d.job.key==55:
         final_pad=LaunchPad.new()
         final_pad.install(model,_db,d.job.npc)
     # The actual load is touched only by sample, even at a remote receiver.
     _bind = true
     return true
+
+## The lighthouse overlooks an inlet cut into the finish apron.
+func harbour(earth)->void:
+    beacon=Beacon.new()
+    add_child(beacon)
+    beacon.rig(self,earth)
 
 ## Lateral sign in the driver's view. Screen right is local -X on the road.
 func side() -> float:
@@ -538,6 +568,11 @@ func _ring(time:float) -> void:
 
 func settled(time:float,comfort:float) ->void:
     if not _complete or not inbound:return
+    if beacon:beacon.pose(self,time,comfort)
+    if fledgling:fledgling.hatch(self,time,comfort)
+    if orbit:orbit.lights(self,time,comfort)
+    if matinee:matinee.showtime(self,time)
+    if nightfall:nightfall.develop(self,time,comfort)
     if porter: porter.settle(time,joy)
     if toss: toss.settle(time,joy)
     else: _greet(1.,time)
@@ -609,6 +644,8 @@ func animate(dt: float) -> void:
     if greeters: greeters.advance(dt)
     if porter and porter.hero.visible: porter.animate(dt,item)
     if reception: reception.advance(dt)
+    if orbit:orbit.advance(dt)
+    if nightfall:nightfall.astronomer.advance(dt)
 
 func _secure(q: float) -> void:
     var aboard := q<.081

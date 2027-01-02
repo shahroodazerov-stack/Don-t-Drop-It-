@@ -225,6 +225,7 @@ func prepare() -> bool:
             if not start.begin(d,rig,false) or not end.begin(d,rig,true):
                 push_error("Missing stop on order "+str(job.key))
                 return false
+            if route.waterfront():end.harbour(earth)
             end.visible=not end.blocks_road() and not end.occludes_chase()
             contact=_attach(Contact.new())
             contact.install(rig,route)
