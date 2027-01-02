@@ -37,6 +37,8 @@ Ease off before a bend. A tall load keeps moving as you straighten up. If it lea
 
 Stop at closed crossings. Pass animals slowly.
 
+Carrying glass? Steer around potholes. If you have to cross one, brake early and aim for **17 km/h** or **10 mph** on the dial. You can use the same trick on the milk round and the cello delivery. Training helps with turns but leaves the braking to you.
+
 Look for the crews working beside the road. When **Say hi** appears above the brake pedal, tap it to honk. On a keyboard press **H** or use **X** on a controller. Watch the crew wave back. Deliver the load to collect their 25-coin tip. Quiet deliveries and Rush skip the prompt. On a chase, save the horn for the animal.
 
 **Training** limits speed and helps you turn. **Classic** helps the truck hold a line when you let go of the wheel. On your first cake delivery it eases you into the opening bends. **Manual** leaves cornering to you. Change this in Options → Driving → Steering.

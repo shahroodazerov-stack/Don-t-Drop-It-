@@ -18,6 +18,26 @@ The game is free. This build has 56 story deliveries, five House Specials and 18
 - **Print a postcard.** Deliver the daily order on seven different days. A break keeps every [stamp](../game/ui/landmarks.svg) already collected. Open the album, pick a postmark and take a photo on another road.
 - **Try the test store.** Follow [the Xcode instructions](IPHONE.md#test-the-shop). Twelve paints stay free. Rally and Coast add three designs each, with a local US test price of $2.99 per pack. The only ad placement offers 75 extra coins on eligible receipts. Leaving, declining or cancelling always keeps the delivery pay.
 
+## Road and release checks for Nell’s post
+
+The drivers below are scripts. They use the real simulation. Their completion rates tell us where to look for difficulty spikes. They cannot establish what a new player will notice.
+
+| Test | Delivered | Three stars | Spills |
+|---|---:|---:|---:|
+| Classic, uneven steps with pauses | 241/248 | 172 | 7 |
+| Classic, 60 Hz | 239/248 | 173 | 9 |
+| Training, 60 Hz | 243/248 | 214 | 5 |
+
+- [Touch controls](../game/tests/touch_routes.gd) passed 123,794 checks in those 744 drives. For the uneven run the driver changed between 60, 90 and 30 Hz, introduced occasional 130 ms frames and paused and resumed 493 times. The other two runs used fixed steps.
+- The 21 spills involved 20 jobs. On those jobs only, eight seeds per order delivered 137/160 in uneven Classic, 139/160 in uneven Training, 136/160 in fixed Classic and 140/160 in fixed Training. These include the original seed. Every order had at least one finish on each setting.
+- **Gallery Bust** had the worst record across the four sets, 19/32. Training still lets you hit a pothole fast enough to crack glass. Across seven fragile loads, a separate driver who slowed before every pothole and saved the boost kept all three pieces in 336/336 attempts at about 44 seconds per run. A faster driver delivered 268/336. The ticket, brake cue and retry advice now give a safe speed in the selected units. Handling and scoring are unchanged.
+- **Letter timing** used the [courier](../game/play/courier.gd) on all 56 story roads, two driving styles, 12 seeds and seven input patterns. With identical retry seeds, 227 of 1,160 ordinary finishers banked a letter. Deliberately lifting after 0.62 s brought that to 1,173 of 1,176. Waiting 2.1 s earned 1,155 of 1,172. At 2.4 s the rate fell to 777 of 1,166. Each pattern started with 1,344 attempts. The high early catch rate assumes recognition of the cue.
+- **Render cost** increased. At standard detail the mean rose from 544 to 592 draw calls and from 533,389 to 559,506 submitted primitives. The [paired test](../game/tests/render_cost.gd) used four positions on eight roads at 844 × 432, comparing ec42a9f with the new scenery before the glass wording change. Measure frame pacing and heat on a phone before increasing density.
+- **Touch boundaries** failed at four points on a 1024 × 768 tablet. The larger selected pin used to take a neighbouring district’s corner. Reset also competed with the workshop action button. Making the pin targets equal and reserving space for Reset cleared the four failures on rerun.
+- **Toy collection** opened and closed 64 times with the seven letters unlocked. Each visit wound and turned every model. At each return to the album the scene had 663 nodes, 598 resources and no orphaned nodes. This checks the lifetime of the toy viewport in that session.
+- **Coverage** included 56 story sites, 265 dock and truck combinations, 1,183 interface checks and 21 browser tests. One live input check missed its resume deadline under heavy software rendering. Three unchanged reruns passed. A previous race link opened Gallery Bust with its 27.90-second target in the new web build. With HTTP caching disabled, the browser requested 195 distinct chunks in 197 requests on that race. The earlier cake drive fetched 156 chunks without duplicates.
+- **Exports** verified 7,202 pack entries in each native archive, including 1,500 models and 138 audio cues. The unsigned Xcode project includes Test Shop. Signing, StoreKit’s purchase sheet and Google’s sample video still require device testing.
+
 ## Earlier shop checks (PR 27)
 
 These are scripted runs on Linux. The input rates describe simulated time. They cannot establish iPhone performance, how many people will return or whether anyone will pay.
