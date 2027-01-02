@@ -145,21 +145,19 @@ func _porter(camera: Lens, stop: Dock, t: float, time: float, aspect: float, swa
         _hold(camera,stop,frame*(eye+Vector3.UP*rise*.5),frame*(aim+Vector3.UP*rise),aspect)
         return
     if t>=Porter.CUT/Porter.DROP:
-        # The lanterns and roses hang over the front edge of the dance
-        # floor at z=5.1. Use a wider lens from just inside the tent.
+        # Stay inside the tent for the stumble, then back through the
+        # middle of the opening, under the row of hanging lanterns.
         var walk:=t*Porter.DROP-Porter.CUT
         var step:=smoothstep(.0,2.47,walk)
         var set_down:=smoothstep(1.52,2.36,walk)
         var present:=smoothstep(.87,3.03,walk)
         var drift:=sin(time*.317)*sway if t>=1. else .0
         var tent:=stop.model.global_transform
-        var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75,4.8)
-        # Widen for a tablet as the courier steps to the right of
-        # the couple. Dolly only inside the tent, clear of the posts.
         var narrow:=(1.-smoothstep(1.33,1.88,aspect))*present
+        var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75-.18*narrow,4.8+1.29*narrow)
         var couple:=tent*Vector3(.3*present+.145*narrow,lerpf(2.36,1.78,set_down),-1.79)
         var offset:=lerpf(.08,.407,present)
-        var lens:=lerpf(56.,54.5,step)+10.*narrow
+        var lens:=lerpf(56.,54.5+1.5*narrow,step)
         var axes:=_axes(eye-couple,lens,aspect,offset)
         # _place measures distance along the lens axis.
         _place(camera,axes,couple,axes.z.dot(eye-couple),lens,aspect,offset)

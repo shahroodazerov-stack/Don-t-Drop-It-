@@ -185,9 +185,7 @@ func _driving() -> void:
     _nudge(d,t)
     # Training and save notices get the same space as the job prompt.
     if host.ui.toast:return
-    if _mail_due(j):
-        _flying_post(j)
-        return
+    if _mail_due(j):return
     if clear_road>.0:return
     if brief_time<BRIEF_TIME:_briefing(t,brief_time)
     elif goal_time<GOAL_TIME:_goal_card()
@@ -244,21 +242,27 @@ func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
     coin(Vector2(257.,57.),24.*motion)
     text_at(number(roundi(tip_shown)),Vector2(324.,56.),35,BUTTER if coin_time>.0 else IVORY,.5,86.)
 
-# Share the centre notice with the goal ticker, leaving the same space
-# on the right for captions and the wildlife shutter throughout the drive.
+# Reserve the skyline for the road. While Nell flies, the route gauge
+# carries her envelope and the distance to the finish in the same row.
 func _mail_due(j:Journey)->bool:
     if not j or not j.courier:return false
     var f:=j.courier
     return f.flying() and f.elapsed>=.31 and (f.released<.0 or f.caught)
 
-func _flying_post(j:Journey)->void:
+func _mail_caption(j:Journey,t:Rules)->String:
     var f:=j.courier
-    var p:=Vector2(mid,143.)
-    var label:="Let go for mail" if host.touch() else "Coast for mail"
-    if f.caught:label="Letter aboard!"
-    elif j.d.v<=1.:label="Keep rolling"
-    elif f.braking:label="Ease off the brake"
-    elif f.together>.125:label="Keep coasting"
+    if f.caught:return "Letter aboard!"
+    # A closed crossing or an airborne fish can demand the opposite
+    # pedal. Keep the countdown but drop the optional instruction.
+    if j.d.hint.get("wait",.0)>.0 or t.leap:return "Nell’s mail"
+    if j.d.v<=1.:return "Keep rolling"
+    if f.braking:return "Ease off the brake"
+    if f.together>.125:return "Keep coasting"
+    return "Let go for mail" if host.touch() else "Coast for mail"
+
+func _flying_post(j:Journey,t:Rules,p:Vector2)->void:
+    var f:=j.courier
+    var label:=_mail_caption(j,t)
     var paper:=Rect2(p-Vector2(171.,34.),Vector2(342.,68.))
     soft(paper.grow(4.),11.,TARMAC)
     soft(paper,8.,FOAM)
@@ -346,6 +350,15 @@ func _road_line(d:Drive,t:Rules) -> void:
     var a:=Vector2(face.position.x+33.,57.)
     var b:=Vector2(face.end.x-157.,57.)
     _dial_case(face)
+    if _mail_due(j) and not host.ui.toast:
+        _flying_post(j,t,Vector2(mid-76.,57.))
+    else:
+        _road_progress(j,d,t,face,a,b)
+    print_tile(Tile.FLAG,b+Vector2(39.,0.),18.,IVORY)
+    var distance:=ceili(maxf(.0,d.route.finish-d.s))
+    text_at("%d m"%distance,Vector2(face.end.x-57.,56.),28,IVORY,.5,80.)
+
+func _road_progress(j:Journey,d:Drive,t:Rules,face:Rect2,a:Vector2,b:Vector2)->void:
     for end in [face.position.x+11.,face.end.x-11.]:
         dot(Vector2(end,57.),4.,METAL)
     var u:=clampf(d.progress(),.0,1.)
@@ -373,9 +386,6 @@ func _road_line(d:Drive,t:Rules) -> void:
         var fold:=rival+Vector2(-6.,24.)
         poly(PackedVector2Array([nose,fold,rival+Vector2(-16.,14.)]),IVORY)
         poly(PackedVector2Array([nose,fold,rival+Vector2(-9.,33.)]),SKY)
-    print_tile(Tile.FLAG,b+Vector2(39.,0.),18.,IVORY)
-    var distance:=ceili(maxf(.0,d.route.finish-d.s))
-    text_at("%d m"%distance,Vector2(face.end.x-57.,56.),28,IVORY,.5,80.)
 
 func _laps(t:Rules) -> void:
     var best:int=host.profile.rush.best

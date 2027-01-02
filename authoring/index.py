@@ -46,13 +46,19 @@ From the garage, choose **Drive now** for the next job. Open the **Job board** a
 | Try a set of springs before you buy | Coast downhill to keep Maple asleep |
 | ![The aquarium delivery in Port Limone](docs/play/docks.jpg) | ![The phone controls on the road](docs/play/phone.jpg) |
 | Get under the ring before the fish lands | Tap the brake in a bend to start a slide |
+| ![Nell alongside the Bluebell](docs/play/coast.jpg) | ![The Honey Wheel and its letter](docs/play/wheel.jpg) |
+| Lift both pedals to take the letter | Wind the key to let the newlyweds ride again |
 | ![A postcard from the road](docs/play/surprise.jpg) | ![The local photo album](docs/play/album.jpg) |
 | Photograph the wildlife | Star a favourite in the album |
 
 - **248 deliveries** across seven districts, with 56 story jobs, five specials and 187 repeatable freight orders.
-- **24 vehicles and a custom chassis**, with trailers, suspension, restraints, paint and accessories.
+- **24 vehicles and a custom chassis**, with trailers, suspension, restraints, twelve free paint options and accessories.
+- **Seven wind-up toys** hidden in [Nell’s post](docs/PLAY.md#nells-post). Find all seven to invite her into your photos.
+- **Paper plane races** against a personal best or a friend’s shared time, plus seven collectible district stamps for postcards.
 - **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
-- **10 original music tracks** and 121 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
+- **10 original music tracks** and 128 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
+
+The game is free. Every route and vehicle is available through play. The separate [iPhone test build](docs/IPHONE.md#test-the-shop) adds two cosmetic paint packs with local StoreKit prices and a voluntary bonus using a Google sample ad. No real payments are enabled.
 
 To run locally, import [game/project.godot](game/project.godot) in **Godot 4.8**, wait for the initial import and press **F5**. The [packaging guide](docs/DEVELOPMENT.md#package-a-desktop-build) covers Linux, Windows and macOS.
 

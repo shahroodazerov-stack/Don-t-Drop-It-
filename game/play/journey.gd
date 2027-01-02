@@ -159,6 +159,7 @@ func _reset_scenery() -> void:
     earth.turnout.reset(houses)
     houses.crowd.reset()
     houses.fair.reset()
+    if houses.pigeons:houses.pigeons.reset()
     if courier:courier.reset()
     houses.overhead.reset()
     if houses.banner:houses.banner.show()
@@ -231,7 +232,10 @@ func prepare() -> bool:
             contact.sun_shadows=sky.sun.shadow_enabled
             effects=_attach(Effects.new())
             effects.install(d,rig,camera,detail)
-            if houses.fair.act and job.key>=0 and job.key<56 and not rush and comparison.is_empty() and not profile.has_letter(job.zone):
+            # A split from a previous delivery must never lock the district's
+            # letter. Only a shared race or rush hour skips the handoff.
+            var story:bool=job.key>=0 and job.key<56 and not rush and invitation.is_empty()
+            if story and houses.fair.act and not profile.has_letter(job.zone):
                 courier=_attach(Courier.new())
                 courier.install(houses.fair,route)
             if not comparison.is_empty():plane=_attach(AirMail.new())
@@ -324,6 +328,7 @@ func rescue() -> void:
     road.reset()
     houses.crowd.reset()
     houses.fair.reset()
+    if houses.pigeons:houses.pigeons.reset()
     if courier:courier.reset()
     _launch()
     _events()
@@ -762,6 +767,7 @@ func _draw(dt:float,alpha:=1.) -> void:
     sky.tick(day)
     houses.tick(day,rig.position,d.wind)
     houses.overhead.update(day,d.s)
+    if houses.pigeons:houses.pigeons.step(day,d.s,houses.crowd.horn>1.41)
     houses.fair.animate(day,d.s,rig.position)
     houses.bank.update(day,rig.position,d.frame.basis.z,d.v)
     if courier and phase!=DRIVING:courier.hide()

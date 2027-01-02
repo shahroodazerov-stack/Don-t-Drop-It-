@@ -101,6 +101,8 @@ const Fair:=preload("res://play/fair.gd")
 var fair:Fair
 const Bank:=preload("res://play/bank.gd")
 var bank:Bank
+const Crumbs:=preload("res://play/crumbs.gd")
+var pigeons:Crumbs
 var near_batch := {}
 var templates := {}
 var limits := {}
@@ -165,7 +167,11 @@ func install(floor_field:Valley) -> void:
     bank.install(self)
     _peaks()
     if job.key==0:_orchard()
-    if zone==5:acts.forecourt()
+    if zone==5:
+        acts.forecourt()
+        pigeons=Crumbs.new()
+        add_child(pigeons)
+        pigeons.install(self)
     _scatter()
     ground_shade.apply(valley.sky.soil)
 
@@ -498,6 +504,7 @@ func _windows(id:int,building:Node3D) -> void:
     if not panes[id]: return
     if not lamplight.shader:
         lamplight.shader=preload("res://play/window_light.gdshader")
+        lamplight.set_shader_parameter("riverton",zone==5)
         lamplight.set_shader_parameter("laboratory",1. if zone==6 else .0)
     var sheet:=MeshInstance3D.new()
     sheet.mesh=panes[id]
@@ -1077,6 +1084,7 @@ func _moving(mesh:ArrayMesh,pose:Transform3D,id:int) -> ArrayMesh:
 func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     if last_tick<.0:scenery.reset_focus()
     for spring in springs:spring.tick(seconds)
+    if pigeons and lamplight.shader:lamplight.set_shader_parameter("clock",seconds)
     var gusts := Vector3(.24+gust*.24,seconds*2.3,.17)
     for material in breeze: material.set_shader_parameter("wind",gusts)
     for path in birds:

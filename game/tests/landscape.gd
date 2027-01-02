@@ -84,6 +84,7 @@ func show(job:Dictionary) -> void:
         houses.tick(1.,d.frame.origin)
         if not _clear_edges(houses):errors+=1
         if not _grounded(houses):errors+=1
+        if houses.zone==5 and not _flock(houses):errors+=1
         print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.crowd.cast.size()," visitors")
     print(job.key," ",job.title, "  H ",rig.height," W ",rig.width," L ",rig.front-rig.rear,"  build ",s1-before," + ",s2-s1," + ",s3-s2," ms  ",floor_mesh.tiles.size()," tiles")
     if not _continuous_ends(floor_mesh):errors+=1
@@ -259,4 +260,28 @@ func _grounded(town:County) -> bool:
             if absf(local.x)>half.x or absf(local.z)>half.y or absf(local.y-wave.x)>.001:
                 print("Beached prop on ",town.job.key," at ",local)
                 return false
+    return true
+
+func _flock(town:County)->bool:
+    var birds:=town.pigeons
+    if not birds or not birds.sites:
+        print("No pavement flock on ",town.job.key)
+        return false
+    for site in birds.sites:
+        birds.reset()
+        birds.step(1.,site.s-19.,false)
+        if not birds.visible or birds.alarm>=.0:return false
+        for p in site.points:
+            if town.valley.from_path(p)<3.17*town.span+.4:return false
+        var crust:=birds.crust.position
+        birds.step(1.3,site.s-19.,true)
+        if birds.alarm<.0:return false
+        birds.step(1.431,site.s-19.,false)
+        if birds.crust.position.distance_to(crust)>.002:return false
+        birds.step(2.1,site.s-19.,false)
+        if birds.crust.position.y<crust.y+2.5:return false
+        birds.reset()
+        birds.step(3.,site.s-9.,false)
+        if birds.alarm<.0:return false
+    birds.reset()
     return true

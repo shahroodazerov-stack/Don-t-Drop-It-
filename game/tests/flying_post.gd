@@ -121,6 +121,15 @@ func test_album()->void:
         game._process(.05)
         if first_prompt and j.courier.together>.39:
             first_prompt=false
+            var hint:=j.d.hint
+            var rules:=j.d.twist
+            expect(game.ui._mail_caption(j,rules)=="Keep coasting","clear road")
+            j.d.hint={"wait":1.}
+            expect(game.ui._mail_caption(j,rules)=="Nell’s mail","gate takes priority")
+            j.d.hint=hint
+            rules.leap={"t":.1}
+            expect(game.ui._mail_caption(j,rules)=="Nell’s mail","fish takes priority")
+            rules.leap.clear()
             await capture("coast")
         if j.courier.caught or j.phase!=Journey.DRIVING:break
     expect(j.courier.caught and not game.profile.letters,"nothing saved before the finish")
@@ -146,8 +155,28 @@ func test_album()->void:
         expect(game.view=="paid" and game.profile.coins==coins,"no second payout")
         expect(game.profile.counter.counts==before,"no double counting on return")
     game.home()
+    await _older_save()
     await _read_all()
     await _company()
+
+func _older_save()->void:
+    # Simulate a profile which had already completed this road before
+    # Nell arrived. Deliver again without erasing any times or stars.
+    game.profile.letters=0
+    game.activate_order(0,"garage",true)
+    advance(2.)
+    if game.view=="loading":game.journey.skip()
+    var j:=game.journey
+    if not expect(j.courier and j.plane,"an old personal best and an unopened letter"):return
+    var driver:=Collector.new("sharp",0)
+    driver.post=j.courier
+    game.pilot=driver
+    for i in 1600:
+        game._process(.05)
+        if game.view in ["paid","crash"]:break
+    game.pilot=null
+    expect(game.view=="paid" and game.profile.letters==1,"collect on a replay")
+    game.home()
 
 func _company()->void:
     game.home()

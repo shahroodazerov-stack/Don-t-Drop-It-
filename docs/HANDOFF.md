@@ -1,8 +1,15 @@
 # Don’t Drop It! · Development handoff
 
-**1 January 2027** · [Play the web build](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) · [Previous handoff](https://github.com/shahroodazerov-stack/Don-t-Drop-It-/blob/24e1cb6d2b87081fa6da97c07f47ae335f643cca/docs/HANDOFF.md)
+**2 January 2027** · [Play the web build](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/) · [Previous handoff](https://github.com/shahroodazerov-stack/Don-t-Drop-It-/blob/ec42a9f/docs/HANDOFF.md)
 
 The game is free. This build has 56 story deliveries, five House Specials and 187 freight orders. **Test Shop** is an optional unsigned iOS export. It uses a separate bundle, two local StoreKit products and Google sample ads. The ordinary exports have no checkout or ad network. The test transactions earn nothing.
+
+## Nell’s post
+
+- Start on **Something blue**. Lift both pedals when the envelope appears. Watch for the blue cup on the Honey Wheel, then look for the photographer at the reception. Read Ada’s note and wind the wheel.
+- Try **Let sleeping bears lie** in Pinewood. Wait for the clock to open. Tap the horn near the show to hear its reply. In Riverton, try the horn near the pigeons and look up at the windows above the shops.
+- Miss a letter and deliver the load. Retry with the paper plane visible. The letter should still be available. Once the district has a letter, no other run in that district should award another.
+- A full set unlocks the swallow in photo mode. Check both sides of a framed and a plain shot, then resume the drive.
 
 ## Freight and paint
 
@@ -11,7 +18,7 @@ The game is free. This build has 56 story deliveries, five House Specials and 18
 - **Print a postcard.** Deliver the daily order on seven different days. A break keeps every [stamp](../game/ui/landmarks.svg) already collected. Open the album, pick a postmark and take a photo on another road.
 - **Try the test store.** Follow [the Xcode instructions](IPHONE.md#test-the-shop). Twelve paints stay free. Rally and Coast add three designs each, with a local US test price of $2.99 per pack. The only ad placement offers 75 extra coins on eligible receipts. Leaving, declining or cancelling always keeps the delivery pay.
 
-## Checks for this build
+## Earlier shop checks (PR 27)
 
 These are scripted runs on Linux. The input rates describe simulated time. They cannot establish iPhone performance, how many people will return or whether anyone will pay.
 
@@ -39,6 +46,8 @@ Before using the iOS build for a player study, compile and sign it in Xcode. Che
 
 | Area | Entry points and behaviour to preserve |
 |---|---|
+| Roadside shows | [Placement](../game/play/fair.gd), [moving parts](../game/play/tin.gd), [pavement flock](../game/play/crumbs.gd), [banks](../game/play/bank.gd). Check the approach on both sides of the road and retry from a spill. |
+| Flying post | [Handoff](../game/play/courier.gd), [tray](../game/ui/letters.gd), [stage](../game/play/theatre.gd). The seven bits of `mail` on disk are separate from daily stamps. A catch counts only on delivery. |
 | Steering and cargo | [Bindings](../game/play/bindings.gd), [drive](../game/play/drive.gd), [twists](../game/play/twist.gd), [levels](../game/play/levels.gd). The simulation advances at 60 Hz. Short taps are consumed once. Keep physics independent of presentation. |
 | Retry and settlement | [Runtime](../game/play/runtime.gd), [journey](../game/play/journey.gd), [profile](../game/play/profile.gd). Reuse scenery only for a matching job, vehicle setup and graphics setting. Preserve saved splits and reset world interactions. Pay on reaching the terminal state, even if the handoff is skipped. |
 | Presentation | [Station camera](../game/play/station_view.gd), [actors](../game/play/actor.gd), [scenery](../game/play/scenery.gd), [interface](../game/ui/interface.gd). Preserve the photographed subject independently of the space reserved for the receipt. Keep touch targets clear of the device cutout. |
