@@ -22,6 +22,8 @@ var point:=PackedVector3Array()
 var tint:=PackedColorArray()
 var normal:=PackedVector3Array()
 var index:=PackedInt32Array()
+# Index ranges for the curved pieces, in assembly order.
+var rounds:=PackedInt32Array()
 var pose:=Transform3D.IDENTITY
 static var paint:ShaderMaterial
 const LIGHT:=Color(1.,.893,.513,.17)
@@ -61,6 +63,8 @@ func rod(a:Vector3,b:Vector3,r:float,col:Color,sides:=8,end:=-1.) -> void:
     var v:=axis.cross(u)
     var r2:=end if end>=.0 else r
     var k:=point.size()
+    if sides>6:
+        rounds.append_array(PackedInt32Array([index.size(),k,sides,0]))
     for i in sides:
         var dir:=u*cos(TAU*i/sides)+v*sin(TAU*i/sides)
         var n:=(dir+axis*((r-r2)/a.distance_to(b))).normalized()
@@ -77,6 +81,8 @@ func rod(a:Vector3,b:Vector3,r:float,col:Color,sides:=8,end:=-1.) -> void:
 
 func oval(p:Vector3,r:Vector3,col:Color,sides:=10,rows:=6,turn:=Basis.IDENTITY) -> void:
     var start:=point.size()
+    if sides>=6 and rows>=3:
+        rounds.append_array(PackedInt32Array([index.size(),start,sides,rows]))
     for j in rows+1:
         var h:=PI*(float(j)/rows-.5)
         for i in sides:
@@ -139,6 +145,43 @@ func star(at:Vector3,size:float,col:Color,count:=5,thick:=.1) -> void:
         path.append(Vector2.DOWN.rotated(PI*i/count)*(1. if i%2==0 else .48))
     cut(path,at,size,thick,col,BRASS)
 
+## A second index buffer, reusing the exact vertices and normals of the
+## originals. Keep the ends of every rod and both poles of the ellipsoids.
+## A thinner silhouette must never open a crack in the surrounding panels.
+func _distant()->Dictionary:
+    if index.size()<594 or rounds.size()<4:return {}
+    var low:=PackedInt32Array()
+    var last:=0
+    for n in range(0,rounds.size(),4):
+        var head:=rounds[n]
+        var base:=rounds[n+1]
+        var sides:=rounds[n+2]
+        var rows:=rounds[n+3]
+        if head>last:low.append_array(index.slice(last,head))
+        if rows==0:
+            var steps:=maxi(5,ceili(sides*.58))
+            for i in steps:
+                var j:=base+roundi(i*sides/float(steps))*4
+                var f:=base+roundi((i+1)*sides/float(steps))%sides*4
+                low.append_array(PackedInt32Array([j,j+1,f,f,j+1,f+1]))
+                if i>0 and i<steps-1:
+                    low.append_array(PackedInt32Array([base+2,j+2,f+2,base+3,f+3,j+3]))
+            last=head+12*(sides-1)
+        else:
+            var steps:=maxi(4,ceili(sides*.553))
+            var bands:=maxi(3,ceili(rows*.576))
+            for j in bands:
+                var a:=base+roundi(float(j*rows)/bands)*sides
+                var b:=base+roundi(float((j+1)*rows)/bands)*sides
+                for i in steps:
+                    var left:=roundi(float(i*sides)/steps)
+                    var right:=roundi(float((i+1)*sides)/steps)%sides
+                    if j>0:low.append_array(PackedInt32Array([a+left,a+right,b+left]))
+                    if j+1<bands:low.append_array(PackedInt32Array([b+left,a+right,b+right]))
+            last=head+6*sides*(rows-1)
+    if last<index.size():low.append_array(index.slice(last))
+    return {.086:low} if low.size()<index.size()*.832 else {}
+
 func mesh() -> ArrayMesh:
     if not paint:
         paint=ShaderMaterial.new()
@@ -151,7 +194,7 @@ func mesh() -> ArrayMesh:
     arrays[Mesh.ARRAY_COLOR]=tint
     arrays[Mesh.ARRAY_INDEX]=index
     var result:=ArrayMesh.new()
-    result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+    result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],_distant())
     result.surface_set_material(0,paint)
     return result
 

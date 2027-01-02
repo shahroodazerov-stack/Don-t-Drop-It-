@@ -12,6 +12,7 @@ var springs:Array[Cascade]=[]
 var acts:=preload("res://play/acts.gd").new()
 const Habitat:=preload("res://play/habitat.gd")
 var shore:=Habitat.new()
+var traffic:=preload("res://play/reaches.gd").new()
 var stonework:=ShaderMaterial.new()
 const RETAINING:=preload("res://play/masonry.gdshader")
 const FACINGS:=["ae8d72","93816d","cfb596","9f9cb1","bd785b","ba8d76","8b8895"]
@@ -89,6 +90,7 @@ var crowd := Crowd.new()
 var count := 0
 var amount := 0
 var buildings := 0
+var belfry:=Vector3.INF
 var quality := 0
 var last_tick := -5.
 var dealt := {}
@@ -156,6 +158,7 @@ func install(floor_field:Valley) -> void:
     if zone==5:preload("res://play/neighbours.gd").new().build(self)
     _encounters()
     shore.install(self)
+    traffic.install(self,shore)
     preload("res://play/promenade.gd").new().install(self,fair)
     _wildlife()
     if zone in [2,4]:_cables()
@@ -503,6 +506,7 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
     var building:=_single(id,center-dir*offset,pose,184.)
     ground_shade.oval(center,dir,Vector2(half.x,half.z)*1.54+Vector2.ONE,.84)
     building.set_meta("frontage",id)
+    if id==1270:belfry=center+Vector3.UP*(extent.y*size*.79)
     if job.night: _windows(id,building)
     buildings+=1
     scenery.watch(id,building,64. if id>=1270 else (27. if zone==5 else 45.),184.)
@@ -1145,6 +1149,7 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     valley.corners.tick(seconds,origin)
     acts.tick(seconds,origin)
     shore.update(seconds,origin)
+    traffic.tick(seconds,origin,crowd.horn>.24)
     for entry in animated:
         if entry[0].visible and origin.distance_squared_to(entry[1])<7600.: villages.animate(entry[0],seconds)
     for entry in sheep:

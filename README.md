@@ -28,7 +28,7 @@ From the garage, choose **Drive now** for the next job. Open the **Job board** a
 - **Seven wind-up toys** hidden in [Nell’s post](docs/PLAY.md#nells-post). Find all seven to invite her into your photos.
 - **Paper plane races** against a personal best or a friend’s shared time, plus seven collectible district stamps for postcards.
 - **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
-- **10 original music tracks** and 128 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
+- **10 original music tracks** and 148 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
 
 The game is free. Every route and vehicle is available through play. The separate [iPhone test build](docs/IPHONE.md#test-the-shop) adds two cosmetic paint packs with local StoreKit prices and a voluntary bonus using a Google sample ad. No real payments are enabled.
 

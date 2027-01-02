@@ -4,11 +4,19 @@
 
 Every cut used here starts with original audio generated with Sound for this project. The source folder contains 98 lossless FLAC files. Editors can change the cuts, layers, instrument balance between cues, crossfades and pitch without re-recording. The score is mixed stereo material. Separate instrument tracks are unavailable.
 
-The 138 runtime files use 48 kHz Ogg Vorbis with import settings stored beside each file. Godot loops 40 of them. The other 98 play once per trigger. The installer and game only need the files under `game`.
+The 158 runtime files use 48 kHz Ogg Vorbis with import settings stored beside each file. Godot loops 40 of them. The other 118 play once per trigger. The installer and game only need the files under `game`.
 
 ## Roadside shows
 
 The seven mechanical replies share their recordings with the rest of the town. The cuckoo borrows a wooden gate and a latch. A gull, two cloth snaps and a pair of wooden knocks give the pelican his laugh. [The edit list](../authoring/audio/midway.py) specifies every cut. Each mix is mono. On the road, the reply comes from the side of the show after the horn or letter handoff. Turning the brass key in the garage plays a close version on the Effects bus.
+
+### The roadside workshops
+
+[Workdays](../authoring/audio/workdays.py) cuts another 20 mono effects from the same recordings. The two strikes of the drum at the village fête are 441 ms apart, matching the motion of the two mallets. The thump from the mill press lands as the wooden heart separates from the board. The passing truck can sound the horn at an angler to wake the fishing reel.
+
+[Location sound](../game/play/foley.gd) checks which contacts the animation has crossed since the last frame. A passing sound can play once per workshop on a run. It waits for a fresh contact after a jump in time. It gives way to a slipping load or a more urgent caption. The close animal calls come from the animal's position or the bed of the truck. All of these sounds use the Effects fader.
+
+Run `godot --headless --path game -s res://tests/location_sound.gd` to check contacts, duplicate triggers, warning priority, resets and the boat's answer to the horn.
 
 ## Instrumental score
 
@@ -59,7 +67,7 @@ Use Python 3 with NumPy, SciPy, soundfile and pyloudnorm. Install FFmpeg with li
 ```sh
 set -e
 export OPENBLAS_NUM_THREADS=1
-for script in master score-mix audiofx ambience cargofx worldfx passing uifx midway voices
+for script in master score-mix audiofx ambience cargofx worldfx passing uifx midway workdays voices
 do
     python "authoring/audio/$script.py"
 done

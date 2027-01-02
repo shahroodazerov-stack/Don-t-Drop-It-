@@ -17,7 +17,7 @@ var arm:=0. ## from the middle of the load to its forward face
 var light:=true ## one person could plausibly carry this
 var launch:=false
 
-func _init(stop:Node3D,key:int,customer:=true,zone:=0) -> void:
+func _init(stop:Node3D,key:int,customer:=true,zone:=0,recipient:=0,inbound:=false) -> void:
     hero=Actor.make("courier",3)
     stop.add_child(hero)
     hero.on_foot()
@@ -26,8 +26,11 @@ func _init(stop:Node3D,key:int,customer:=true,zone:=0) -> void:
     var name0:String=["gran",str(local[key%local.size()]),"guest",str(local[(key+3)%local.size()])][key%4]
     # At the pad, an engineer takes the stage. The pilot is already
     # standing at the launch console in the same shot.
-    launch=key==55
-    host=Actor.make("1105" if launch else name0,key%17+7)
+    launch=inbound and key==55
+    var name_on_ticket:=Actor.resident(recipient)
+    if inbound:name0="1105" if launch else name_on_ticket
+    elif name0==name_on_ticket:name0="guest"
+    host=Actor.make(name0,key%17+7)
     stop.add_child(host)
     host.on_foot()
 

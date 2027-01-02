@@ -253,7 +253,7 @@ func prepare() -> bool:
             camera.chase(d,rig,0.,false,true)
             sky.tick(.01)
             houses.tick(.01,d.frame.origin)
-            houses.scenery.focus(camera.position)
+            houses.scenery.focus(camera.position,camera)
             contact.place(d.s)
             _change(LOADING)
     ready_stage+=1
@@ -264,7 +264,7 @@ func prepare() -> bool:
 ## The loading card is about to go.
 func reveal() -> void:
     _station_view(start,.0)
-    houses.scenery.focus(camera.position)
+    houses.scenery.focus(camera.position,camera)
 
 func options() -> void:
     camera.mode=int(profile.prefs.camera)
@@ -791,6 +791,7 @@ func _draw(dt:float,alpha:=1.) -> void:
             audio.road(dt)
             camera.chase(d,rig,dt,reverse)
             if houses.fair.answer(day):audio.reply(camera.position,houses.fair.position+Vector3.UP*3.4)
+            else:audio.passing(houses,camera.position)
             if courier:courier.follow(camera,camera.comfort)
         SPILL,RECOVER:
             if _sliding>.0:
@@ -839,7 +840,7 @@ func _draw(dt:float,alpha:=1.) -> void:
         rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero)) and not (twist and is_instance_valid(twist.hero))
     # On a long truck the reward is filmed from behind the finish banner.
     if houses.banner:houses.banner.visible=not (phase==PAID or phase==HANDOFF and (end.toss or seconds>=Dock.Porter.CUT))
-    houses.scenery.focus(camera.position)
+    houses.scenery.focus(camera.position,camera)
     contact.place(d.s,lerpf(_before.lift,d.lift,alpha),not job.night)
     effects.tick(dt)
 

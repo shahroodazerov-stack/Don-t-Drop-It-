@@ -55,6 +55,19 @@ func inspect_all(s:Scenery)->void:
         worst=maxf(worst,ratio)
         expect(ratio<.09,"silhouette %d changed %.3f of diagonal"%[id,ratio])
 
+func check_aprons() -> void:
+    var lanes:=preload("res://inspection/routes.gd").new(db)
+    for id:int in [625,626,627,629,630]:
+        var piece:=lanes.segment(id)
+        var hull:=piece.find_child("Hull",true,false) as MeshInstance3D
+        var mesh:=preload("res://play/roadside.gd")._sweep(hull.mesh,id)
+        var h:=.0
+        for p in mesh.get_faces():
+            if absf(p.x)>2.48:h=maxf(h,p.y)
+        expect(mesh.get_faces().size()>500 and h<=.019,"raised edge at loading dock "+str(id))
+        expect(hull.mesh.get_aabb().end.y>.1,"swept the original road "+str(id))
+        piece.free()
+
 func check_rooms() -> void:
     for id in [558,583]:
         var house:=db.instance(id)
@@ -269,6 +282,7 @@ func run()->void:
     check_flight()
     check_skin()
     check_rooms()
+    check_aprons()
     check_yard()
     check_imprints()
     for quality in 3:

@@ -173,7 +173,7 @@ func change_focus(delta:int)->void:
         var animal:Dictionary=guide.nearby[guide.choice]
         guide.aim_at(animal,journey.camera,journey.route)
         journey.earth.portrait(animal.node.position,animal.id in [1051,1056,1053,1052])
-        journey.houses.scenery.focus(journey.camera.position)
+        journey.houses.scenery.focus(journey.camera.position,journey.camera)
         mix.varied(&"tick",-9.)
     ui.wants="snap"
     if ui.via_keys:ui.focus_item("snap")
@@ -232,7 +232,7 @@ func center_camera() -> void:
         journey.earth.portrait(Vector3.ZERO,false)
         journey.toggle_photo()
         journey.toggle_photo()
-        journey.houses.scenery.focus(journey.camera.position)
+        journey.houses.scenery.focus(journey.camera.position,journey.camera)
     elif gallery:gallery.center()
     elif barn:
         barn.yaw=.0

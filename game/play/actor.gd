@@ -45,6 +45,13 @@ var _next_blink:=1.7
 var _clock:=0.
 var _rng:=RandomNumberGenerator.new()
 
+static func resident(id:int) -> String:
+    match id:
+        1065:return "courier"
+        1075:return "bride"
+        1076:return "groom"
+    return str(id)
+
 static func make(name0:="courier",seed0:=1) -> Node3D:
     var actor:=new()
     actor.who=name0

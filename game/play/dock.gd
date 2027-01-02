@@ -278,7 +278,7 @@ func _landmark(stage: Vector3) -> void:
         _lamp(dest+Vector3(0,_size.y+1.17,0),Color("ffe1b6"),2.9+_size.y)
 
 func _hosts(at: Vector3, span: Vector3) -> void:
-    greeters = Greeters.new(self,int(_drive.job.key),true,int(_drive.job.zone))
+    greeters = Greeters.new(self,int(_drive.job.key),true,int(_drive.job.zone),int(_drive.job.npc),inbound)
     greeters.side = _side
     greeters.deck = at
     greeters.span = span

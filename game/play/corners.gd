@@ -367,7 +367,8 @@ func _stand(town,patch:Patch,it:Dictionary,row:int) -> void:
     var afloat:=patch.pool!=null and int(it.id) in [961,1248,855,856,858]
     if it.has("floor"):lift=it.floor-low*it.size
     if afloat:lift=.048
-    var node:Node3D=town._single(it.id,patch.center+patch.frame*(Vector3(it.x,lift+.01,it.z)-turn*middle),patch.frame*turn,118. if row==0 else 96.)
+    var reach:=minf(118. if row==0 else 96.,Workshop.range_for(town.quality,size.length()*it.size))
+    var node:Node3D=town._single(it.id,patch.center+patch.frame*(Vector3(it.x,lift+.01,it.z)-turn*middle),patch.frame*turn,reach)
     var seat:=patch.center+patch.frame*Vector3(it.x,0.,it.z)
     if lift+low*it.size<.35:
         town.ground_shade.oval(seat,patch.frame*turn,Vector2(size.x,size.z)*.71+Vector2.ONE*.28,.91)

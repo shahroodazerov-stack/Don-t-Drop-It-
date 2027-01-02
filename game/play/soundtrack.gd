@@ -1,5 +1,6 @@
 ## An individual run's sound cues. Camera, UI and players share one mixer.
 extends RefCounted
+const Foley:=preload("res://play/foley.gd")
 const Mixer:=preload("res://audio/mixer.gd")
 const Drive:=preload("res://play/drive.gd")
 const Dispatch:=preload("res://play/dispatch.gd")
@@ -9,8 +10,7 @@ const SLOSH := [&"slosh1",&"slosh2",&"slosh3",&"slosh4"]
 ## Coins climb a scale, so a whole line plays a little tune.
 const SCALE := [0,2,4,7,9,12,14,16,19,21,24]
 const HARDWARE := ["glass","quiet","cold","stack","roll"]
-const CALLS := {1020:&"sheep",1022:&"cow",1025:&"lamb",1027:&"bark"}
-const BIRDS := [&"bird",&"eagle",&"surf_air",&"eagle",&"gust",&"dog",&"eagle"]
+const CALLS := {1020:&"sheep",1022:&"cow",1025:&"lamb",1058:&"bark",1061:&"surf_air"}
 var d:Drive
 var bus:Mixer
 var voices:Array=[]
@@ -31,6 +31,7 @@ var caption:=""
 var ttl:=.0
 var severity:=0
 var rng := RandomNumberGenerator.new()
+var foley:=Foley.new()
 
 func install(mixer:Mixer,drive:Drive) -> void:
     d=drive
@@ -47,6 +48,7 @@ func install(mixer:Mixer,drive:Drive) -> void:
     bus.play(&"open",-9.)
 
 func ready() -> void:
+    foley.reset()
     hold=false
     stop=false
     caution=false
@@ -62,20 +64,51 @@ func say(text:String,priority:=1,seconds:=1.52) -> void:
     ttl=seconds
     severity=priority
 
+## The flock changes sides, the animals in the bed stay with the truck.
+## If the road really is quiet, let the weather bed carry the sound.
+func _nearby(town,eye:Vector3)->void:
+    if elapsed<next_sound or foley.quiet_until>town.last_tick or ttl>.0:return
+    next_sound=elapsed+rng.randf_range(5.3,10.8)
+    var p:=d.frame.origin
+    var source:=p
+    var pitch:=rng.randf_range(.924,1.095)
+    var cue:StringName=&""
+    var reach:=32.*32.
+    var id:=int(d.job.cargo)
+    if town.belfry.distance_squared_to(p)<43.*43. and not foley.heard.has("Chapel"):
+        cue=&"chapel"
+        source=town.belfry
+        foley.heard.Chapel=true
+    elif id in CALLS or id==1021 and rng.randf()>.5:
+        cue=CALLS.get(id,&"sniff")
+        source+=Vector3.UP*1.72
+    else:
+        for pair in town.sheep:
+            if not CALLS.has(pair[3]) or not pair[0].visible:continue
+            var dist:=p.distance_squared_to(pair[1])
+            if dist>=reach:continue
+            reach=dist
+            source=pair[1]+Vector3.UP*.82
+            cue=CALLS[pair[3]]
+        for trail in town.birds:
+            if not trail.bird.visible or trail.species==4:continue
+            var dist:=p.distance_squared_to(trail.bird.position)
+            if dist>=reach:continue
+            reach=dist
+            source=trail.bird.position
+            cue=&"surf_air" if trail.species==1 else &"bird"
+            if trail.species==2:pitch*=.627
+    if cue:
+        bus.spatial(cue,eye+(source-eye).limit_length(16.),-8.6,pitch)
+    else:
+        next_sound=elapsed+1.47
+
 func road(dt:float) -> void:
     if not bus: return
     elapsed+=dt
     ttl=maxf(0.,ttl-dt)
     if ttl<=0.: caption=""
-    if next_sound<elapsed:
-        next_sound=elapsed+rng.randf_range(8.,16.)
-        var cue:StringName=BIRDS[d.job.zone]
-        if d.job.night: cue=&"gust"
-        if d.job.zone==0 and d.progress()>.72: cue=&"chapel"
-        if d.job.cargo==1021 and rng.randf()>.57: cue=&"sniff"
-        if d.job.cargo in CALLS: cue=CALLS[d.job.cargo]
-        var side := 1. if rng.randf()>.5 else -1.
-        bus.spatial(cue,d.route.at(d.s+8.,side*5.)+Vector3.UP*2.,-8.,rng.randf_range(.93,1.04))
+
     var pace:=absf(d.v)
     var l:=d.load_state
     bus.drive(dt,d.v,d.throttle,d.surface,not d.airborne,d.braking)
@@ -131,11 +164,25 @@ const TOY_SOUNDS:=[
     "Drum rattling", "Projector clicking", "Rocket hissing"
 ]
 
+func passing(town,eye:Vector3)->void:
+    if not bus:return
+    var key:=foley.next(town,d)
+    if key==&"":
+        _nearby(town,eye)
+        return
+    if severity>=2 and ttl>.0:return
+    var point:=eye+(foley.source-eye).limit_length(15.)
+    bus.spatial(key,point,foley.volume,foley.pitch)
+    next_sound=maxf(next_sound,elapsed+1.73)
+    say(Foley.DESCRIPTIONS[key],0,1.05)
+
 func reply(eye:Vector3,source:Vector3)->void:
     if not bus:return
     # Pan towards the moving stage. Compress distance like the hand-built
     # scenery so even the far end of the pier is audible over the motor.
     var zone:int=d.job.zone
+    foley.quiet_until=foley.last+1.96
+    foley.returned=true
     bus.windup(zone,eye+(source-eye).limit_length(21.))
     say(TOY_SOUNDS[zone],1,1.24)
 
@@ -239,6 +286,7 @@ func event(key:String,data) -> void:
             if d.twist and d.twist.errand and d.twist.errand.in_use() and d.twist.kind!="band":
                 return
             var cue:=&"airhorn" if heavy else (&"beep" if d.setup.truck in [2,20,21] else &"horn")
+            if not d.twist or d.twist.kind!="band":foley.horn()
             bus.varied(cue,-6.)
             say("Horn",2 if d.twist and d.twist.kind=="band" else 1,.77)
         "bump","land":

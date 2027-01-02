@@ -16,6 +16,8 @@ var db:Library
 var meshes:Dictionary[int,ArrayMesh]={}
 var pairs:Array[Pair]=[]
 var quality:int
+var city:RefCounted
+var view:Camera3D
 
 class Pair:
     var near_node:Node3D
@@ -145,7 +147,10 @@ func reset_focus() -> void:
             pair.near_node.show()
             pair.far_node.hide()
 
-func focus(eye:Vector3) -> void:
+func focus(eye:Vector3,camera:Camera3D=null) -> void:
+    if city:
+        if camera:view=camera
+        if is_instance_valid(view) and view.is_inside_tree():city.focus(view)
     for p in pairs:
         var actor:=p.near_node
         var d:=eye.distance_squared_to(actor.position)

@@ -43,6 +43,7 @@ var rng:=RandomNumberGenerator.new()
 var stacks:Array[Array]=[]
 var night:=false
 var pen:Tin
+var blocks:Array[Dictionary]=[]
 
 func build(town)->void:
     var r=town.r
@@ -81,6 +82,47 @@ func build(town)->void:
         block.multimesh=lot
         block.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         town.add_child(block)
+        # One batch per design, one conservative sphere per building. A
+        # long block extends well behind the truck on most of the run.
+        var bounds:=lot.mesh.get_aabb()
+        var places:=PackedVector3Array()
+        var radii:=PackedFloat32Array()
+        var all:=AABB()
+        for home:Transform3D in stacks[key]:
+            var box:=home*bounds
+            all=box if places.is_empty() else all.merge(box)
+            places.append(box.get_center())
+            radii.append(box.size.length()*.5+1.5)
+        lot.custom_aabb=all
+        blocks.append({"lot":lot,"key":key,"places":places,"radii":radii,"order":[]})
+    if blocks:
+        town.scenery.city=self
+        pen=null
+
+## Do not sort the streets by distance or rebuild the meshes. Copy only
+## changed addresses into the visible prefix of each shared instance buffer.
+## Test the actual camera so a backwards look and a photo pan work too.
+func focus(camera:Camera3D)->void:
+    var planes:=camera.get_frustum()
+    for batch in blocks:
+        var lot:MultiMesh=batch.lot
+        var places:PackedVector3Array=batch.places
+        var radii:PackedFloat32Array=batch.radii
+        var order:Array=batch.order
+        var n:=0
+        for i in places.size():
+            var visible:=true
+            for plane:Plane in planes:
+                if plane.distance_to(places[i])>radii[i]:
+                    visible=false
+                    break
+            if not visible:continue
+            if n==order.size():order.append(-1)
+            if order[n]!=i:
+                order[n]=i
+                lot.set_instance_transform(n,stacks[batch.key][i])
+            n+=1
+        if n!=lot.visible_instance_count:lot.visible_instance_count=n
 
 func _site(town,s:float,x:float,key:int)->bool:
     var field=town.valley

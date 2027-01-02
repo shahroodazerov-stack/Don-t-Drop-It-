@@ -54,6 +54,17 @@ func open(t,patch,cloth:Color) -> void:
     if not g.index.is_empty():
         var walls:=g.fit(lot,"Joinery")
         walls.visibility_range_end=140.
+        walls.lod_bias=.592 if town.quality==0 else .847
+        if town.quality==0:walls.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    # Moving cutouts used to draw beyond the hills long after their rigs
+    # had gone to sleep. Give a whole assembly the same horizon. Keep the
+    # walls visible so that the buildings still read from across the valley.
+    for part:GeometryInstance3D in lot.find_children("*","GeometryInstance3D",true,false):
+        if part.visibility_range_end>0.:continue
+        part.visibility_range_end=detail_range(3.85)
+        part.visibility_range_end_margin=3.
+        part.lod_bias=.53 if town.quality==0 else .762
+        if town.quality==0:part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     # Keep the baked surface. The arrays in the drawing tool can go.
     g=null
 
@@ -64,6 +75,13 @@ func dimensions(id:int) -> Vector3:
     return Library.vector(town.db.assets[id].size)
 
 ## Rest an item on the surface at y, with its footprint centred on (x,z).
+func detail_range(metres:float)->float:
+    return range_for(town.quality,metres)
+
+static func range_for(quality:int,metres:float)->float:
+    var base:=32.+minf(74.,metres*7.4)
+    return base*(.879 if quality==0 else 1.074 if quality==2 else 1.)
+
 func put(id:int,x:float,z:float,size:=1.,y:=.0,angle:=.0) -> Dictionary:
     var spec:Dictionary=twins[id].pop_front() if twins.has(id) else items[id]
     spec.x=x
@@ -88,14 +106,13 @@ func extra(id:int,x:float,z:float,size:=1.,y:=.0,angle:=.0) -> Node3D:
     var center:=Library.vector(a.minimum)+Vector3(extent.x,.0,extent.z)*.5
     var turn:=Basis(Y,angle).scaled(Vector3.ONE*size)
     var origin:Vector3=site.center+site.frame*(Vector3(x,y+.008,z)-turn*center)
-    var node:Node3D=town._single(id,origin,site.frame*turn,84.)
+    var node:Node3D=town._single(id,origin,site.frame*turn,minf(84.,detail_range(extent.length()*size)))
     if y<.24:
         town.ground_shade.oval(site.center+site.frame*Vector3(x,.0,z),site.frame*turn,Vector2(extent.x,extent.z)*.73+Vector2.ONE*.26,.83)
     return node
 
 func helper(who:int,x:float,z:float,yaw:float,clip:String,y:=0.,size:=1.06) -> Actor:
-    var cast:={1065:"courier",1075:"bride",1076:"groom"}
-    var a:=Actor.make(cast.get(who,str(who)),who+int(site.station*9.))
+    var a:=Actor.make(Actor.resident(who),who+int(site.station*9.))
     lot.add_child(a)
     if clip!="drive":a.on_foot()
     a.transform=Transform3D(Basis(Y,yaw).scaled(Vector3.ONE*size),Vector3(x,y+.018,z))
@@ -103,7 +120,7 @@ func helper(who:int,x:float,z:float,yaw:float,clip:String,y:=0.,size:=1.06) -> A
     a.play(clip,.0)
     a.player.seek(fposmod(1.47*x+moment,1.65))
     a.advance(.0)
-    town._cull(a,62.)
+    town._cull(a,detail_range(2.18))
     staff.append({"actor":a,"home":a.transform,"clip":clip,"call":"flag" if who%2 else "pump","pace":.93+.034*(who%5)})
     return a
 
@@ -112,7 +129,7 @@ func animal(id:int,p:Vector3,yaw:=.0,size:=1.) -> Node3D:
     if not a:return null
     a.transform=Transform3D(Basis(Y,yaw).scaled_local(Vector3.ONE*size),p)
     lot.add_child(a)
-    town._cull(a,61.)
+    town._cull(a,detail_range(2.18))
     return a
 
 func seated(who:int,seat:Vector3,yaw:=.0,size:=.947) -> Actor:
@@ -328,7 +345,7 @@ func _many(t:Tin,key:String,count:int) -> MultiMesh:
     var item:=MultiMeshInstance3D.new()
     item.multimesh=m
     item.name=key
-    item.visibility_range_end=62.
+    item.visibility_range_end=detail_range(2.918)
     item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     lot.add_child(item)
     return m

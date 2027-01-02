@@ -217,6 +217,9 @@ func _cycle(dock: Dock, d: Drive, rig: Rig, item: Node3D) -> void:
     dock.sample(.3)
     dock.complete()
     check(_near(inv*item.global_transform,poses[count]),"fast-forward")
+    if dock.greeters and dock.greeters.host and not dock.final_pad:
+        var recipient:=preload("res://play/actor.gd").resident(d.job.npc)
+        check((dock.greeters.host.who==recipient)==dock.inbound,"the customer on the ticket waits at the destination")
     if dock.inbound:
         if dock.reception:
             check(dock.reception.couple.size()==2,"both guests")

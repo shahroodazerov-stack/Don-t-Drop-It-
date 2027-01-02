@@ -151,7 +151,7 @@ def check_pack(fp):
                 imports.add(target)
     require(books == 16 and sorted(ids) == list(range(1, 1501)), "Incomplete model library")
     cues = sum(p.endswith(".oggvorbisstr") for p in imports)
-    require(cues == 138, f"Expected 138 sound cues, got {cues}")
+    require(cues == 158, f"Expected 158 sound cues, got {cues}")
     print(f"Verified {count} pack entries, {len(ids)} models and {cues} audio cues.", flush=True)
 
 

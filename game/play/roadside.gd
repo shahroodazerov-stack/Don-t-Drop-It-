@@ -51,6 +51,7 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Terrain) -> void:
     wildlife=Animals.new(db)
     debris=Damage.new(db)
     props=Street.new(db)
+    var apron:ArrayMesh
     for section in r.stretches:
         var id := int(section.id)
         var model:Node3D
@@ -61,6 +62,11 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Terrain) -> void:
         if not model:
             push_error("Missing road "+str(id))
             continue
+        if id==r.base and (absf(section.x-r.start)<14.*r.factor or absf(section.x-r.finish)<14.*r.factor):
+            var lane:=model.find_child("Hull",true,false) as MeshInstance3D
+            if lane and lane.mesh is ArrayMesh:
+                if not apron:apron=_sweep(lane.mesh,id)
+                lane.mesh=apron
         add_child(model)
         _cull(model,196. if id in Course.BRIDGES or id in Course.TUNNELS else 124.)
         model.transform=section.pose
@@ -71,6 +77,43 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Terrain) -> void:
     for e in d.world.obstacles: _actor(e)
     _tickets()
     step(0.,0.)
+
+## Stones, snow stakes and mile posts are part of the lane mesh itself.
+## Cut a level crossing to the dock, without changing the shared road or
+## its painted wheel tracks. One apron serves both ends of this trip.
+static func _sweep(road_mesh:ArrayMesh,id:int) -> ArrayMesh:
+    var apron:=ArrayMesh.new()
+    for i in road_mesh.get_surface_count():
+        var a:=road_mesh.surface_get_arrays(i)
+        var vertices:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+        var index:PackedInt32Array=a[Mesh.ARRAY_INDEX]
+        if id==627:
+            # A dropped kerb preserves the joints along the cobbled quay.
+            for j in vertices.size():
+                var p:=vertices[j]
+                if p.y>.016:vertices[j].y=.008+.057*p.y
+            a[Mesh.ARRAY_VERTEX]=vertices
+        else:
+            var keep:=PackedByteArray()
+            keep.resize(vertices.size())
+            for j in vertices.size():
+                var p:=vertices[j]
+                keep[j]=int(p.y<=.018 or absf(p.x)<2.48)
+            if not index.size():
+                for j in vertices.size():index.append(j)
+            var count:=0
+            for j in range(0,index.size(),3):
+                if keep[index[j]] and keep[index[j+1]] and keep[index[j+2]]:
+                    index[count]=index[j]
+                    index[count+1]=index[j+1]
+                    index[count+2]=index[j+2]
+                    count+=3
+            if not count:continue
+            index.resize(count)
+            a[Mesh.ARRAY_INDEX]=index
+        apron.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+        apron.surface_set_material(apron.get_surface_count()-1,road_mesh.surface_get_material(i))
+    return apron
 
 func _cull(model:Node3D,limit:float) -> void:
     for m:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):

@@ -641,7 +641,7 @@ func orbit(pan:Vector2,step:float,raise_by:=.0) -> void:
     if profile.prefs.invert:movement.y*=-1.
     if view=="photo" and journey:
         journey.camera.orbit(movement,step,raise_by*3.9)
-        journey.houses.scenery.focus(journey.camera.position)
+        journey.houses.scenery.focus(journey.camera.position,journey.camera)
     elif gallery:gallery.tick(.0,movement,step,raise_by)
     elif barn:barn.orbit(movement,step)
 
