@@ -52,7 +52,7 @@ const PLAIN := {
 const Freight:=preload("res://play/freight.gd")
 
 ## Career jobs with a rule other than the straps, and the animal in a chase.
-const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],8:["bear"],9:["eggs",1033],10:["bear"],12:["fuse"],14:["bear"],16:["fish"],17:["glass"],19:["ice"],25:["ice"],
+const RULES := {1:["glass"],3:["eggs",1029],5:["piano"],8:["bear"],9:["eggs",1033],12:["fuse"],14:["bear"],16:["fish"],17:["glass"],19:["ice"],25:["ice"],
     27:["glass"],28:["eggs",1025],30:["bear"],31:["strap"],
     44:["strap"],46:["bear"],48:["fuse"],50:["bear"]}
 ## Jobs that borrow a rule but not its words.
@@ -273,6 +273,7 @@ func _open_road(from:float,to:float) -> bool:
 func _line(at:float) -> float:
     if errand and kind in ["round","local","span","dynamo","relay","shoal"]:return errand.line(at)
     match kind:
+        "colt":return errand.foal.line(at)
         "premiere":
             var run:float=at-d.route.start
             return 1.31*(smoothstep(14.,33.,run)-2.*smoothstep(102.,143.,run)+smoothstep(289.,325.,run))
@@ -526,7 +527,8 @@ func pedals(gas:float,foot:float) -> Vector2:
 ## Extra push along the road, in m/s².
 func push() -> float:
     # The telescope spends the charge on the lens stabiliser.
-    if kind=="stars":return .0
+    if kind in ["stars","colt"]:return .0
+    if kind=="coil" and boost<=0. and kick<=.0:return errand.field.thrust(d)
     if kind=="premiere" and boost<=0. and errand.race.launch>.0:return errand.race.assist()
     if boost<=0. and kick>0.:return 9.
     if boost>EASE:return 9.

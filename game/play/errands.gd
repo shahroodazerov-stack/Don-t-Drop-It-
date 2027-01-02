@@ -3,10 +3,10 @@
 extends RefCounted
 
 const STORY:={
-    2:"round",4:"local",6:"band",7:"span",11:"relay",13:"band",14:"lookout",15:"span",
-    18:"sail",20:"dynamo",21:"slosh",22:"hop",23:"span",26:"shoal",31:"sail",
+    2:"round",4:"local",6:"band",7:"span",10:"colt",11:"relay",13:"band",14:"lookout",15:"span",
+    18:"sail",20:"dynamo",21:"slosh",22:"hop",23:"span",26:"shoal",28:"sling",31:"sail",
     32:"salvage",33:"relay",34:"round",35:"slosh",36:"kettle",37:"stars",38:"local",40:"band",41:"dynamo",42:"premiere",43:"roost",
-    44:"span",47:"local",51:"hop",53:"sail",54:"strap"
+    44:"span",47:"local",48:"crane",51:"hop",52:"coil",53:"sail",54:"strap"
 }
 ## Load IDs. Keep a new type of drive within a swipe or two on every page.
 const FREIGHT:={
@@ -96,6 +96,22 @@ const TEXT:={
         "label":"Frog springs","goal":"Hop over the little hurdles",
         "how":"Honk at the arrow to jump",
         "lost":["Knocked one down","Two bars down","Three in a row"]},
+    "coil":{
+        "label":"Polarity","goal":"Match the signs on the rings",
+        "how":"Tap Flip to swap plus and minus",
+        "lost":["A coil shorted out","The core’s getting hot","Tripped the mains"]},
+    "crane":{
+        "label":"Crane brake","goal":"Wake the night crew",
+        "how":"Hold Lock in green until they light up",
+        "lost":["Still asleep","Another flat battery","Nobody’s on duty"]},
+    "sling":{
+        "label":"Lunch lift","goal":"Serve three riders",
+        "how":"Hold to pull. Let go in the green",
+        "lost":["One rider still hungry","Down to the last lunch","No lunch on the lifts"]},
+    "colt":{
+        "label":"Pony trail","goal":"Earn eight horseshoes",
+        "how":"Stay in the green behind Conker",
+        "lost":["Easy, Conker","A little too far apart","Lost the foal"]},
     "roost":{
         "label":"Chatterbox","goal":"Shake off 11 pigeons",
         "how":"Tap Brake at speed once they land",

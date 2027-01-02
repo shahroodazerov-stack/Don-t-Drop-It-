@@ -140,6 +140,12 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
             dir=dir.slerp(eye.normalized(),u)
             radius=lerpf(radius,5.296*maxf(1.,1.589/aspect),u)
             aperture=lerpf(aperture,49.,u)
+        if stop.pony:
+            var nuzzle:=smoothstep(.782,1.,t)
+            target+=stop.pony.global_basis*Vector3(.556,.276,.305)*nuzzle
+            dir=dir.slerp(Vector3(-side*.928,.377,-1.).normalized(),nuzzle)
+            radius=lerpf(radius,5.349*maxf(1.,1.61/aspect),nuzzle)
+            offset=lerpf(offset,.337,nuzzle)
         if stop.fledgling and t>=1.:
             var u:=smoothstep(.264,2.218,time) if sway>.05 else 1.
             var meet:=stop.model.global_transform*Vector3(5.417,3.91,7.583)

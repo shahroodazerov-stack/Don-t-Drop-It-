@@ -5,7 +5,7 @@ const WORK_INK:={
     "round":Color("b95032"),"local":Color("25645b"),"band":Color("774566"),
     "span":Color("aa4233"),"sail":Color("25657c"),"slosh":Color("20638b"),
     "lookout":Color("4c486f"),"dynamo":Color("1e6f6d"),"hop":Color("45673b"),"relay":Color("33597a"),"shoal":Color("1d6a83"),
-    "salvage":Color("913749"),"kettle":Color("b2382f"),"stars":Color("41356a"),"premiere":Color("5b3561"),"roost":Color("4e496b"),"bear":Color("413e65"),"eggs":Color("873c34"),
+    "salvage":Color("913749"),"kettle":Color("b2382f"),"stars":Color("41356a"),"premiere":Color("5b3561"),"roost":Color("4e496b"),"colt":Color("166561"),"coil":Color("42315a"),"crane":Color("1b5768"),"sling":Color("783655"),"bear":Color("413e65"),"eggs":Color("873c34"),
     "piano":Color("963529"),"glass":Color("394f79")}
 const CLASSIC_PINS:={"cake":Tile.CAKE,"strap":Tile.STRAP,"fuse":Tile.FUSE,"fish":Tile.FISH,"ice":Tile.ICE}
 
@@ -34,6 +34,43 @@ func job_pin(kind:String,p:Vector2,r:float,full:=true)->void:
             for side:float in [-1.,1.]:
                 dot(p+Vector2(6.*side,5.8)*u,2.1*u,paint)
                 line(p+Vector2(5.*side,10.)*u,p+Vector2(8.*side,13.)*u,bright,3.*u,true)
+        "coil":
+            # Two tilted tracks meet behind the red heart of the motor.
+            for s:float in [-1.,1.]:
+                var prev:=p+Vector2(16.,.0).rotated(s*.829)*u
+                for i in range(1,17):
+                    var f:=TAU*i/16.
+                    var edge:=p+Vector2(cos(f)*16.,sin(f)*6.5).rotated(s*.829)*u
+                    line(prev,edge,body,1.96*u,true)
+                    prev=edge
+            dot(p,5.6*u,paint)
+            dot(p,4.32*u,bright)
+            dot(p+Vector2(11.4,-11.34)*u,3.53*u,bright)
+        "crane":
+            # Head, round ears and the sprung aerial.
+            for s:float in [-1.,1.]:
+                dot(p+Vector2(s*12.,.0)*u,3.45*u,bright)
+            line(p-Vector2(0.,6.)*u,p-Vector2(0.,11.)*u,body,2.2*u)
+            dot(p-Vector2(0.,13.)*u,3.2*u,bright)
+            pill(p+Vector2(.0,1.)*u,Vector2(22.,17.)*u,3.*u,body)
+            pill(p,Vector2(18.,9.)*u,3.*u,paint)
+            for s:float in [-1.,1.]:
+                dot(p+Vector2(s*4.,.0)*u,2.5*u,bright)
+            line(p+Vector2(-5.,12.)*u,p+Vector2(5.,12.)*u,body,3.*u,true)
+        "sling":
+            for s:float in [-1.,1.]:
+                line(p+Vector2(11.*s,-11.)*u,p+Vector2(.0,1.)*u,body,5.*u,true)
+                dot(p+Vector2(11.*s,-11.)*u,3.*u,bright)
+                line(p+Vector2(11.*s,-11.)*u,p+Vector2(.0,-6.)*u,bright,2.25*u,true)
+            dot(p+Vector2(.0,-7.)*u,3.72*u,body)
+            line(p,p+Vector2(.0,13.)*u,bright,6.*u,true)
+        "colt":
+            arc(p-Vector2(0.,1.)*u,10.1*u,-.734,PI+.734,bright,6.1*u)
+            for side:float in [-1.,1.]:
+                line(p+Vector2(8.*side,-5.)*u,p+Vector2(6.*side,-11.)*u,bright,6.*u,true)
+                line(p+Vector2(3.*side,-11.)*u,p+Vector2(11.*side,-11.)*u,body,3.5*u,true)
+                for a:float in [-.23,.51,1.14]:
+                    dot(p+Vector2(10.*side*cos(a),10.*sin(a)-1.)*u,1.38*u,paint)
         "roost":
             dot(p+Vector2(-2.,3.)*u,8.8*u,body)
             dot(p+Vector2(5.,-5.)*u,7.7*u,bright)

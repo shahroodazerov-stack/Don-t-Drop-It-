@@ -2,7 +2,7 @@
 ## the distance bar during a manoeuvre. Nothing is drawn across the windscreen.
 extends "res://ui/logbook.gd"
 const Duties:=preload("res://play/rounds.gd")
-const BUTTON_NAMES:={"round":"Throw","band":"Honk","hop":"Jump","salvage":"Push","kettle":"Pop"}
+const BUTTON_NAMES:={"round":"Throw","band":"Honk","hop":"Jump","salvage":"Push","kettle":"Pop","sling":"Pull","crane":"Lock","coil":"Flip"}
 var instruction:=""
 var lamp:=""
 var go_ahead:=false
@@ -64,7 +64,7 @@ func _instruction(t)->void:
     var d=t.d
     var guided:bool=host.profile.prefs.guide
     if d.hint.get("wait",0.)>0.:return
-    if not guided and t.kind not in ["band","lookout","kettle","stars","roost"]:return
+    if not guided and t.kind not in ["band","lookout","kettle","stars","roost","colt","sling","crane","coil"]:return
     var stop:=q.next()
     var side:float=stop.get("side",0.)
     var turn_to:="back" if side<0. else "right"
@@ -75,6 +75,48 @@ func _instruction(t)->void:
     var button:String=BUTTON_NAMES.get(q.rule,"")
     if button and not touch:button=host.key_name("horn")
     match q.rule:
+        "coil":
+            if not stop:return
+            if q.field.switching():_call("Turning","clock",false,q.field.elapsed/q.field.duration)
+            elif q.cue():_call(button,"sound")
+            else:_call("Set","check",true)
+        "crane":
+            if not stop:return
+            if q.motor.gap(q)>q.motor.LEAD:
+                if q.index>0 and d.time-q.stops[q.index-1].time<.94 and q.stops[q.index-1].success:
+                    _call("Awake!","star",true)
+                return
+            if q.motor.release:_call("Let go","up")
+            elif q.motor.locked:
+                if q.cue():
+                    var approach:=ceili(q.motor.gap(q)-Duties.Slew.THROUGH*.5)
+                    _call("Hold %d m"%approach if approach>0 else "Charging","check",true,q.progress)
+                else:_call("Let go","up")
+            elif q.cue():_call("Hold "+button,"check",true)
+            elif q.motor.gap(q)<13.:_call("Brake","down")
+            else:_call("Watch","clock")
+        "sling":
+            var cat:=q.lunch
+            if cat.flying:return
+            if q.index>0 and d.time-q.stops[q.index-1].time<1.08:
+                if q.stops[q.index-1].success:_call("Caught!","check",true)
+                elif is_finite(q.stops[q.index-1].throw_at):_call("Too short" if cat.short else "Too far","clock")
+                else:_call("Missed the lift","clock")
+            elif cat.armed:
+                if cat.ready():_call("Let go!","up",true)
+                elif cat.target<cat.reach and cat.elapsed>=cat.FIRST:_call("Too far","clock")
+                else:_call("Hold","clock")
+            elif gap<39.87:_call("Hold "+button,"sound",true)
+            elif guided and gap<55.:_call("Lift ahead","road")
+        "colt":
+            var f:=q.foal
+            if q.good==q.due:return
+            if f.calm>.0:_call("Carrot!","star",true,q.progress)
+            elif f.fright>.0:_call("Give him room","down",false,q.progress)
+            elif guided and f.cue(d)<0:_call("Ease off","down",false,q.progress)
+            elif guided and f.cue(d)>0:_call("Catch up","up",false,q.progress)
+            elif f.happy>.23:_call("Good boy!","star",true,q.progress)
+            else:_call("Good pace" if f.open else "Match his pace","road",f.open,q.progress)
         "roost":
             var flock:=q.roost
             if flock.count>0:

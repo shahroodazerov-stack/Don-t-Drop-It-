@@ -374,7 +374,15 @@ func _road_line(d:Drive,t:Rules) -> void:
     var a:=Vector2(face.position.x+33.,57.)
     var b:=Vector2(face.end.x-157.,57.)
     _dial_case(face)
-    if instruction:
+    if t.kind=="coil" and t.errand.in_use():
+        _coil_dial(t.errand,a,b)
+    elif instruction and t.kind=="crane" and t.errand.motor.gap(t.errand)<=Duties.Slew.LEAD:
+        _arm_dial(t.errand,a,b)
+    elif instruction and t.kind=="sling" and t.errand.lunch.armed:
+        _spring_dial(t.errand.lunch,a,b)
+    elif instruction and t.kind=="colt":
+        _pony_pace(t.errand,a,b)
+    elif instruction:
         _signal_strip((a+b)*.5,b.x-a.x+35.)
     elif _mail_due(j) and not host.ui.toast:
         _flying_post(j,t,Vector2(mid-76.,57.))
@@ -383,6 +391,82 @@ func _road_line(d:Drive,t:Rules) -> void:
     print_tile(Tile.FLAG,b+Vector2(39.,0.),18.,IVORY)
     var distance:=ceili(maxf(.0,d.route.finish-d.s))
     text_at("%d m"%distance,Vector2(face.end.x-57.,56.),28,IVORY,.5,80.)
+
+# Actual following distance on top. The strip beneath fills for each shoe.
+# Leave the moving marker visible when the driver turns off hints.
+func _pony_pace(q:Duties,a:Vector2,b:Vector2)->void:
+    var f:=q.foal
+    var radius:=minf(166.,(b.x-a.x)*.59)
+    var start:=a-Vector2(16.,5.)
+    var tip:=start+Vector2(radius,.0)
+    var half:=radius*f.buffer/(f.WATCH*2.)
+    var middle:=(start+tip)*.5
+    line(start,tip,RUST,19.,true)
+    line(middle-Vector2(half,.0),middle+Vector2(half,.0),Color("33cc88"),19.,true)
+    var center:=start.lerp(tip,clampf(f.gap/(f.WATCH*2.),.0,1.))
+    line(center-Vector2(0.,14.),center+Vector2(0.,14.),INK,13.,true)
+    line(center-Vector2(0.,13.),center+Vector2(0.,13.),IVORY,7.,true)
+    start.y+=24.
+    tip.y+=24.
+    line(start,tip,STEEL,6.,true)
+    line(start,start.lerp(tip,clampf(q.progress,.0,1.)),BUTTER,6.,true)
+    var room:=b.x-tip.x+7.
+    text_at(instruction,Vector2(b.x+15.-room*.5,a.y),27,BUTTER if go_ahead else IVORY,.5,room)
+
+func _polarity_mark(p:Vector2,r:float,plus:bool,stroke:Color)->void:
+    var color:=Duties.Polarity.RED if plus else Duties.Polarity.AQUA
+    dot(p,r,stroke)
+    dot(p,r-2.7,color)
+    symbol("plus" if plus else "minus",p,r*.796,IVORY,color)
+
+func _coil_dial(q:Duties,a:Vector2,b:Vector2)->void:
+    # Current charge, then a pair of rails with the incoming signs.
+    var field:=q.field
+    var pos:=a+Vector2(3.,.0)
+    var cur:=field.value()
+    var active:=not field.switching() and not q.cue()
+    _polarity_mark(pos,23.,cur>.0,BUTTER if active else IVORY)
+    if field.switching():
+        arc(pos,25.,-PI*.5,TAU*field.elapsed/field.duration-PI*.5,BUTTER,4.)
+    var label:=instruction if instruction else ("Set" if active else "Flip")
+    text_at(label,pos+Vector2(86.,.0),28,BUTTER if q.cue() else IVORY,.5,102.)
+    var start:=a+Vector2(165.,.0)
+    line(start+Vector2(-15.,-13.),start,IVORY,5.,true)
+    line(start+Vector2(-15.,13.),start,IVORY,5.,true)
+    var origin:=start+Vector2(32.,.0)
+    var reach:=minf(98.,b.x+7.-origin.x)
+    for i in mini(3,q.stops.size()-q.index):
+        var next_sign:=q.stops[q.index+i]
+        var here:=origin+Vector2(.5*i*reach,.0)
+        var r:=24. if not i else (16. if i==1 else 12.)
+        _polarity_mark(here,r,next_sign.side>.0,BUTTER if not i and active else (IVORY if not i else STEEL))
+
+func _arm_dial(q:Duties,a:Vector2,b:Vector2)->void:
+    var left:=a-Vector2(14.,.0)
+    var reach:=b-Vector2(139.,.0)
+    var side:float=q.next().side
+    var zone:=left.lerp(reach,.5+.5*q.motor.needed*side)
+    var tip:=left.lerp(reach,.5+.5*q.motor.arm)
+    line(left,reach,STEEL,21.,true)
+    line(zone,reach if side>.0 else left,Color("31d498"),21.,true)
+    line(tip-Vector2(0.,17.),tip+Vector2(0.,17.),INK,14.,true)
+    line(tip-Vector2(0.,16.),tip+Vector2(0.,16.),BUTTER if q.motor.locked else IVORY,8.,true)
+    text_at(instruction,b-Vector2(55.,1.),27,BUTTER if go_ahead else IVORY,.5,131.)
+
+func _spring_dial(cat:Duties.Lunch,a:Vector2,b:Vector2)->void:
+    var left:=a-Vector2(14.,.0)
+    var right:=b-Vector2(98.,.0)
+    var length:=right.x-left.x
+    line(left,right,STEEL,24.,true)
+    var begin:=clampf((cat.target-cat.radius)/cat.START,.0,1.)
+    var end:=clampf((cat.target+cat.radius)/cat.START,.0,1.)
+    if begin<end:
+        line(left+Vector2(length*begin,.0),left+Vector2(length*end,.0),Color("22cb77"),24.,true)
+    var pointer:=left.lerp(right,cat.reach/cat.START)
+    dot(pointer,14.1,INK)
+    dot(pointer,10.2,BUTTER if cat.ready() else IVORY)
+    if cat.ready():soft(Rect2(b-Vector2(83.,22.),Vector2(104.,44.)),7.,PINE)
+    text_at(instruction,b-Vector2(31.,.0),27,IVORY,.5,99.)
 
 func _road_progress(j:Journey,d:Drive,t:Rules,face:Rect2,a:Vector2,b:Vector2)->void:
     for end in [face.position.x+11.,face.end.x-11.]:
@@ -681,7 +765,9 @@ func _nudge(d:Drive,t:Rules) -> void:
             icon="sound"
         elif host.journey.courier and host.journey.courier.flying():return
         elif t.charged and not t.wanted and t.boosts==0 and charge_age<3.1:
-            if t.kind=="stars":
+            if t.kind=="colt":
+                words="Carrot to settle him" if touch else "%s for a carrot"%host.key_name("brace")
+            elif t.kind=="stars":
                 words="Focus steadies the lens" if touch else "%s to focus"%host.key_name("brace")
             else:words="Boost to bank your combo" if touch else "%s to boost and bank"%host.key_name("brace")
             tone=PINE
@@ -799,6 +885,29 @@ func _pads(t:Rules) -> void:
             var strip:=Rect2(p+Vector2(-40.,34.),Vector2(80.,4.))
             strip.size.x*=clampf(1.-t.honk_wait/Rules.HORN_COOLDOWN,.0,1.)
             soft(strip,2.,BUTTER)
+    elif t.kind=="coil" and t.errand.in_use():
+        var field:=t.errand.field
+        var plus:=field.sign0<0
+        var lit:=t.errand.cue()
+        if field.switching():
+            _pedal("horn",INK,"clock","Wait")
+        else:
+            var fill:=Duties.Polarity.RED if plus else Duties.Polarity.AQUA
+            _pedal("horn",fill,"plus" if plus else "minus","Flip",lit and host.profile.prefs.guide)
+    elif t.kind=="crane" and t.errand.in_use():
+        var live:=t.errand.motor.gap(t.errand)<=Duties.Slew.LEAD
+        var brake:=t.errand.motor.locked or t.errand.motor.release
+        var steady:=t.errand.cue() and not t.errand.motor.release
+        _pedal("horn",PINE if steady else (RUST if brake else (SEA if live else INK)),
+            "check" if steady else "clock",("Hold" if steady else "Let go") if brake else "Lock",steady and not brake)
+    elif t.kind=="sling" and t.errand.in_use():
+        var cat:=t.errand.lunch
+        var now:=cat.ready()
+        var call:=t.errand.gap()<39.87 and not cat.armed and not cat.flying
+        if cat.flying:_pedal("horn",INK,"clock","Wait")
+        else:
+            _pedal("horn",PINE if now else (RUST if cat.armed else SEA),
+                "check" if now else "up","Let go" if now else ("Hold" if cat.armed else "Pull"),now or call)
     elif t.errand and t.errand.in_use():
         var cooling:bool=t.kind=="salvage" and t.errand.pulse>0.
         var label:String=BUTTON_NAMES[t.kind] if not cooling else "%d s"%ceili(t.errand.pulse)
@@ -856,7 +965,7 @@ func _slide(t:Rules) -> void:
 func _booster(t:Rules) -> void:
     var touch:=host.touch() as bool
     var p:=Vector2(w-389.,h-110.) if touch else Vector2(w-103.,h-98.)
-    var name0:="Focus" if t.kind=="stars" else "Boost"
+    var name0:="Focus" if t.kind=="stars" else ("Carrot" if t.kind=="colt" else "Boost")
     var glyph:="star" if t.kind=="stars" else "flame"
     var active:=t.boost>.0
     var full:=t.charged and not active
@@ -883,7 +992,20 @@ func _booster(t:Rules) -> void:
         text_at("%.1f"%t.boost,p-Vector2(0.,10.),32,TARMAC)
         text_at(name0,p+Vector2(0.,18.),23,TARMAC)
     elif full:
-        symbol("clock" if t.wanted else glyph,p-Vector2(0.,13.),27.,TARMAC,BUTTER)
+        if t.kind=="colt" and not t.wanted:_carrot(p-Vector2(0.,13.),27.,true)
+        else:symbol("clock" if t.wanted else glyph,p-Vector2(0.,13.),27.,TARMAC,BUTTER)
         text_at("Queued" if t.wanted else name0,p+Vector2(0.,21.),24,TARMAC,.5,r*1.55)
         if not touch and charged:badge(p-Vector2(0.,r+38.),host.key_name("brace"),"",124.,TARMAC,BUTTER,24)
+    elif t.kind=="colt":_carrot(p,r*.56,false)
     else:symbol(glyph,p,r*.56,IVORY if t.fuel else Color("91a5b8"),INK)
+
+func _carrot(p:Vector2,r:float,lit:bool)->void:
+    var a:=p+Vector2(.29,-.25)*r
+    for i:float in [-1.,0.,1.]:
+        line(a,a+Vector2(.61,-.61).rotated(i*.707)*r,PINE if lit else Color("78ca8c"),r*.29,true)
+    var n:=Vector2(.29,.29)*r
+    var body:=Color("cc4325") if lit else Color("fe9b31")
+    poly(PackedVector2Array([p+Vector2(-.9,.96)*r,a-n,a+n]),body)
+    dot(a,.406*r,body)
+    line(a-n*.87,a+n*.2,IVORY,.08*r,true)
+    line(p+Vector2(-.089,.416)*r,p+Vector2(-.296,.218)*r,IVORY,.08*r,true)

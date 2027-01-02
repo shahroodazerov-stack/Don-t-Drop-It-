@@ -75,6 +75,7 @@ func read(d,dt:float) -> void:
         var gap:float=work.gap()
         var turn:int=work.index
         if t.kind=="kettle":turn=work.exact+work.bad
+        elif t.kind=="colt":turn=work.foal.at
         elif t.kind=="roost":turn=work.good+work.bad
         elif t.kind in ["stars","premiere"]:turn=work.good
         if target!=turn:
@@ -84,6 +85,31 @@ func read(d,dt:float) -> void:
             pace=rng.randfn(.0,.16 if sharp else .51)
         var wanted:float=clampf(stop.x+pace,-2.9,2.9) if stop else 0.
         match t.kind:
+            "coil":
+                if stop:
+                    # Read the next sign as it comes up. A practised
+                    # driver reads ahead on the dash through the crest.
+                    var read_at:float=(34. if sharp else 19.)+notice-d.v*tempo
+                    if work.field.cue(work) and gap<read_at:horn=true
+                    if sharp and gap<15. and (horn or work.field.switching()):top=minf(top,11.)
+            "crane":
+                if stop:
+                    var motor=work.motor
+                    var error:=tempo*1.17+pace*.212
+                    var dist:float=motor.gap(work)
+                    if not motor.release and dist<34.+notice and dist<=motor.LEAD:
+                        if motor.locked and motor.ready(work):horn=true
+                        elif motor.arm*stop.side>=clampf(motor.needed+.098+error,.12,1.014):horn=true
+                        elif dist<10.5+notice and sharp:top=7.
+            "sling":
+                if stop:
+                    var cat=work.lunch
+                    if cat.flying:horn=false
+                    elif cat.armed:
+                        var relative:float=cat.speed+d.v
+                        horn=cat.elapsed<cat.FIRST or cat.target-cat.reach>relative*(.5*wait-tempo)
+                    elif gap<34.87+notice and gap>3.24:horn=true
+                    if horn:coasting=true
             "round":
                 if gap<(26. if sharp else 22.)+notice:aim=wanted
                 if gap<10.5+notice and gap>.24 and stop and d.x*stop.side>.0:horn=true
@@ -128,6 +154,13 @@ func read(d,dt:float) -> void:
                 if gap<23.+notice:
                     aim=work.wire(stop,ahead-gap)+pace
                     coasting=gap<2.7+notice and d.v>3.
+            "colt":
+                var foal=work.foal
+                aim=foal.line(d.s+ahead)+pace*.636
+                var margin:float=foal.gap-foal.WATCH
+                var urge:=.822 if sharp else .579
+                top=clampf(foal.speed+margin*urge+pace*2.631-.652,1.38,17.416)
+                if margin< -4.:top=minf(top,foal.desired)
             "roost":
                 var birds=work.roost
                 if birds.count:

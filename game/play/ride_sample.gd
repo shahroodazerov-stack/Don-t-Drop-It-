@@ -57,4 +57,7 @@ func draw(rig:Rig,d:Drive,t:float) -> void:
     rig.whip=whip.lerp(l.whip,t)
     rig.hop=lerpf(hop,l.hop,t)
     rig.squash=lerpf(squash,l.squash,t)*l.give()
+    if d.twist and d.twist.kind=="crane":
+        var motor:=d.twist.errand.motor
+        rig.swing_crane(motor.arm*motor.SWEEP)
     rig.pose(sway.lerp(l.sway,t),wave.lerp(l.wave,t),clock,lerpf(risk,l.risk,t),l.holding)

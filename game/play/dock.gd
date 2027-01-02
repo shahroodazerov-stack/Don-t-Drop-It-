@@ -11,6 +11,8 @@ const Orbit:=preload("res://play/orbit.gd")
 var orbit:Orbit
 const Hatchling:=preload("res://play/hatchling.gd")
 var fledgling:Hatchling
+const Pony:=preload("res://play/pony.gd")
+var pony:Pony
 const Asterism:=preload("res://play/asterism.gd")
 var nightfall:Asterism
 const Drive := preload("res://play/drive.gd")
@@ -167,6 +169,11 @@ func begin(d: Drive, rig: Rig, arriving: bool) -> bool:
         if d.job.get("handmade",false):
             porter = Porter.new(self)
             Porter.lamp(model,Vector3(.4,3.5,2.1),1.9)
+    if inbound and d.job.twist=="colt":
+        pony=Pony.new()
+        _slot.add_child(pony)
+        pony.mount(rig.wildlife)
+        pony.hide()
     if inbound and site_id==1304 and d.job.twist=="stars":
         nightfall=Asterism.new()
         nightfall.open(self)
@@ -504,6 +511,7 @@ func sample(fraction: float) -> void:
     _secure(q)
     if not toss: _greet(q)
     _posed = item.transform
+    if pony:pony.reunion(item,q,.0)
     if reception:reception.pose(t,.0,.77)
     if _rig.id==1021:
         _rig.wildlife.sleep_cycle(item,t*.684)
@@ -589,6 +597,7 @@ func settled(time:float,comfort:float) ->void:
     elif fish:
         for i in fish.size():
             _rig.wildlife.tank_pose(fish[i],9.*sin(time*1.83+i),2.19+.33*i+time*.863)
+    elif pony:pony.reunion(item,1.,time)
     elif _kind=="pasture":
         _rig.wildlife.cycle(item,time*.18)
 

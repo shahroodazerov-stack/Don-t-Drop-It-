@@ -32,7 +32,7 @@ const PINNED := [
 
     [1021,1,575,1099,1,"Let sleeping bears lie","Maple fell asleep at the ranger station. Leave the horn alone and coast over the loose boards.","nap"],
     [227,5,1280,1069,1,"Lunch in the branches","We left our lunch at the trailhead. Bring it up before the raccoons find it.","trail"],
-    [1026,1,508,1086,2,"The long way home","Chestnut hates sudden stops. Bring her round the lake in the horse float.","colt"],
+    [1026,1,508,1086,2,"The long way home","Follow the foal round the lake. Too close and he bolts. Too far back and he waits for Mum.","colt"],
     [277,12,1278,1101,2,"Down the chute","The flume’s frozen over. Run the cedar up to the mill on the cable carts.","logs"],
     [288,1,540,1092,2,"Lights out","The river took out our turbine. This generator runs hot, so be glad of the rain.","rain"],
     [230,6,1284,1112,2,"Piano in the pines","The woodpeckers know the tune. They’ll drum twice. You come in on the horn.","piano"],
@@ -52,7 +52,7 @@ const PINNED := [
     [337,6,1294,1100,2,"A very cold welcome","They carved this overnight. Catch the shaded road to the ice hall while it still has ears.","statue"],
     [310,1,1299,1096,2,"Fishing on ice","The lake froze over. The seals will flip the little ones out for you. Get the bowl underneath.","thin"],
     [225,14,581,1080,2,"Breakfast club","Six cases of jam and one very bad road. Nobody wants to lick it up again.","jam"],
-    [227,9,1295,1099,2,"Cable lunch","It’s the last gondola up. The weather can turn before you reach the top station.","snowfall"],
+    [227,9,1295,1099,2,"Cable lunch","We’re stuck on the lift. Could you sling us a few sandwiches? All we’ve got up here is mustard.","snowfall"],
     [315,1,1300,1091,3,"Mountain air","Our rescue flight needs those bottles. Give the snow cutter plenty of room.","medic"],
     [381,23,1297,1084,3,"The valley rings","That bell can set off an avalanche. Keep it quiet all the way to the monument.","bronze"],
     [385,13,554,1107,3,"A mammoth task","The tusks won’t clear a tunnel. Use the old freight road across the glacier.","wide"],
@@ -75,11 +75,11 @@ const PINNED := [
     [347,22,1312,1110,3,"Make some noise","Don’t ring the gong until you reach the stands. That’s the signal to start the race.","gong"],
     [336,22,1310,1089,3,"Last tram home","The bridge rails washed out. Take the tram round by road. We’ve folks waiting at four stops.","tram"],
 
-    [288,11,585,1105,2,"Hook, line and power","It’s a tight fit. Let the generator settle on the hook before each turn.","hook"],
+    [288,11,585,1105,2,"Hook, line and power","The night crew ran out of juice. Stop the crane over the green mark and give those robots a jump.","hook"],
     [355,3,1318,1106,2,"Do not thaw","The cold chamber for the shuttle exhibit is still running. Steer around the vents.","cold"],
     [358,1,1319,1107,2,"Good vibrations","These sensors register footsteps. Slow down before the rumble strips.","array"],
     [351,14,1320,1105,2,"The first footprints","Try the rover’s jump springs over the test bars on your way to the crater.","rover"],
-    [322,24,1321,1105,3,"Chain reaction","The core reacts to every bump. Use the quiet strips between the induction coils.","core"],
+    [322,24,1321,1105,3,"Chain reaction","Match the sign on each ring. You’ll pick up speed as you go. The last four are close together.","core"],
     [356,22,1322,1104,3,"Up in the air","There’s a balloon hanging off the rig. Turn into the gusts to keep the wheels planted.","balloon"],
     [349,3,1323,1104,3,"Stitch in time","The airship needs a patch. Don’t let those silk bolts catch the wind by the hangar.","silk"],
     [386,13,1317,1106,3,"Special delivery","The last rocket stage is yours. Cooling pools come in pairs, then singles. We’ll hold the countdown.","launch"]

@@ -23,10 +23,20 @@ const Market:=preload("res://play/market.gd")
 var markets:Array[Market]=[]
 const Saucers:=preload("res://play/saucers.gd")
 var saucers:Saucers
+const Pony:=preload("res://play/pony.gd")
+var pony:Pony
 const Chute:=preload("res://play/chutes.gd")
 var carts:Array[Chute]=[]
 const Floe:=preload("res://play/floe.gd")
 var floes:Array[Floe]=[]
+const Armature:=preload("res://play/armature.gd")
+var core:Armature
+const Night:=preload("res://play/night_shift.gd")
+var crew:Array[Night]=[]
+const Press:=preload("res://play/sandwich.gd")
+const Chair:=preload("res://play/chairlift.gd")
+var seats:Array[Chair]=[]
+var sling:Press
 const Perch:=preload("res://play/perch.gd")
 const Motorcade:=preload("res://play/motorcade.gd")
 const StarChart:=preload("res://play/starchart.gd")
@@ -135,6 +145,29 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 "slosh":perch=SpiritLevel.new()
             add_child(perch)
             perch.mount(rig)
+        "coil":
+            core=Armature.new()
+            add_child(core)
+            core.build(d)
+        "crane":
+            for stop in t.errand.stops:
+                var worker:=Night.new()
+                add_child(worker)
+                worker.install(d,stop)
+                crew.append(worker)
+        "sling":
+            sling=Press.new()
+            add_child(sling)
+            sling.install(rig)
+            for stop in t.errand.stops:
+                var seat:=Chair.new()
+                add_child(seat)
+                seat.install(d,rig,stop,sling)
+                seats.append(seat)
+        "colt":
+            pony=Pony.new()
+            add_child(pony)
+            pony.install(wildlife)
         "shoal":
             for stop in t.errand.stops:
                 var hole:=Floe.new()
@@ -330,6 +363,9 @@ func _tokens() -> void:
         coin_shade.visible_instance_count=0
         return
     var far:=d.s+float([68.,90.,118.][effects.level])
+    # Conker kicks coins out of the dirt. Keep the strip ahead of his
+    # ears completely clear, even if the trailer stops in a bend.
+    if pony:far=t.errand.foal.s-.982
     var near:=d.s-(82. if effects.camera.glance>0. else 15.)
     while first_coin>0 and t.coins[first_coin-1].s>=near:first_coin-=1
     while first_coin<t.coins.size() and t.coins[first_coin].s<near:first_coin+=1
@@ -339,7 +375,8 @@ func _tokens() -> void:
     while i<t.coins.size() and t.coins[i].s<far:
         if not t.coins[i].hit:
             var pose:=_token(i)
-            var reveal:=smoothstep(.0,12.,far-float(t.coins[i].s))
+            var reveal:=smoothstep(.0,1.872 if pony else 12.,far-float(t.coins[i].s))
+            if pony:pose.origin.y-=.602-.348*reveal-.337*sin(PI*reveal)
             if reveal<1.:pose.basis=pose.basis.scaled_local(Vector3.ONE*maxf(.001,reveal))
             coins.set_instance_transform(visible_count,pose)
             visible_count+=1
@@ -350,6 +387,7 @@ func _tokens() -> void:
                 var scale_by:=(1.-smoothstep(26.,38.,distance))*(1.-.48*smoothstep(.9,2.6,pose.origin.y-ground.origin.y))
                 ground.origin=Plane(ground.basis.y,ground.origin).project(pose.origin)
                 ground.basis=ground.basis.scaled_local(Vector3.ONE*maxf(.001,scale_by))
+                if pony:ground.basis=ground.basis.scaled_local(Vector3.ONE*maxf(.001,reveal))
                 coin_shade.set_instance_transform(spots,ground)
                 spots+=1
         i+=1
@@ -373,7 +411,7 @@ func _shine(dt:float,driving:bool) -> void:
         pads[p].transform=d.route.frame(t.pads[p].s,t.pads[p].x).scaled_local(Vector3(1.05-give*.2,.62*(1.+give),1.05-give*.2))
     # The simulation holds its finish-line state during the handoff. Let
     # the last wind streaks die away and keep the parked exhaust quiet.
-    var lit:=driving and t.boost>0. and t.kind!="stars"
+    var lit:=driving and t.boost>0. and t.kind not in ["stars","colt"]
     burn=move_toward(burn,1. if lit else 0.,dt*(7. if lit else 2.5))
     var motion:=effects.camera.comfort
     var gust_count:=int(gusts.size()*burn*lerpf(.35,1.,motion)) if motion>0. else 0
@@ -422,7 +460,7 @@ func _spilt(dt:float) -> void:
     var shown:=0
     for i in t.spilled.size():
         var coin:=t.spilled[i]
-        var size:=.82
+        var size:=.546 if pony else .82
         if coin.hit:
             if not regained.has(i):continue
             size*=1.-(clock-float(regained[i]))/.16
@@ -430,6 +468,7 @@ func _spilt(dt:float) -> void:
         var home:=d.route.frame(coin.s,coin.x)
         var u:=clampf(spill_time/(.42+.03*i),0.,1.)
         var pose:=Transform3D(home.basis*Basis(Vector3.UP,clock*5.+i),spill_from.lerp(home.origin+Vector3.UP*.62,u)+Vector3.UP*(sin(u*PI)*2.6))
+        if pony:pose.origin.y-=.413*u+1.379*sin(u*PI)
         var after:=spill_time-.42-.03*i
         if after>0.:pose.origin.y+=absf(sin(after*9.))*.55*exp(-3.*after)
         pose.basis=pose.basis*Basis.from_scale(Vector3.ONE*size)
@@ -604,7 +643,21 @@ func event(key:String,data) -> void:
             _sound(&"latch",-6.,.82)
             _sound(&"creak",-9.,1.64)
         "ratchet":_sound(&"clack",-4.,1.02+data*.25)
+        "pole":
+            _sound(&"clack",-7.,1. if data>0 else .74)
+            _sound(&"swipe",-9.,1.619 if data>0 else .917)
+        "detent":
+            _sound(&"clack",-5.,1.16 if data else .809)
         "served":
+            if core:
+                effects.spark(rig.cargo.to_global(Armature.FOCUS),12)
+                _sound(&"ping3" if data.side>.0 else &"ping1",-4.,.89+minf(9.,t.errand.streak)*.067)
+                _sound(&"lift_off",-11.,2.14)
+            if crew:
+                var worker:=crew[data.n]
+                effects.spark(worker.lamps.global_position,19)
+                _sound(&"ping2",-4.,1.+data.n*.055)
+                _sound(&"twang",-7.,.851+data.n*.092)
             if carts:
                 carts[data.n].send(rig)
                 _sound(&"twang",-9.,.77)
@@ -627,7 +680,18 @@ func event(key:String,data) -> void:
         "smash":
             _sound(&"splinter",-3.,1.1)
             _crumbs(d.route.frame(data.s,data.x).origin+Vector3.UP*.5,d.frame.basis.z*4.+Vector3.UP,26)
+        "catapult":
+            if sling:
+                seats[data[0]].launch(sling.roll.global_position)
+                _sound(&"twang",-5.,.821+.017*data[1])
+                _sound(&"swipe",-7.,.88+.013*data[1])
+        "hoof":
+            effects.spark(pony.horse.global_position+Vector3.UP*1.62,8)
+            _sound(&"ding",-7.,.933+.067*data)
         "boost":
+            if t.kind=="colt":
+                _sound(&"twang",-6.,1.31)
+                return
             if t.kind=="stars":
                 _sound(&"lift",-7.,1.23)
                 return
@@ -635,7 +699,7 @@ func event(key:String,data) -> void:
             _sound(&"airhorn",-7.,1.25)
             effects.celebrate(d.frame*Vector3(0.,1.6,rig.front),.8,30)
         "boost_end":
-            if t.kind!="stars":_sound(&"gust",-8.,.8)
+            if t.kind not in ["stars","colt"]:_sound(&"gust",-8.,.8)
         "bank":
             _sound(&"coin",-5.,1.+.04*data[1])
             if data[2]>1:_sound(&"winner",-6.,1.15)
@@ -1002,7 +1066,17 @@ func draw(dt:float,driving:bool) -> void:
     for hole in floes:hole.tick(d,rig,effects,mixer,clock,dt if driving else .0)
     for cart in carts:cart.tick(d,rig,effects,mixer,clock)
     for market in markets:market.tick(d,rig,effects,mixer,dt,clock)
+    if core:core.draw(d,rig,clock,driving)
+    for worker in crew:
+        worker.tick(d,clock)
+        worker.arc(d,rig)
+    if sling:
+        sling.draw(d,rig,driving)
+        for seat in seats:seat.tick(d,effects,mixer,clock,dt)
     if saucers:saucers.update(d,dt)
+    if pony:
+        pony.visible=driving
+        if driving:pony.tick(d,mixer)
     for post in crossings:post.tick(d,clock)
     for sock in socks:sock.tick(d,clock)
     for lights in strings:lights.tick(d,clock)
@@ -1191,6 +1265,9 @@ func _refill() -> void:
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
+    if core:core.reset()
+    if crew:rig.swing_crane(.0)
+    for seat in seats:seat.reset()
     for market in markets:market.close()
     if pecking and is_instance_valid(rig.cargo):rig.Motion.pose(rig.cargo,rig.item,"Jaw",.0)
     if t.kind=="local" and d.job.cargo==336 and is_instance_valid(rig.cargo):

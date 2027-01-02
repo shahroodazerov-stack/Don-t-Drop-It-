@@ -5,11 +5,19 @@ extends RefCounted
 const Errands:=preload("res://play/errands.gd")
 const Premiere:=preload("res://play/premiere.gd")
 var race:Premiere
+const Conker:=preload("res://play/conker.gd")
+var foal:Conker
+const Polarity:=preload("res://play/polarity.gd")
+var field:Polarity
+const Slew:=preload("res://play/slew.gd")
+var motor:Slew
+const Lunch:=preload("res://play/lunch.gd")
+var lunch:Lunch
 const Roost:=preload("res://play/roost.gd")
 var roost:Roost
 const THREE:=3
-const CALLS:=["round","local","band","dynamo","relay","shoal"]
-const LEVER:=["round","band","hop","salvage","kettle"]
+const CALLS:=["round","local","band","dynamo","relay","shoal","sling"]
+const LEVER:=["round","band","hop","salvage","kettle","sling","crane","coil"]
 const SENSOR:=["sail","slosh","lookout"]
 ## The lane changes on these two roads need the exit of the S bend.
 ## Distance in metres along the survey line of the assigned truck.
@@ -65,7 +73,11 @@ func _init(drive)->void:
     rule=drive.job.twist
     rank=drive.job.rank
     _seed.seed=int(drive.job.seed)+4189
-    if rule=="roost":
+    if rule=="colt":
+        foal=Conker.new()
+        due=Conker.TOTAL
+        drive.route.bays.clear()
+    elif rule=="roost":
         roost=Roost.new()
         due=Roost.TOTAL
         drive.route.bays.clear()
@@ -82,6 +94,9 @@ func _init(drive)->void:
         for part in drive.world.obstacles:
             if part.type in ["iron","tool"]:drive.route.bays.append(Vector2(part.s,signf(part.x)))
     else:
+        if rule=="coil":field=Polarity.new()
+        if rule=="crane":motor=Slew.new()
+        if rule=="sling":lunch=Lunch.new()
         _place(drive)
 
 func _place(drive)->void:
@@ -92,6 +107,8 @@ func _place(drive)->void:
     var first:=55.
     var last:=meters-32.
     match rule:
+        "coil":length=Polarity.AT.size()
+        "crane":length=Slew.AT.size()
         "band","lookout":
             first=27.
             last=meters-62.
@@ -139,12 +156,21 @@ func _place(drive)->void:
                 best=cost
         # A quiet stretch makes a better change of pace than a blind turn.
         if best==INF and rule=="sail":continue
+        if field:
+            pick=road.start+float(Polarity.AT[i])*meters/308.
+            side=Polarity.SIGNS[i]
+        if motor:
+            pick=road.start+float(Slew.AT[i])
+            side=Slew.BANK[i]
+        if rule=="sling":
+            # Between the snow shed, summit dip, skier and truss bridge.
+            pick=road.start+float([61.,161.,229.,327.][i])*meters/360.
         if rule=="span" and drive.job.key in GATE_POSTS and road.span==1.:
             pick=road.start+float(GATE_POSTS[drive.job.key][i])
         if rule=="dynamo" and drive.job.key==1351:
             # The service cars use the left lane. The two take-offs
             # lie 96 and 201 metres out. Keep both landings clear.
-            pick=road.start+float([48.,142.,238.,282.][i])
+            pick=road.start+float([48.,142.,238.,282.][i])*meters/322.
             side=1. if i<2 or i==3 else -1.
         var width:float=minf(road.width(pick)-drive.width*.5,road.span*1.53)
         var x:=side*maxf(.75,width*.88) if rule in ["local","round","dynamo","span","relay","shoal"] else 0.
@@ -158,11 +184,11 @@ func _place(drive)->void:
         var door:=pick+(4. if rule=="local" else .65)
         match rule:
             "round","local":road.bays.append(Vector2(door,side))
-            "span","shoal":
+            "span","shoal","sling","coil":
                 road.bays.append(Vector2(pick,-side))
                 road.bays.append(Vector2(pick,side))
             "sail":road.bays.append(Vector2(pick,-side))
-            "hop":road.bays.append(Vector2(pick,side))
+            "crane","hop":road.bays.append(Vector2(pick,side))
             "relay":
                 for k in 6:road.bays.append(Vector2(pick+RAIL*k*.2,side))
             "dynamo":
@@ -218,6 +244,10 @@ func _cost(drive,s:float)->float:
     return tally
 
 func reset(tuning:=1.)->void:
+    if field:field.reset()
+    if motor:motor.reset()
+    if lunch:lunch.reset()
+    if foal:foal.reset(d,tuning)
     if roost:roost.reset(d,tuning)
     if race:race.start(d,tuning)
     good=0
@@ -256,6 +286,10 @@ func reset(tuning:=1.)->void:
         stop.from=0.
         stop.lane=0.
         stop.grade=0.
+        if lunch:
+            stop.flight=.0
+            stop.throw_at=-INF
+            stop.thrown=.0
         if rule in ["relay","shoal"]:stop.release=-1.
 
 func next()->Dictionary:
@@ -319,7 +353,7 @@ func _settle(t,won:bool,why:String,quality:=.7)->void:
         var spare:=stops.size()-THREE if rule in CALLS else 0
         if bad>spare:
             d.grace=0.
-            t.drop(rule,rule in CALLS)
+            t.drop(rule,rule in CALLS or rule in ["crane","coil"])
     clock=-1.
     beat=-1
     late=0.
@@ -337,6 +371,9 @@ func difficulty()->float:
 func cue()->bool:
     if not in_use():return false
     match rule:
+        "coil":return field.cue(self)
+        "crane":return motor.gap(self)<=Slew.LEAD and motor.ready(self)
+        "sling":return lunch.ready()
         "kettle":return progress>=popping()
         "salvage":
             var item:=scrap()
@@ -795,6 +832,10 @@ func _count(t)->void:
 
 func step(t,dt:float)->void:
     late=maxf(0.,late-dt)
+    if foal:
+        foal.step(d,t,self,dt)
+        _count(t)
+        return
     if roost:
         roost.step(d,t,self)
         return
@@ -815,6 +856,12 @@ func step(t,dt:float)->void:
         _popcorn(t,step_m)
         return
     var stop:=next()
+    if field:
+        field.step(d,self,stop,dt)
+        return
+    if motor:
+        motor.step(d,self,stop,dt,step_m)
+        return
     if rule=="slosh":
         _slosh(t,stop,dt)
         return
@@ -822,6 +869,7 @@ func step(t,dt:float)->void:
     match rule:
         "relay":_relay(t,stop,dt)
         "shoal":_shoal(t,stop)
+        "sling":lunch.step(d,self,stop,dt)
         "local":_lift(t,stop,dt)
         "round":_throw(t,stop)
         "band":_band(t,stop,dt)

@@ -90,6 +90,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     var aperture := 40.4+(4.4+5.2*comfort)*speed+long*5.5-3.4*tension
     var side := .97
     var low := mode==2
+    var escort:=smoothstep(.069,11.33,s-route.start) if mode==0 and not reverse and d.twist and d.twist.kind=="colt" else .0
     if mode==1:
         back*=1.191
         elevation+=2.43+height*.19
@@ -102,7 +103,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         aim=height*.473-.058
         aperture=31.+speed*2.
         side=1.084
-    if d.boosting() and d.twist.kind!="stars":
+    if d.boosting() and d.twist.kind not in ["stars","colt"]:
         # The world stretches and the truck pulls ahead.
         aperture+=9.*comfort
         back+=.5
@@ -142,6 +143,23 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
                     back+=.12*rise
                     aperture+=.41*rise
                 "round","local","salvage":elevation+=.64+.4*long
+                "crane":
+                    elevation+=1.442
+                    aperture+=4.278
+                    back+=.747
+                "sling":
+                    elevation+=1.247
+                    aim+=1.331
+                    aperture+=3.803
+                    back+=.71
+                "colt":
+                    # Look across the canvas top of the horse float.
+                    # The player follows the foal's feet over the crests.
+                    elevation=lerpf(elevation+2.743,height+2.753+.465*speed,escort)
+                    aperture=lerpf(aperture+2.6,38.43+3.83*speed,escort)
+                    aim=lerpf(aim,height-.247+.22*speed,escort)
+                    back=lerpf(back+.583,behind+1.647+.44*speed,escort)
+                    side=lerpf(side,.366,escort)
     if d.twist and d.twist.wide_fuse and not reverse:
         # Keep the launch lane in view over a long deck. The shallow
         # chase angle hides a cooling pool directly behind the rocket.
@@ -202,6 +220,10 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     if long>0.:
         var hip := rig.cargo.global_position if is_instance_valid(rig.cargo) else route.at(s-behind*.62,x)
         focus=focus.lerp(Vector3(hip.x,center.y+aim,hip.z),long*.36)
+    if escort>.0:
+        var trail:=center.lerp(lead,.251)
+        trail.y=center.y+aim+clampf((lead.y-center.y)*.636,-1.053,1.163)
+        focus=focus.lerp(trail,escort)
     if reverse:
         follow=center+pull*(maxf(2.,rig.front)+maxf(height*1.9,6.))+.54*right
         follow.y=eye_y

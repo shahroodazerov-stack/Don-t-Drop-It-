@@ -75,6 +75,7 @@ var job: Dictionary
 var pots: Dictionary = {}
 var each: Dictionary = {}
 var reserved: Array[Vector3] = []
+var aprons:=Vector2i()
 var radii := PackedFloat32Array()
 var sheep: Array = []
 const FlightPath:=preload("res://play/flight_path.gd")
@@ -103,6 +104,13 @@ const Fair:=preload("res://play/fair.gd")
 var fair:Fair
 const Bank:=preload("res://play/bank.gd")
 var bank:Bank
+const Doorstep:=preload("res://play/doorstep.gd")
+const Kitchen:=preload("res://play/kitchen_bed.gd")
+const Forts:=preload("res://play/forts.gd")
+const FirstShift:=preload("res://play/first_shift.gd")
+var doorstep:Doorstep
+const Hedge:=preload("res://play/hedgerow.gd")
+var hedge:Hedge
 const Crumbs:=preload("res://play/crumbs.gd")
 var pigeons:Crumbs
 var near_batch := {}
@@ -177,6 +185,21 @@ func install(floor_field:Valley) -> void:
         pigeons=Crumbs.new()
         add_child(pigeons)
         pigeons.install(self)
+    # Scan after the trees and gates, before the shadow sheet is painted.
+    if zone in [0,1]:
+        doorstep=Kitchen.new()
+    elif zone in [2,3]:doorstep=Forts.new()
+    else:doorstep=FirstShift.new()
+    if doorstep:
+        if doorstep.survey(self):
+            add_child(doorstep)
+            doorstep.open(self)
+        else:
+            doorstep.free()
+            doorstep=null
+    hedge=Hedge.new()
+    add_child(hedge)
+    hedge.plant(self)
     _scatter()
     ground_shade.apply(valley.sky.soil)
 
@@ -218,11 +241,13 @@ func _reserve() -> void:
             for u:float in [-.7,0.,.7]:
                 for v:float in [-.7,0.,.7]: used(rec.pose*Vector3(u*reach,0.,v*reach),reach*.36)
         if rec.id in Course.TUNNELS and rec.id!=654: used(r.at(rec.x),6.)
+    aprons.x=reserved.size()
     for s in [r.start,r.finish]:
         var apron := r.apron(s==r.finish)
         var length := 18. if s==r.finish or int(job.origin)<1480 else 10.5
         used(r.at(s,apron*length*.77),length+3.)
         if s==r.start: used(r.at(s,-apron*6.),7.)
+    aprons.y=reserved.size()
     for pad in valley.platforms:
         if pad.has("warehouse"):used(pad.point,pad.length-1.6)
     for entry in r.events:
@@ -249,10 +274,11 @@ func used(point:Vector3,radius:float) -> void:
 func _taken(p:Vector3,radius:float) -> bool:
     return valley.turnout.inside(p,radius) or valley.corners.inside(p,radius)
 
-func space(point:Vector3,radius:float,buffer:float=.0) -> bool:
+func space(point:Vector3,radius:float,buffer:float=.0,beside_yard:=false) -> bool:
     if point.y<-50. or _taken(point,radius) or overhead.corridor(point,radius): return false
     if valley.from_path(point)<(3.17*span+radius+buffer): return false
     for k in reserved.size():
+        if beside_yard and k>=aprons.x and k<aprons.y:continue
         var p := reserved[k]
         var r2 := radius+radii[k]
         if absf(p.x-point.x)<r2 and absf(p.z-point.z)<r2 and point.distance_squared_to(p)<r2*r2: return false
@@ -1133,6 +1159,7 @@ func _moving(mesh:ArrayMesh,pose:Transform3D,id:int) -> ArrayMesh:
 
 func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     if last_tick<.0:scenery.reset_focus()
+    if doorstep:doorstep.tick(seconds,origin,crowd.horn>1.267)
     for spring in springs:spring.tick(seconds)
     if pigeons and lamplight.shader:lamplight.set_shader_parameter("clock",seconds)
     var gusts := Vector3(.24+gust*.24,seconds*2.3,.17)

@@ -293,6 +293,10 @@ func _tow_car() -> bool:
     rear = -8.05
     return true
 
+func swing_crane(degrees:float)->void:
+    # pose() hangs the sling vertically again after the turntable moves.
+    Motion.pose(vehicle,db.assets[11],"Crane_Slew",degrees)
+
 func _hook() -> bool:
     var row: Dictionary = db.assets[11]
     Motion.pose(vehicle,row,"Crane_Extension",-1.12)

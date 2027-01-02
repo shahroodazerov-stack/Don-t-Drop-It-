@@ -282,6 +282,9 @@ func problem(message:String) -> void:
 func screen(key:String,primary:="") -> void:
     var prev:=view
     if prev in ["album","print"] and key not in ["album","print","stamps","letters"]:album.release()
+    if prev=="drive" and key in ["pause","photo"] and journey and journey.d.twist and journey.d.twist.kind=="sling":
+        var order:=journey.d.twist.errand
+        order.lunch.relax(order)
     view=key
     if key=="packing":_cover()
     elif prev=="packing" or prev=="splash":get_viewport().disable_3d=original_3d_disabled

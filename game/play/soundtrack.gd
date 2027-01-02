@@ -299,12 +299,14 @@ func event(key:String,data) -> void:
             if level>.34: bus.varied(&"rattle",-13.,.12,.52)
         "rut":bus.varied(&"knock",-25.+data*28.,.14,.18)
         "coin":bus.play(&"ping1",-13.,.62*pow(2.,SCALE[mini(data[1]-1,SCALE.size()-1)]/12.),0.)
-        "boost":say("Focus" if d.twist.kind=="stars" else "Boost",2)
+        "boost":say("Focus" if d.twist.kind=="stars" else ("Carrot" if d.twist.kind=="colt" else "Boost"),2)
+        "catapult":say("Twang",1,.486)
+        "hoof":say("Lucky shoe",1,.626)
         "exposure":
             bus.play(&"snap",-9.,.846)
             bus.play(&"ding",-6.,1.+.087*data)
             say("Shutter",1,.843)
-        "charged":say("Boost ready",2)
+        "charged":say("Carrot ready" if d.twist.kind=="colt" else ("Focus ready" if d.twist.kind=="stars" else "Boost ready"),2)
         "slide_ready":
             # A wooden click at the first notch, a firmer one at full charge.
             # Reserve the whoosh for actually releasing the steering.
