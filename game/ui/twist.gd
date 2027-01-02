@@ -563,7 +563,7 @@ func _catch_cue(d:Drive) -> String:
 ## Guide the larger correction first, using the same ellipse as the ice.
 func _shade_arrow(t:Rules) -> String:
     if t.shaded or t.boost>.0:return ""
-    var gap:=(t.cloud-Vector2(t.d.s,t.d.x))/Vector2(Rules.SHADE.y,Rules.SHADE.x)
+    var gap:=(t.cloud-Vector2(t.d.s,t.d.x))/Vector2(t.canopy().y,t.canopy().x)
     if absf(gap.y)>absf(gap.x):return "right" if gap.y>.0 else "back"
     return "up" if gap.x>.0 else "down"
 

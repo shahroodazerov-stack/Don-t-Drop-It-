@@ -62,18 +62,19 @@ func mount(rig)->void:
 func tick(d,rig,clock:float)->void:
     place(rig)
     var q=d.twist.errand
-    var pressure:Vector2=(q.wave*q.difficulty()*(1.-q.coasting*.22)).limit_length(1.34)
+    var pressure:Vector2=q.surface().limit_length(1.84)
     gauge.set_shader_parameter("slope",pressure)
     gauge.set_shader_parameter("clock",clock)
     gauge.set_shader_parameter("force",q.risk)
+    gauge.set_shader_parameter("dip",q.dip())
     var a:float=clampf(-pressure.x*.369,-.36,.36)
-    var water:=.342-.433*pressure.x*a+.121*pressure.y+.017*sin(a*10.+clock*6.)+.012*cos(a*14.-clock*5.7)
+    var water:float=.342-q.dip()-.433*pressure.x*a+.121*pressure.y+.017*sin(a*10.+clock*6.)+.012*cos(a*14.-clock*5.7)
     buoy.position=Vector3(a,clampf(water,.121,.573),.191)
     buoy.rotation.z=-atan(.43*pressure.x)+.073*sin(clock*6.)
     buoy.rotation.y=clampf(q.flow.x*.23,-.711,.711)
     for i in 2:
         var side:=1. if i==1 else -1.
-        alarm[i].visible=pressure.length()>.869 and signf(a)==side or q.strain>.681
+        alarm[i].visible=pressure.length()>.869*(1.+q.dip()/.248) and signf(a)==side or q.strain>.681
 
 func spill(rig,wave:Vector2,fx)->void:
     if not is_instance_valid(rig.cargo):return

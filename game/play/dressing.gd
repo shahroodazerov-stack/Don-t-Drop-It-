@@ -27,7 +27,7 @@ const RangeView := preload("res://play/distance_view.gd")
 const Nature := preload("res://inspection/nature.gd")
 const Architecture := preload("res://inspection/architecture.gd")
 const WOODS := [
-    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,769,740,758],
+    [730,731,732,737,742,741,745,746,738,744], [730,731,732,733,736,745,744], [748,749,750,751,752,769,750,758],
     [734,734,733,755,732,735],[840,840,843,756,757,844,758],[753,741,746,750,747,742],[754,733,756,753,735,750]
 ]
 const LEAVES := [
@@ -151,6 +151,7 @@ func install(floor_field:Valley) -> void:
     fair=Fair.new()
     add_child(fair)
     fair.install(self)
+    acts.picking(self)
     _town()
     _encounters()
     shore.install(self)
@@ -253,10 +254,13 @@ func space(point:Vector3,radius:float,buffer:float=.0) -> bool:
         if absf(p.x-point.x)<r2 and absf(p.z-point.z)<r2 and point.distance_squared_to(p)<r2*r2: return false
     return true
 
-func _stamp(id:int,t:Transform3D,far_at:=108.,block:=0.) -> void:
+func _stamp(id:int,t:Transform3D,far_at:=108.,block:=0.,featured:=false) -> void:
     if t.origin.y< -40.: return
     if block>0.: used(t.origin,block)
     if id>=730 and id<800 and valley.submerged(t.origin):return
+    if not featured and (id>=730 and id<760 or id in [840,843]):
+        var crown:=float(db.assets[id].size[0])*.384*t.basis.x.length()
+        if valley.corners.in_view(t.origin,crown):return
     var chunk := Vector2i(floori(t.origin.x/34.),floori(t.origin.z/34.))
     var key := Vector3i(chunk.x,id,chunk.y)
     if not pots.has(key): pots[key]=[]
@@ -453,6 +457,7 @@ func _house(id:int,s:float,x:float,size:float,constrained:=true) -> bool:
 func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
     var extent := Library.vector(db.assets[id].size)
     var half:=extent*size*.5
+    if valley.corners.in_view(center,minf(half.z,half.x)*.523):return false
     var offset:=(Library.vector(db.assets[id].minimum)+.5*extent)*size
     offset.y=.0
     var gap := .0
@@ -469,6 +474,12 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
     # Flatten the base of the shop front, keeping a continuous plinth
     # beneath recessed doors, bay windows and the bottom step.
     center.y=maxf(center.y,(top+bottom)*.5+.17*gap)-.015
+    # The artificial cuts at bridges can be several metres above the
+    # outer lake. A pier may stand in the water, never a shop threshold.
+    for u in [-.94,.0,.94]:
+        for v in [-.94,.0,.94]:
+            var sill:=center+dir*Vector3(half.x*u,-.263,half.z*v)
+            if valley.submerged(sill):return false
     if gap>.035:
         var foundation := MeshInstance3D.new()
         var mesh := BoxMesh.new()
@@ -1109,6 +1120,7 @@ func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
     last_tick=seconds
     valley.turnout.animate(self,seconds,origin)
     valley.corners.tick(seconds,origin)
+    acts.tick(seconds,origin)
     shore.update(seconds,origin)
     for entry in animated:
         if entry[0].visible and origin.distance_squared_to(entry[1])<7600.: villages.animate(entry[0],seconds)

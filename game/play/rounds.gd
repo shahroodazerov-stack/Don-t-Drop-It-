@@ -121,6 +121,11 @@ func _place(drive)->void:
         if best==INF and rule=="sail":continue
         if rule=="span" and drive.job.key in GATE_POSTS and road.span==1.:
             pick=road.start+float(GATE_POSTS[drive.job.key][i])
+        if rule=="dynamo" and drive.job.key==1351:
+            # The service cars use the left lane. The two take-offs
+            # lie 96 and 201 metres out. Keep both landings clear.
+            pick=road.start+float([48.,142.,238.,282.][i])
+            side=1. if i<2 or i==3 else -1.
         var width:float=minf(road.width(pick)-drive.width*.5,road.span*1.53)
         var x:=side*maxf(.75,width*.88) if rule in ["local","round","dynamo","span"] else 0.
         # At the launch site the generator lines cross a pair of
@@ -455,6 +460,12 @@ func _sail(t,_stop:Dictionary,step:float)->void:
 ## The return wave is usually worse than the turn itself. Count actual
 ## overflow, with no penalty for the surface moving below the lip. Each
 ## stretch of dry road is a chance to earn back a little breathing room.
+func dip() -> float:
+    return .038*clampi(d.twist.FULL-d.twist.left,0,2)
+
+func surface() -> Vector2:
+    return wave*difficulty()*(1.-coasting*.22)
+
 func _slosh(t,_stop:Dictionary,dt:float)->void:
     var p:=Vector2(.092*d.lateral,-.085*d.longitudinal)
     p+=Vector2(.67*d.camber,-.61*d.slope)
@@ -468,7 +479,8 @@ func _slosh(t,_stop:Dictionary,dt:float)->void:
         wave*=exp(-6.*dt)
         flow*=exp(-6.*dt)
     d.load_state.wave=wave
-    var wet:float=wave.length()*difficulty()*(1.-coasting*.22)
+    # A shallower load has further to climb to reach the lip.
+    var wet:=surface().length()/(1.+dip()/.248)
     # Side taps against a wall still spill under full throttle, even if the
     # wheels were pointing straight into a fence the whole time.
     if d.time-d.last_touch<.24 and d.v>6.:wet=maxf(wet,1.32)

@@ -17,6 +17,11 @@ const PLAY:=[
 const LENGTH:=46.
 const REST:=9.
 var town
+const Harvest:=preload("res://play/harvest.gd")
+var harvests:Array[Harvest]=[]
+
+func tick(seconds:float,viewer:Vector3) -> void:
+    for picking in harvests:picking.tick(seconds,viewer)
 
 func build(where) -> void:
     town=where
@@ -170,6 +175,9 @@ func _terrace(ids:Array,size:float,s:float,till:float,side:float) -> void:
             town.used(town.valley.ground(s+k*4.,x),1.68)
 
 func _grid(ids:Array,size:float,s:float,till:float,side:float) -> void:
+    if town.zone in [0,2]:
+        _grove(size,s,till,side)
+        return
     var id:int=ids[int(town.job.key)%ids.size()]
     var ext:=Library.vector(town.db.assets[id].size)
     var gap:=maxf(ext.x,ext.z)*size*1.32
@@ -184,6 +192,85 @@ func _grid(ids:Array,size:float,s:float,till:float,side:float) -> void:
             if town.fair.obscured(p,radius):continue
             var dir:Basis=town._face(at,-side*.6) if id>=860 else Basis(Vector3.UP,town.rng.randf()*TAU)
             town._stamp(id,Transform3D(dir.scaled_local(Vector3.ONE*size),p-Vector3.UP*.08),150.,radius)
+
+## One packing stand can work a whole orchard. Give it a clear view
+## across the verge and build up a retaining wall to the highest corner.
+func picking(where) -> void:
+    town=where
+    if not town.zone in [0,2]:return
+    var r=town.r
+    var lime:bool=town.zone==2
+    var key:int=town.job.key
+    if key<56 and key not in [0,2,4,7,16,18,21,22]:return
+    if key>=56 and key%3==0:return
+    var want:float=r.start+(.217+.165*(key%4))*r.distance
+    var best:=INF
+    var patch:={}
+    for n in range(42,int(r.distance)-36,5):
+        var s:float=r.start+n
+        var cost0:=absf(s-want)*.061
+        if cost0>best or not _open(s) or absf(r.grade(s))>.093:continue
+        for side:float in [-1.] if lime else [1.,-1.]:
+            for distance:float in [4.74,6.88,9.21]:
+                var x:float=side*(3.41*town.span+distance)
+                var p:Vector3=town.valley.ground(s,x)
+                var lane:float=r.at(s).y
+                if p.y<lane-1.32 or p.y>lane+2.48 or town.valley.submerged(p-Vector3.UP*.69):continue
+                if not town.space(p,3.33) or town.fair.obscured(p,3.369):continue
+                var frame:Basis=town._face(s,-side*PI*.5)
+                var high:=p.y
+                var low:=p.y
+                for a in [-2.71,.0,2.71]:
+                    for b in [-1.908,.0,1.908]:
+                        var y:float=town.valley.elevation(p+frame*Vector3(a,.0,b))
+                        high=maxf(y,high)
+                        low=minf(y,low)
+                if high-low>1.195:continue
+                var price:=cost0+(1.52 if distance>7. else .0)+.48*distance+4.13*(high-low)
+                if price>=best:continue
+                best=price
+                p.y=high+.164
+                patch={"title":"Picking","center":p,"station":s,"frame":frame,"rows":[],"half":Vector2(3.,2.2)}
+    if patch.is_empty():return
+    var place:=Harvest.new()
+    place.open(town,patch,Color("ec8524") if lime else Color("b92a36"))
+    harvests.append(place)
+    town.used(patch.center,3.661)
+    town.used(patch.center+patch.frame.z*3.04,2.616)
+    var tree:Vector3=patch.center+patch.frame*Vector3(-1.101,-.882 if lime else -.041,-.524)
+    town._stamp(740 if lime else 737,Transform3D(patch.frame,tree),151.,.0,true)
+
+## Follow the fall of the bank, stepping the rows sideways. A steep bank
+## is better for cypresses than a row of identical tubs balanced on an edge.
+func _grove(f:float,s:float,till:float,side:float) -> void:
+    var lime:bool=town.zone==2
+    var salt:=roundi(s/5.)+int(town.job.seed)%233
+    for row in 4:
+        var step:=6.48+row*.721
+        for i in floori((till-s)/step):
+            var seed0:=salt+17*i+67*row
+            var at:=s+(i+.444)*step+sin(seed0*.432)*1.381+row*.562
+            if not _open(at):continue
+            var x:float=(7.72+3.54*(town.span-1.)+5.731*row+.87*cos(seed0*2.13))*side
+            var p:Vector3=town.valley.ground(at,x)
+            if p.y<town.r.at(at).y-3.2 or p.y<town.valley.lake_height+1.13:continue
+            if town.fair.obscured(p,2.371):continue
+            var dir:Basis=town._face(at,-side*PI*.5)
+            var slope:=.0
+            for v:Vector3 in [dir.x,-dir.x,dir.z,-dir.z]:
+                slope=maxf(slope,absf(town.valley.elevation(p+v*1.569)-p.y))
+            var grade_ok:=slope<.681
+            var n:=posmod(seed0,11)
+            var id:=740 if lime else (737 if n<7 else 738)
+            if lime and (not grade_ok or n in [0,2,5,10]):
+                id=750 if n%3==0 or row==0 else (752 if n%2 else 751)
+            if row>1 and n in [3,9]:continue
+            var span:=f*(1.07+.182*cos(seed0)+.121*sin(seed0*.72))
+            var radius:=clampf(float(town.db.assets[id].size[0])*.427*span,.673,3.081)
+            if not town.space(p,radius):continue
+            var posture:=Basis(Vector3.UP,seed0*.739).scaled_local(Vector3(span,span*(1.055+.104*cos(seed0*1.961)),span))
+            var depth:=(.117 if id!=740 else .873)+minf(.23,slope*.67)
+            town._stamp(id,Transform3D(posture,p-Vector3.UP*depth*posture.y.length()),152.,radius)
 
 ## Riverton: shop fronts edge to edge along a pavement, with a gap here and there.
 func street(where,ids:Array) -> void:

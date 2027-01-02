@@ -75,6 +75,27 @@ func check_rooms() -> void:
         expect(not split and separate.size()>3,"one light per pane")
         for uv in coords:expect(uv.is_finite() and uv.x>=.0 and uv.y>=.0 and uv.x<=1. and uv.y<=1.,"glass coordinates")
 
+func check_fields(s:Scenery) -> void:
+    for id:int in Scenery.Crops.LIMIT:
+        var model:=db.instance(id)
+        var raw:MeshInstance3D=model.find_child("Hull",true,false)
+        var mesh:=s.treetop(id,raw.mesh)
+        expect(mesh.get_surface_count()==raw.mesh.get_surface_count(),"all crop materials "+str(id))
+        var vertices0:PackedVector3Array=mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        var lods:Array=RenderingServer.mesh_get_surface(mesh.get_rid(),0).get("lods",[])
+        var faces:=Scenery.indices(lods.back().index_data,vertices0.size())
+        var box:=AABB()
+        var base:int=raw.mesh.surface_get_array_len(0)
+        for i in faces:
+            expect(i>=base and i<vertices0.size(),"last crop indices "+str(id))
+            box=box.expand(vertices0[i])
+        var source:=Library.vector(db.assets[id].size)
+        var fraction:=box.size/source
+        expect(fraction.x>.73 and fraction.y>.75 and fraction.z>.61,"crop vanished "+str(id)+" "+str(fraction))
+        expect(fraction.x<1.26 and fraction.y<1.28 and fraction.z<1.44,"crop spread "+str(id))
+        expect(faces.size()<3400,"heavy field "+str(id))
+        model.free()
+
 func check_trees(s:Scenery) -> void:
     var valley:=preload("res://play/distance_view.gd").new()
     valley.scenery=s
@@ -256,6 +277,7 @@ func run()->void:
             inspect_all(s)
             check_village(s)
             check_trees(s)
+            check_fields(s)
         var resident:=db.instance(1066)
         resident.position=Vector3(8.,3.,-1.)
         root.add_child(resident)

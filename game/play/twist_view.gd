@@ -146,7 +146,7 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
             for lid:Transform3D in [Transform3D(Basis(Vector3.UP,.42),Vector3(.309,.078,.45)),Transform3D(Basis(Vector3.UP,-.12),Vector3(-.036,.145,.525))]:
                 eyes.append(_eye(lid))
         "ice":
-            cloud=Parasol.new()
+            cloud=Parasol.new(t.canopy())
             add_child(cloud)
         "fish":
             # Include the hitch and trailer deck in the flight path.
@@ -958,7 +958,7 @@ func draw(dt:float,driving:bool) -> void:
         if driving:spirit.follow(rig,d.load_state.shiver,dt,clock)
         else:spirit.reset()
     if cloud:
-        cloud.follow(d.route,t.cloud,clock)
+        cloud.follow(d.route,t.cloud,clock,t.canopy())
         var size:=1.-.62*t.melt
         if is_instance_valid(rig.cargo):
             rig.cargo.scale=Vector3(lerpf(1.12,1.,size),size,lerpf(1.12,1.,size))

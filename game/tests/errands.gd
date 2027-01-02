@@ -261,7 +261,14 @@ func glass()->void:
         q.step(t,DT)
     check(q.wave.length()<.03 and q.strain<strain,"damping returns with coasting")
     d.again()
-    check(q.wave==Vector2.ZERO and q.strain==.0,"a clean glass")
+    check(q.wave==Vector2.ZERO and q.strain==.0 and q.dip()==.0,"a clean glass")
+    t.drop("slosh")
+    var first:=q.dip()
+    d.grace=.0
+    t.drop("slosh")
+    check(q.dip()>first and first>.0,"each spill leaves more room below the lip")
+    d.again()
+    check(q.dip()==.0,"refill on retry")
 
 func watch()->void:
     var d:=make(board.all[14])

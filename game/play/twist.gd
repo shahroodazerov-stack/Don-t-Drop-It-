@@ -70,7 +70,27 @@ const POOL_RADIUS := .95
 const GLASS_SPEED := 5. ## m/s, safe crossing speed for a pothole
 ## Glass Sheets. The line around the first hole leads to the ramp.
 ## Two on the left, two on the right, then a switch at the last bend.
+## Give the driver room to straighten out as the opening corner
+## unwinds. The coins use these same measured offsets.
+const FIRST_HOLE:={24:-1.658,42:-1.498,45:1.512}
 const GLASS_SHEETS := [1.2,-.7,-.9,1.1,1.1,-.9]
+## Move these potholes toward the outside of the bends. A second
+## dodge immediately after landing is particularly hard on a long bed.
+const KILN:={
+    1250:{1:1.23,3:-1.52,5:1.187,6:1.495,7:-1.372},
+    1253:{3:-.798,6:-1.482,7:1.594,8:.73,9:-1.266},
+    1348:{0:1.434,1:-1.526,2:1.124,4:1.361,5:-1.151}
+}
+
+## The launch road and four hazardous freight runs. Break up the long
+## one-sided runs and change the rhythm on the far bank of a bridge.
+const SPLASHES:={
+    52:[1.47,-1.51,1.58,-1.46,1.46,-1.53,-1.72,1.55,-1.64],
+    1320:[-1.31,1.68,-1.65,1.72,-1.67,1.77,1.35,-1.72,1.62,1.77,-1.51],
+    1322:[-1.48,1.54,1.69,-1.7,1.61,-1.56,1.62,1.63,-1.62,1.74,-1.42,-1.45,1.6],
+    1366:[-1.56,1.71,-1.46,1.77,-1.73,1.67,-1.62],
+    1379:[1.68,-1.72,1.5,-1.56,1.74,-1.52,-1.61,1.64,-1.62,1.69]
+}
 const FLIGHT := 1.35 ## seconds a fish is in the air
 const CATCH := Vector2(.92,2.4) ## how near the tank must be, across and along
 const SHADE := Vector2(1.42,4.2)
@@ -107,6 +127,7 @@ var full := 0. ## the goose is busy with what she took
 var fright := 0.
 const HORN_COOLDOWN := 7.
 var honk_wait := 0.
+var spray:=27.
 var melt := 0.
 var cloud := Vector2.ZERO ## distance along, offset across
 var shaded := true
@@ -179,15 +200,28 @@ func _init(drive) -> void:
         # Puddles to drive through, or holes to drive around. Never twice in the same place.
         rng.seed=int(d.job.seed)
         var side:=1. if rng.randf()<.5 else -1.
-        while a<b+10.:
+        # Leave a last cooling pass near the pad. The tractor's front
+        # axle gets there several metres before its centre crosses the line.
+        var until:=b+(16. if wide_fuse else 10.)
+        while a<until:
             if not (kind=="glass" and absf(d.route.bend(a))>.035 or d.route.is_bridge(a) or d.route.road(a).id in d.Course.TUNNELS):
                 var x:=_pool_lane(hay.size()) if wide_fuse else side*rng.randf_range(.75 if kind=="fuse" else .4,1.)*LANE
                 # Keep the seeded distances and leave a line through each hairpin.
                 if d.job.key==1257 and hay.size()<GLASS_SHEETS.size():x=GLASS_SHEETS[hay.size()]
+                if d.job.key in KILN:x=KILN[d.job.key].get(hay.size(),x)
+                if d.job.key in SPLASHES and hay.size()<SPLASHES[d.job.key].size():x=SPLASHES[d.job.key][hay.size()]
+                if hay.is_empty() and d.job.key in FIRST_HOLE:x=FIRST_HOLE[d.job.key]
                 hay.append({"s":a,"x":x,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
-    if not errand or kind in ["salvage","span"]:_trampolines()
+    if kind=="fuse" and not wide_fuse:
+        # The spray stays on the radiator through a tunnel or bridge.
+        # Remember the dry run to the next pool, or the finishing line.
+        var end:float=d.route.finish+d.nose
+        for i in range(hay.size()-1,-1,-1):
+            hay[i].run=maxf(27.,end-hay[i].s)
+            end=hay[i].s
+    if not errand or kind in ["salvage","span"] or d.job.key==1351:_trampolines()
     _coins()
     reset()
 
@@ -195,7 +229,7 @@ func _init(drive) -> void:
 ## lane changes. Bring the first pair within reach of the centre line.
 func _pool_lane(i:int) -> float:
     var left:=i%4<2 if i%12<8 else i%2==0
-    var lane:=1.5 if i<2 else (2.25 if i<10 else 2.55)
+    var lane:=1.5 if i<2 else (2.25 if i<10 else 2.69 if i<20 else 3.062)
     return -lane if left else lane
 
 ## One big jump every so often, on straight road with nothing else going on.
@@ -207,7 +241,7 @@ func _trampolines() -> void:
     var a:float=d.route.start+(96. if rover else 62.)
     while a<d.route.finish-45.:
         if _open_road(a-6.,a+20.) and _approach(a):
-            pads.append({"s":a,"x":LANE*.55*(1. if pads.size()%2 else -1.),"hit":false})
+            pads.append({"s":a,"x":LANE*.55*(1. if rover or pads.size()%2 else -1.),"hit":false})
             a+=105. if rover else 85.
         else:a+=3.
 
@@ -291,7 +325,7 @@ func reset() -> void:
         laps=0
         level=gentle
         d.speed_limit=top
-    if kind in ["strap","cake"]:d.load_state.feel[4]=1./level
+    _balance_load()
     tip=0.
     pile=0.
     fuel=0
@@ -323,6 +357,7 @@ func reset() -> void:
 
 ## Everything that was taken or hit is back on the road.
 func _restock() -> void:
+    spray=27.
     for bale in hay:bale.hit=false
     for pad in pads:pad.hit=false
     brushed.clear()
@@ -340,7 +375,7 @@ func lap() -> void:
     laps+=1
     level=gentle*(1.+.07*laps+.012*laps*laps)
     d.speed_limit=top*minf(1.+.03*laps,1.4)
-    if kind in ["strap","cake"]:d.load_state.feel[4]=(1.-.1*(FULL-left))/level
+    _balance_load()
     _restock()
     leap={}
     goose-=d.route.distance
@@ -439,9 +474,19 @@ func button(down:bool) -> void:
     if down and not pressed and charged:wanted=true
     pressed=down
 
+func _balance_load() -> void:
+    # Snapped lashings make the next save harder. With the cake
+    # it's the other way round. Each tier lost lowers its centre of mass.
+    if kind=="strap":
+        d.load_state.frayed=left<FULL
+        d.load_state.feel[4]=(1.-.041*(FULL-left))/level
+    elif kind=="cake":d.load_state.feel[4]=[1.,1.136,1.376][FULL-left]/level
+
 ## Called when the load has gone too far. False means that it was the last one.
 func drop(why:="",short_order:=false) -> bool:
-    if not short_order and (boost>0. or d.grace>0. and left>1):return true
+    # Give a driver the same recovery time on the last lashing as on
+    # the first. A missed delivery still counts during that second.
+    if not short_order and (boost>0. or d.grace>0.):return true
     last_loss=why
     left-=1
     var lost:=worth()+roundi(tip*.25)
@@ -456,8 +501,8 @@ func drop(why:="",short_order:=false) -> bool:
         d.fail("Load came loose" if errand and why=="lean" else words(d.job,"lost")[2])
         return false
     d.grace=1.1
-    # Fewer straps, more wobble.
-    if kind=="strap":d.load_state.feel[4]=(1.-.1*(FULL-left))/level
+    if kind=="strap":d.load_state.reseat=1.86
+    _balance_load()
     var message:String=words(d.job,"lost")[FULL-left-1]
     if errand and why=="lean":message="Lashing slipped" if left==2 else "One lashing left"
     d.emit("lose",[FULL-left,message,why,lost])
@@ -759,10 +804,27 @@ func _reached(reach:float) -> Dictionary:
 
 func _fuse(dt:float) -> void:
     # It is lit in sight of the first puddle, so nobody loses one before they can do anything.
-    if boost<=0. and (not hay or d.s>hay[0].s-32.):melt+=dt*.17*level
+    var school:bool=d.steering_assist==d.TRAINING
+    if boost<=0. and (not hay or d.s>hay[0].s-23.):
+        var heat:=.17*level
+        if not wide_fuse:heat*=27./spray
+        melt+=dt*heat*(.818 if school else 1.)
     var pool:=_reached(.45)
+    if pool:spray=27.
     if pool and pool.on:
-        melt=maxf(0.,melt-.5)
+        var water:=.5
+        if not wide_fuse:
+            # Clipping the edge is useful. Splitting a puddle cools
+            # the whole grille and buys time for the next corner.
+            var wide:float=d.width*.5+.45
+            water=lerpf(.734,.322,smoothstep(.146,wide*.831,absf(spot_offset(pool))))
+            spray=pool.run
+        else:
+            # A shallow splash still helps. Heading through the middle
+            # buys enough cooling to reach the next pair at cruising speed.
+            var off:=absf(spot_offset(pool))
+            water=lerpf(.813,.575,smoothstep(.52,d.axles.z+POOL_RADIUS,off))
+        melt=maxf(0.,melt-water)
         pay(2.,"Splash")
         d.emit("puddle",pool)
     if melt>=1.:
@@ -771,7 +833,11 @@ func _fuse(dt:float) -> void:
         drop("bang")
 
 func hole_reach() -> float:
-    return -.4+.3*level
+    # Training lets the outer tread skim the crumbling rim.
+    var edge:float=-.4+.3*level
+    if d.steering_assist==d.TRAINING:
+        edge=minf(edge,maxf(-.236*d.width,edge*.583-.38))
+    return edge
 
 func _glass() -> void:
     var hole:=_reached(hole_reach())
@@ -782,6 +848,9 @@ func _glass() -> void:
     d.emit("pothole",hole)
     d.pitch_rate-=.45
     if d.v>GLASS_SPEED:drop("crack")
+
+func canopy() -> Vector2:
+    return Vector2(1.817,5.124) if d.steering_assist==d.TRAINING else SHADE
 
 func _ice(dt:float) -> void:
     if d.v>.5 or cloud.x>d.route.start+2.:
@@ -797,10 +866,10 @@ func _ice(dt:float) -> void:
             # Over the salt flats the shade has further to travel. The
             # low-loader can match the long sweeps at a measured pace.
             cloud.y=2.73*sin(weather*.057)+.593*sin(weather*.116)
-    var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/SHADE
+    var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/canopy()
     shaded=off.length()<1. or d.route.road(d.s).id in d.Course.TUNNELS
     if shaded or boost>0.:return
-    melt+=dt*.14*level
+    melt+=dt*.14*level*(.67 if d.steering_assist==d.TRAINING else 1.)
     if melt>=float(FULL-left+1)/FULL:
         d.grace=0.
         drop("melt")

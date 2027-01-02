@@ -123,6 +123,12 @@ func _roadside() -> void:
         count += 1
     # Somebody coming the other way is the thing to miss by a hair. Jobs where the player
     # has to look elsewhere have less of it, or none.
+    # The two small service cars pass the research rover on the
+    # straight approaches to the jumps, never on the diagonal strips.
+    if run.job.key==1351 and run.job.twist=="dynamo":
+        _oncoming(1157,run.start+99.,-6.25)
+        _oncoming(1150,run.start+206.,-6.25)
+        return
     if run.job.twist not in ["strap","cake","eggs","fuse","bear"] or run.job.key==0 or run.wide or run.job.cargo==314 or run.config.truck in [23,24,16,11]: return
     var gap := 0.
     var frequency := 1 if run.job.twist!="strap" else (4 if int(run.job.rank)==3 else 3)

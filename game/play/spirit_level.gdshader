@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec2 slope;
 uniform float force;
+uniform float dip;
 uniform float clock;
 uniform vec4 water : source_color;
 varying float froth;
@@ -13,7 +14,7 @@ varying float warning;
 void vertex(){
     float x = VERTEX.x;
     float ripples = .017*sin(x*10.+clock*6.)+.012*cos(x*14.-clock*5.7);
-    float level = .342 - .433*slope.x*x+.121*slope.y+ripples;
+    float level = .342 - dip - .433*slope.x*x+.121*slope.y+ripples;
     high = VERTEX.y;
     warning = smoothstep(.52,.591,level);
     froth = COLOR.r;

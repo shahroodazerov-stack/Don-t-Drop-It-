@@ -1,6 +1,7 @@
 ## The packed files keep one surface per distant silhouette. Only passive
 ## scenery participates. Active road actors always keep their original rigs.
 extends RefCounted
+const Crops:=preload("res://play/crops.gd")
 const Motion:=preload("res://inspection/motion.gd")
 const Library:=preload("res://inspection/library.gd")
 # Edge length before the importer drops a whole crown or leaves a trunk
@@ -50,11 +51,12 @@ static func indices(bytes:PackedByteArray,vertices:int) -> PackedInt32Array:
 # horizon. The original screen-space thresholds still pick the closer
 # shapes. Add a final row of indices to the little forest silhouette.
 func treetop(id:int,source:ArrayMesh) -> ArrayMesh:
-    if not LAST_BRANCH.has(id) or source.get_surface_count()!=1:return source
+    var field:=Crops.LIMIT.has(id)
+    if not field and (not LAST_BRANCH.has(id) or source.get_surface_count()!=1):return source
     if source.get_blend_shape_count():return source
-    var profile:=get_shape(id)
+    var profile:=Crops.field(id) if field else get_shape(id)
     if not profile:return source
-    var limit:float=LAST_BRANCH[id]
+    var limit:float=Crops.LIMIT[id] if field else LAST_BRANCH[id]
     var data:=source.surface_get_arrays(0)
     var extra:=profile.surface_get_arrays(0)
     var first:int=data[Mesh.ARRAY_VERTEX].size()
@@ -78,6 +80,15 @@ func treetop(id:int,source:ArrayMesh) -> ArrayMesh:
     var joined:=ArrayMesh.new()
     joined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],levels)
     joined.surface_set_material(0,source.surface_get_material(0))
+    # The underside of the raised soil bed has a different material.
+    # Keep its importer levels, even when the ears have changed shape.
+    for i in range(1,source.get_surface_count()):
+        var other:={}
+        var count:=source.surface_get_array_len(i)
+        for lod:Dictionary in RenderingServer.mesh_get_surface(source.get_rid(),i).get("lods",[]):
+            other[lod.edge_length]=indices(lod.index_data,count)
+        joined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source.surface_get_arrays(i),[],other)
+        joined.surface_set_material(i,source.surface_get_material(i))
     return joined
 
 # Passive pieces in the catalogue model's local space. The near plants

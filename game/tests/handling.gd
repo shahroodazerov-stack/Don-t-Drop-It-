@@ -170,6 +170,9 @@ func flights() -> void:
     var cars:=rover.world.moving.filter(func(e:Dictionary)->bool:return e.type=="traffic")
     var ramps:=rover.twist.pads
     expect(ramps.size()==2 and cars.size()==2,"two passing manoeuvres with a jump after each")
+    for pad in ramps:
+        for strip in rover.twist.errand.stops:
+            expect(strip.s+rover.twist.errand.STRIP<pad.s-6. or strip.s>pad.s+28.,"land before the next copper strip")
     for i in mini(ramps.size(),cars.size()):
         while rover.s<ramps[i].s and rover.s<rover.route.finish:
             rover.world.advance(DT,rover.s,16.)
@@ -298,6 +301,51 @@ func rocket() -> void:
     d.again()
     expect(trip(d,"gas")<3,"the final delivery requires steering")
 
+func backroads() -> void:
+    var sling:=make(board.orders[54])
+    sling.twist.drop("lean")
+    var cargo:=sling.load_state
+    expect(cargo.frayed and cargo.reseat>1.,"slack taken up by the remaining slings")
+    var spins:=[]
+    for direction in [-1.,1.]:
+        cargo.helm=direction
+        cargo.sway=Vector2(.93,.0)
+        cargo.spin=Vector2(1.,.0)
+        cargo._balance(DT,.0,.0,.0,11.,.0,.0,.0)
+        spins.append(cargo.spin.x)
+    expect(spins[0]<spins[1],"steer under a hanging load before the front tyres bite")
+    sling.again()
+    expect(not cargo.frayed and cargo.reseat==.0,"new slings on a retry")
+
+    var cold:=make(board.orders[19])
+    var width:=cold.twist.canopy().x
+    cold.steering_assist=Drive.TRAINING
+    expect(cold.twist.canopy().x>width,"wider shade in Training")
+    cold.steering_assist=Drive.CLASSIC
+    expect(cold.twist.canopy().x==width,"shade resets on changing assist")
+
+    var run:=make(board.all[1366])
+    var t:=run.twist
+    var pool:=t.hay[3]
+    for i in 3:t.hay[i].hit=true
+    run.x=pool.x
+    run.s=pool.s-run.nose+.043
+    t.melt=.84
+    t._fuse(DT)
+    expect(pool.on and t.melt<.19 and t.spray>90.,"a full splash carries over the long dry section")
+    var remaining:=t.melt
+    var metres:float=t.hay[4].s-pool.s
+    t._fuse(metres/12.)
+    expect(t.melt>remaining and t.melt<1. and t.left==3,"no death from missing water in the tunnel")
+    run.again()
+    expect(t.spray==27. and t.melt==.0,"start dry")
+    for i in 3:t.hay[i].hit=true
+    run.x=pool.x-.96*float(run.width*.5+.45)
+    run.s=pool.s-run.nose+.043
+    t.melt=.84
+    t._fuse(DT)
+    expect(pool.on and t.melt>remaining,"a glancing splash cools less")
+
 func assistance() -> void:
     var first:=make(board.orders[0])
     first.induction=true
@@ -390,6 +438,7 @@ func _init() -> void:
     fish()
     markers()
     rocket()
+    backroads()
     assistance()
     rules()
     print("Handling ",checks," checks, ",issues," failures.")

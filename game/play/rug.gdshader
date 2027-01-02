@@ -18,13 +18,14 @@ void fragment(){
     vec2 rim=extent-abs(p.xz);
     float edge=min(rim.x,rim.y);
     float along=rim.x<rim.y?p.z:p.x;
-    // A second, paler sheet is laid on top and leaves a border.
-    float top=smoothstep(.62,.66,edge);
-    vec3 col=mix(dye*.72,dye*(.94+.12*step(.5,fract((p.x+p.z)*.16))),top);
-    col*=.86+.14*smoothstep(.66,.95,edge)+.14*(1.-top);
-    float bite=(1.-smoothstep(.045,.075,abs(fract(along*1.4)-.5)/1.4))*step(.44,edge)*(1.-step(.92,edge));
-    float line=1.-smoothstep(.035,.06,abs(edge-.92));
+    // Hem the edge with short running stitches. Avoid marking off the edge
+    // of the road a second time, especially beside a painted loading bay.
+    float hem=edge+.017*sin(3.21*along);
+    float grain=.035*cos(dot(p.xz,vec2(2.,3.2)));
+    vec3 col=dye*(.82+grain+.215*smoothstep(.065,.264,hem));
+    float dash=1.-smoothstep(.284,.39,abs(fract(along*2.013+.419)-.5));
+    float line=dash*(1.-smoothstep(.027,.046,abs(hem-.145)));
     vec3 cloth=texture(felt,p.xz*.31).rgb;
-    ALBEDO=mix(col*cloth*1.12,thread,max(bite,line)*.9)*(.62+.38*up)*ground_shade(point);
+    ALBEDO=mix(col*cloth*1.12,thread,line*.565)*(.62+.38*up)*ground_shade(point);
     ROUGHNESS=1.;
 }

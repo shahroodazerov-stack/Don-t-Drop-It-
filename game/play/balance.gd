@@ -64,6 +64,8 @@ var squash := 0.
 var squash_rate := 0.
 var thump := 0.
 var helm := 0.
+var frayed:=false
+var reseat:=0. ## seconds of give while the remaining sling takes the weight
 
 func _init(order: Dictionary, stats: Dictionary, par: float, ease: int) -> void:
     kind = order.kind
@@ -76,6 +78,8 @@ func _init(order: Dictionary, stats: Dictionary, par: float, ease: int) -> void:
     next_wobble = 7.4
 
 func restart(fresh_trip:=false) -> void:
+    frayed=false
+    reseat=.0
     if fresh_trip:
         timer = 0.
         saves = 0
@@ -258,6 +262,9 @@ func update(dt: float, lateral: float, forward: float, impact: float, speed: flo
 ## One lean, one rule. The player reads it on the cargo and answers with the wheel.
 func _balance(dt: float, lateral: float, forward: float, impact: float, speed: float, bank: float, pitch: float, gust: float) -> void:
     var ease := float([1.3,1.,.88][assist])*float(tune.balance)*float(feel[4])*(1.5 if holding else 1.)
+    if reseat>0.:
+        reseat=maxf(.0,reseat-dt)
+        ease*=1.+.641*smoothstep(.0,1.86,reseat)
     var push := Vector2(lateral*.076+gust*.057+bank*.7,(-forward*.06-pitch*.5)*.8)/ease
     if kind=="gust": push.x += gust*.112/ease
     push.x += polarity*.29/ease
@@ -275,6 +282,12 @@ func _balance(dt: float, lateral: float, forward: float, impact: float, speed: f
     var under := push.dot(sway)<0.
     var catching := under or helm*sway.x< -.05
     if under: push *= 1.+2.2*brink
+    # A quick steer under a hanging load catches it on the taut side
+    # of the sling, even while the front wheels are still coming round.
+    if frayed and helm*sway.x<-.05:
+        var bite:=smoothstep(.52,.96,absf(sway.x))
+        push.x+=helm*.909*bite
+        if spin.x*sway.x>0.:spin.x*=exp(-dt*12.71*bite)
     # Inside TIP the load settles by itself. Past it, gravity slowly wins.
     var lean := sway.length()
     var grip_on := 1.-smoothstep(TIP*.7,FALL,lean)*(1.45 if not holding else 1.05)

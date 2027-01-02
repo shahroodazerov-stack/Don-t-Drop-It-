@@ -2,6 +2,16 @@
 ## Between them they give every working model in the catalogue a place to stand.
 ## Each stands on its own levelled patch, surveyed before the ground is laid.
 extends RefCounted
+const PLANS:=[
+    preload("res://play/farmhands.gd"),preload("res://play/gardens.gd"),
+    preload("res://play/fair_day.gd"),preload("res://play/pine_lodge.gd"),
+    preload("res://play/pine_works.gd"),preload("res://play/tidepools.gd"),
+    preload("res://play/quays.gd"),preload("res://play/slipways.gd")
+]
+const Workshop:=preload("res://play/workshop.gd")
+const Sidings:=preload("res://play/sidings.gd")
+const Facades:=preload("res://play/facades.gd")
+var corners:Array[Workshop]=[]
 const Course:=preload("res://play/course.gd")
 const Library:=preload("res://inspection/library.gd")
 const Weather:=preload("res://play/weather.gd")
@@ -9,8 +19,8 @@ const Machines:=preload("res://inspection/hazards.gd")
 const RUG:=preload("res://play/rug.gdshader")
 const Handmade:=preload("res://inspection/handmade.gd")
 const DYES:=["c98c6c","7f9a84","d9ae5c","8fa3b8","a8876f"]
-## Everything here is a toy on a workbench, so a loose screwdriver is as tall as
-## the courier. Nothing in a scene is smaller than this many metres.
+## Leave at least this much elbow room for each prop during surveying.
+## The fitters can group the tools into drawers and use the spare floor.
 const LEAST:=1.75
 const LANES:=[625,626,627,628,629,630,632,634,636,637,643,646,647]
 ## Per district: [name, back row, front row]. A row reads from left to right as
@@ -20,9 +30,9 @@ const SETS:=[
         ["Barn raising",[395,[396,0,.8],595],[440,399,398,101,394]],
         ["Rose garden",[623,771,928,772],[770,931,615,787,624]],
         ["Village fete",[1013,929,1015],[1016,1012,1017]],
-        ["Tractor spares",[148,153,144,147],[29,104,105,98,33]],
+        ["Tractor spares",[148,153,144,147,1498],[29,104,105,98,33]],
         ["Railway halt",[[697,1]],[[1214,1],1215]],
-        ["Wedding morning",[613,1500],[1010,1467,1498]],
+        ["Wedding morning",[613,1500],[1010,1467]],
         ["Threshing day",[1241,149,1230],[35,150,410,159,446]],
         ["Kitchen garden",[617,602],[954,958,957,785,798]],
     ],[
@@ -94,6 +104,10 @@ class Patch:
     var frame:=Basis.IDENTITY ## x along the road as the driver reads it, z towards the road
     var half:=Vector2.ZERO
     var flat:=0.
+    var shoulder:=.0
+    var path_x:=INF
+    var path_half:=.0
+    var maker:Script
     var pool:MeshInstance3D
 
 var patches:Array[Patch]=[]
@@ -133,6 +147,11 @@ func _set_out(db:Library,scene:Array) -> Patch:
     var line:=patch.half.y-.6
     for it in patch.rows[1]:it.z=line-deep[1]*.5
     for it in patch.rows[0]:it.z=line-deep[1]-.6-float(it.depth)*.5
+    for maker in PLANS:
+        if patch.title in maker.SPANS:
+            patch.half=maker.SPANS[patch.title]
+            patch.maker=maker
+            break
     return patch
 
 func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
@@ -154,6 +173,12 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
         if patches.size()>=5:break
         var patch:=_set_out(r.db,list[(start+n)%list.size()])
         if _place(r,patch,waters,turnout):patches.append(patch)
+
+## Several of the authored bends have a rail built into one shoulder.
+## When driving a reversed stretch that rail is on the opposite side.
+static func railed(part:Dictionary,side:float) -> bool:
+    if part.id==637:return true
+    return part.id in [632,634,636] and (side<0.)!=part.reverse
 
 func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
     var want:float=[.30,.56,.80,.17,.68][patches.size()]
@@ -182,10 +207,15 @@ func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
         for side:float in [-1.,1.]:
             if r.job.zone==2 and side>0.:continue
             if r.beside_bay(here,side,patch.half.x):continue
+            var price:=cost
+            for u:float in [-2.1,.0,2.1]:
+                if railed(r.road(here+u),side):price+=5./r.distance
+            if price>best:continue
             var out:=dir.cross(Vector3.UP)*side
             # Read left to right from the road.
             var frame:=Basis(-dir*side,Vector3.UP,-out)
-            var center:=r.at(here)+out*(maxf(3.4*r.span,3.6)+1.5+patch.half.y)
+            patch.shoulder=maxf(3.4*r.span,3.6)+1.5+patch.half.y
+            var center:=r.at(here)+out*patch.shoulder
             var gap:=INF
             for k in r.points.size():
                 var p:=r.points[k]-center
@@ -199,7 +229,7 @@ func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
             for other in patches:
                 if center.distance_to(other.center)<reach+other.half.length()+2.:free=false
             if not free:continue
-            best=cost
+            best=price
             patch.station=here
             patch.side=side
             patch.frame=frame
@@ -226,7 +256,27 @@ func level(p:Vector3,d:float,y:float,span:float,sites:Array[Patch]) -> float:
 func inside(p:Vector3,radius:float) -> bool:
     for patch in patches:
         var off:=p-patch.center
-        if absf(off.dot(patch.frame.x))<patch.half.x+radius and absf(off.dot(patch.frame.z))<patch.half.y+radius:return true
+        var along:=off.dot(patch.frame.x)
+        var depth:=off.dot(patch.frame.z)
+        if absf(along)<patch.half.x+radius and absf(depth)<patch.half.y+radius:return true
+        if depth>patch.half.y and depth<patch.shoulder and absf(along-patch.path_x)<patch.path_half+radius:return true
+    return false
+
+## Preserve a diagonal view from the lane on approach. Look along
+## patch X in the direction the truck comes from. Background trees,
+## things already passed and low planting can all stay.
+func in_view(p:Vector3,radius:float) -> bool:
+    for patch in patches:
+        var delta:=p-patch.center
+        if absf(delta.x)>34.+radius or absf(delta.z)>34.+radius:continue
+        var before:=delta.dot(patch.frame.x)*patch.side
+        if before<patch.half.x*.342 or before>25.+radius:continue
+        var depth:=delta.dot(patch.frame.z)
+        if depth>patch.shoulder+radius:continue
+        var reach:=28.+2.*(patch.shoulder-patch.half.y)
+        var alpha:=maxf(.0,(before-patch.half.x)/(reach-patch.half.x))
+        var edge:=lerpf(-patch.half.y*.41,patch.shoulder,alpha)
+        if depth>edge-radius and before<24.+radius:return true
     return false
 
 func install(town) -> void:
@@ -239,10 +289,17 @@ func install(town) -> void:
         var slot:=patches.find(patch)
         var dye:String=DYES[(int(town.job.key)+slot*2)%DYES.size()]
         if town.job.key==0:dye=["74965e","a9946a","769556","b98863","a7b35d"][slot]
-        if patch.title in ["Boatyard","Lily pond"]:
-            dye="648889" if patch.title=="Lily pond" else "af8052"
-            _pool(town,patch)
-        mat.set_shader_parameter("dye",Color(dye))
+        var shop:Workshop
+        if patch.maker:shop=patch.maker.new()
+        match patch.title:
+            "Railway halt","Forest line","Mountain tunnel","Signal box","Goods line","Branch line":shop=Sidings.new()
+            "Seafront balconies","Builders' merchant","Roof yard","Crash corner","Furniture sale":shop=Facades.new()
+        var shade:=Color(dye)
+        if shop:
+            shop.open(town,patch,shade)
+            shade=shop.dye
+            corners.append(shop)
+        mat.set_shader_parameter("dye",shade)
         mat.set_shader_parameter("felt",Handmade.shade("felt"))
         mat.set_shader_parameter("extent",patch.half)
         var slab:=MeshInstance3D.new()
@@ -257,49 +314,35 @@ func install(town) -> void:
         for n in 2:
             for it in patch.rows[n]:_stand(town,patch,it,n)
 
-# The lantern buoys, the skiff and the water lilies sit at their
-# waterlines. Keep the shore equipment on the dry side of the slip.
-func _pool(town,patch:Patch) -> void:
-    var depth:=2.*patch.half.y-1.1
-    var center:=.0
-    if patch.title=="Boatyard":
-        var back:=patch.half.y
-        for it in patch.rows[1]:back=minf(back,float(it.z)-it.depth*.5)
-        depth=patch.half.y-back-.23
-        center=patch.half.y-.44-depth*.5
-    var floor_mesh:=PlaneMesh.new()
-    floor_mesh.size=Vector2(patch.half.x*2.-1.1,depth)
-    floor_mesh.subdivide_depth=ceili(depth)
-    floor_mesh.material=town.valley.sky.stream
-    var pool:=MeshInstance3D.new()
-    pool.mesh=floor_mesh
-    pool.transform=Transform3D(patch.frame,patch.center+patch.frame*Vector3(.0,.058,center))
-    pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    pool.visibility_range_end=150.
-    town.add_child(pool)
-    patch.pool=pool
-
 func _stand(town,patch:Patch,it:Dictionary,row:int) -> void:
     var entry:Dictionary=town.db.assets[it.id]
     var size:=Library.vector(entry.size)
     var middle:=Library.vector(entry.minimum)+size*.5
     middle.y=0.
     var lean:=sin(it.id*2.4)*(.10 if it.turn%2==0 else 0.)
-    var turn:=Basis(Vector3.UP,it.turn*PI*.5+lean).scaled_local(Vector3.ONE*it.size)
+    var turn:=Basis(Vector3.UP,float(it.get("angle",it.turn*PI*.5+lean))).scaled_local(Vector3.ONE*it.size)
     # Flat things lie propped up to be seen, and roofs stand on the ground they hang over.
     var low:=float(entry.minimum[1])
     var lift:float=(-low*it.size if (low>0. or low<-.12) and it.id not in [400,704,720,1218,1220,1266] else 0.)
-    var afloat:=patch.pool!=null and int(it.id) in [961,1248,1249,855,856,858]
+    var afloat:=patch.pool!=null and int(it.id) in [961,1248,855,856,858]
+    if it.has("floor"):lift=it.floor-low*it.size
     if afloat:lift=.048
     var node:Node3D=town._single(it.id,patch.center+patch.frame*(Vector3(it.x,lift+.01,it.z)-turn*middle),patch.frame*turn,118. if row==0 else 96.)
     var seat:=patch.center+patch.frame*Vector3(it.x,0.,it.z)
-    town.ground_shade.oval(seat,patch.frame*turn,Vector2(size.x,size.z)*.71+Vector2.ONE*.28,.91)
-    if node and machines.bind(node,it.id):moving.append(node)
+    if lift+low*it.size<.35:
+        town.ground_shade.oval(seat,patch.frame*turn,Vector2(size.x,size.z)*.71+Vector2.ONE*.28,.91)
+    if node and it.get("attached",false):it.node=node
+    if node and machines.bind(node,it.id):
+        if it.get("driven",false):
+            it.node=node
+            it.machines=machines
+        else:moving.append(node)
     if node and afloat:
-        var roll:=.014 if it.id<900 else .034 if it.id==1249 else .084
+        var roll:=.014 if it.id<900 else .084
         floats.append({"body":node,"rest":node.transform,"phase":it.x*.87,"roll":roll,"surface":patch.pool})
 
 func tick(seconds:float,eye:Vector3) -> void:
+    for shop in corners:shop.tick(seconds,eye)
     for node in moving:
         if eye.distance_squared_to(node.position)<4900.:machines.cycle(node,fposmod(seconds*TURNS,1.))
     for item in floats:

@@ -20,7 +20,7 @@ func rush(d:Drive,style:String,seed0:int) -> int:
 ## Winnings are only safe once they are banked.
 func stakes() -> int:
     var bad:=0
-    var d:=make(board.all[2])
+    var d:=make(board.all[54])
     var t=d.twist
     for i in 4:t.pay(5.,"Test")
     bad+=expect(t.worth()==80 and t.tip==0. and not t.charged,"four tricks multiply the pile and nothing is safe yet")
@@ -48,6 +48,31 @@ func stakes() -> int:
     t.pay(5.,"Test")
     t.arrive()
     bad+=expect(t.tip==73.75 and t.finale==10,"the door pays double")
+    d.again()
+    t.drop("lean")
+    d.grace=.0
+    t.drop("lean")
+    t.drop("lean")
+    bad+=expect(t.left==1 and d.state==Drive.RUNNING,"one jolt cannot take the last two straps")
+    d.grace=.0
+    t.drop("lean")
+    bad+=expect(d.state==Drive.FAILED,"the next jolt can take the last strap")
+    for key:int in [0,54]:
+        var load_job:=make(board.all[key])
+        var fixed:float=load_job.load_state.feel[4]
+        var prior:=fixed
+        for i in 2:
+            load_job.grace=.0
+            load_job.twist.drop("lean")
+            var now:float=load_job.load_state.feel[4]
+            bad+=expect(now>prior if key==0 else now<prior,"losing a tier lowers the centre of mass, a strap loosens the load")
+            prior=now
+        load_job.twist.lap()
+        var after:float=load_job.load_state.feel[4]
+        bad+=expect(is_equal_approx(prior/fixed,after*load_job.twist.level),"next lap keeps the missing cargo")
+        load_job.twist.rush=true
+        load_job.again()
+        bad+=expect(is_equal_approx(load_job.load_state.feel[4],fixed),"full load on retry")
     return bad
 
 func _init() -> void:
