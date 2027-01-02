@@ -203,6 +203,7 @@ func _order_photo(job:Dictionary,index:int,center:Vector2,hue:Color,open:bool,sp
     else:
         coin(Vector2(-34.,76.),14.)
         text_at(str(job.pay)+"+",Vector2(-11.,76.),23,COCOA,.0,89.)
+    if key==1 and can:_cat_pins(player.litter())
     if index==7 and not special:print_tile(Tile.WON,Vector2(89.,-57.),19.)
     if can and job.twist:
         var style:=Vector2(91.,-8.)
@@ -210,6 +211,22 @@ func _order_photo(job:Dictionary,index:int,center:Vector2,hue:Color,open:bool,sp
         job_pin(job.twist,style,20.)
     button_pin(Vector2(79.,-95.),11.,[RED,BLUE,LEAF,GOLD][index%4])
     begin_print()
+
+func _cat_pins(mask:int) -> void:
+    for i in 3:
+        var home_cats:bool=bool(mask & (1<<i))
+        var p:=Vector2(-87.,-30.+i*21.)
+        var fur:Color=Station.Kittens.COAT[i] if home_cats else Color("ae9478")
+        var ears:PackedVector2Array=[p+Vector2(-12.,-11.),p+Vector2(.0,-4.),p+Vector2(12.,-11.),p+Vector2(10.,4.),p+Vector2(-10.,4.)]
+        dot(p,13.,FOAM)
+        poly(ears,fur)
+        dot(p+Vector2(0.,1.),10.,fur)
+        if home_cats:
+            for s:float in [-1.,1.]:
+                dot(p+Vector2(5.*s,.0),2.2,GOLD if i==2 else INK)
+            dot(p+Vector2(.0,3.),2.,FOAM)
+            line(p+Vector2(-6.,9.),p+Vector2(6.,9.),Twists.Milk.CLOTH[i],4.)
+        else:line(p+Vector2(-4.,1.),p+Vector2(4.,1.),FOAM,2.)
 
 func _district_picker(p:Vector2,zone:int) -> void:
     # Give every district its own thumb target and keep both other
@@ -236,6 +253,29 @@ func _tag_line(job:Dictionary) -> String:
     if job.zone==3 and not job.night:icon=4
     return WEATHER_NAMES[icon]
 
+## Two spare slips share the top margin with Back. Either comes to
+## the front with one tap. The other two stay in the same stack.
+func _other_slips(p:Vector2)->void:
+    var n:=0
+    for key:int in host.calls:
+        if key==host.order_id:continue
+        var job:Dictionary=host.board.all[key]
+        var center:=p+Vector2(277.+182.*n,-41.)
+        var tag:="call."+str(key)
+        var lit:=register(tag,Rect2(center-Vector2(88.,45.),Vector2(176.,88.)))
+        var rise:=5. if down==tag else (-6. if lit else .0)
+        turn(center+Vector2(.0,rise),.026 if n else -.027)
+        var slip:=Rect2(-86.,-36.,172.,101.)
+        shadow(slip,6.)
+        board(slip,9.,BUTTER if lit else Color("f0dab3"),INK,3.)
+        var ink:Color=SWATCHES[int(job.zone)]
+        soft(Rect2(-81.,-32.,162.,8.),4.,ink)
+        stamp(job.cargo,Vector2(-53.,7.),Vector2(59.,55.))
+        var word:String=job.title
+        paragraph(word,Vector2(27.,7.),104.,20,TARMAC,.5,.995,false,true)
+        begin_print()
+        n+=1
+
 func _ticket() -> void:
     var job:Dictionary=host.current_order
     var spec:Dictionary=host.spec
@@ -252,6 +292,7 @@ func _ticket() -> void:
     fade(false,.2,.51)
     back("Back",Vector2(p.x+85.,60.))
     round_button("help",Vector2(w-58.,58.),"help","Driving school",35.)
+    _other_slips(p)
     waybill(docket,554.,hue)
     var band:=Rect2(p+Vector2(12.,12.),Vector2(530.,114.))
     soft(band,7.,hue)
@@ -266,7 +307,11 @@ func _ticket() -> void:
     dot(p+Vector2(69.,191.),43.,BISCUIT)
     if key==0:draw_texture_rect(BRIDE,Rect2(p+Vector2(25.,147.),Vector2(88.,88.)),false)
     else:stamp(job.npc,p+Vector2(69.,191.),Vector2(109.,109.))
-    paragraph("“"+job.note+"”",p+Vector2(132.,190.),392.,22,COCOA,0.,1.14,true,true)
+    var message:String=job.note
+    if key==1:
+        var feed:String="Tap Feed" if host.touch() else "Press "+host.key_name("horn")
+        message=message.replace("Honk",feed)
+    paragraph("“"+message+"”",p+Vector2(132.,190.),392.,22,COCOA,0.,1.14,true,true)
     dash(p+Vector2(24.,253.),p+Vector2(530.,253.),CRUST,2.3,8.)
     var head:=p+Vector2(45.,287.)
     dash(head+Vector2(0.,17.),head+Vector2(0.,29.),NUT,2.,3.)

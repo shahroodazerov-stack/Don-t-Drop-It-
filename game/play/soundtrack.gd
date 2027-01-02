@@ -190,6 +190,10 @@ func event(key:String,data) -> void:
     if not bus: return
     var kind:String=d.job.kind
     match key:
+        "saucer":
+            bus.play(&"slosh3",-4.17,1.38)
+            bus.play(preload("res://play/milk.gd").VOICES[data.kitten],-5.)
+            say("Splash and mew",1,.87)
         "greeting":
             bus.spatial(&"cheer",data,-6.)
             say("Crew cheering",2,1.5)

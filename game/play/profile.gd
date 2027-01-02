@@ -109,6 +109,8 @@ func _valid_score(v) -> bool:
     for field in ["stars","runs","stamps"]:
         var count=v.get(field)
         if not count is int or count<0:return false
+    var cats=v.get("litter",0)
+    if not cats is int or cats<0 or cats>7:return false
     if not _number(v.get("time")) or not _number(v.get("best")):return false
     return v.stars in [1,2,3] and v.runs>0 and v.time>0 and v.best>=0
 
@@ -320,6 +322,9 @@ func record_rush(drops: int, tip: int) -> Dictionary:
     rush = {"day":today(),"today":maxi(rush_today(),drops),"best":maxi(rush.best,drops),"tip":maxi(rush.tip,tip)}
     return _settle({"cash":pay,"beaten":beaten},false,false,tip)
 
+func litter() -> int:
+    return int(scores.get(1,{}).get("litter",0))
+
 func medals(key: int) -> int:
     return int(scores.get(key,{}).get("stars",0))
 
@@ -347,16 +352,61 @@ func available(job: Dictionary) -> bool:
     return true
 
 func next_order(id := -1) -> int:
-    var trail := Board.trail()
-    var start := trail.find(id) if id in trail else trail.find(selected)-1
-    for j in range(1,trail.size()+1):
-        var key: int = trail[(start+j)%trail.size()]
-        if medals(key)>0: continue
-        if key>=3000: return key
-        var district := key >> 3
-        if open(district) and (key%8 != 7 or count(district)>=4):
-            return key
-    return selected
+    # A detour keeps the next stop of the main round in reserve.
+    var start:=id+1 if id>=0 and id<56 else (selected if selected<56 else 0)
+    var replay:=selected
+    var low:=Vector2i(4,0)
+    for step in 56:
+        var key:=posmod(start+step,56)
+        var district:=key>>3
+        if not open(district) or (key%8==7 and count(district)<4):continue
+        if not medals(key):return key
+        var score:=Vector2i(medals(key),int(scores[key].get("runs",1)))
+        if key!=id and score<low:
+            low=score
+            replay=key
+    for i in Board.SPECIALS.size():
+        if not medals(3000+i):return 3000+i
+    # Once every ticket has a stamp, go back for a missed star. Break
+    # ties in favour of the orders the player has seen least.
+    return replay
+
+## The top ticket stays a one-press start. Two other jobs stick out
+## behind it. Prefer a new district just opened, then the nearest stop,
+## and a House Special with a different rule and load.
+func other_calls(board:Board,lead:int,previous:int)->Array[int]:
+    var cards:Array[int]=[lead]
+    var avoid:=[board.all[lead].twist]
+    var cargo:=[board.all[lead].cargo]
+    if board.all.has(previous):
+        avoid.append(board.all[previous].twist)
+        cargo.append(board.all[previous].cargo)
+    var first:=int(board.all[lead].zone)
+    var last:=board.all.get(previous,{}) as Dictionary
+    var opened:bool=last and previous>=0 and previous<56 and last.zone<6 and open(last.zone+1) and count(last.zone+1)==0
+    for special in [false,true]:
+        var best:=-1
+        var price:=INF
+        for key:int in Board.trail():
+            if key in cards or key==previous or (key>=3000)!=special:continue
+            var job:Dictionary=board.all[key]
+            if not available(job) or job.twist in avoid or job.cargo in cargo:continue
+            var next:=int(job.zone)
+            var rank:float=medals(key)*100.+mini(48,int(scores.get(key,{}).get("runs",0)))
+            if not special:
+                rank+=4.*abs(next-first)+job.rank*.25
+                if opened and next==last.zone+1:rank-=12.
+            else:
+                # Rotate the call even on days when every special is done.
+                rank+=.13*posmod(key-3000-count()+1,Board.SPECIALS.size())
+            if rank<price:
+                price=rank
+                best=key
+        if best<0:continue
+        cards.append(best)
+        avoid.append(board.all[best].twist)
+        cargo.append(board.all[best].cargo)
+    return cards
 
 ## Never silently replace an owned build if a trial job uses a loaner.
 func purchase(slot: String, id: int) -> bool:
@@ -415,6 +465,7 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     best_chain = maxi(best_chain,int(result.chain))
     scores[key] = {"stars":maxi(before,gold),"time":minf(float(result.time),old.time),
         "tip":maxi(int(old.get("tip",0)),int(result.get("tip",0))),"runs":int(old.runs)+1,"best":maxf(old.best,result.health),"stamps":maxi(old.stamps,result.picked)}
+    if key==1:scores[key].litter=int(old.get("litter",0)) | (int(result.get("litter",0))&7)
     if int(job.reward) and job.reward not in prizes:
         prizes_new.append(int(job.reward))
     for i in BONUS.size():

@@ -32,10 +32,21 @@ func _init() -> void:
         var note := profile.record(trip, {"stars":3,"time":61.24,"distance":423.,"chain":8,"picked":8,"health":98.})
         verify(note.old_time==INF and not note.best,"No prior finish")
         verify(profile.medals(trip.key)==3 and note.cash+note.goal_bonus+note.rank_bonus+prior==profile.coins,trip.title)
-        # The five handmade jobs come straight after the first one.
-        verify(profile.next_order(trip.key) == (3000 if trip.key==0 else (trip.key+1)%56) or trip.key==55,"Next delivery")
+        if trip.key<55:
+            verify(profile.next_order(trip.key)==trip.key+1,"The next delivery follows the story")
+            var slips:=profile.other_calls(board,profile.selected,trip.key)
+            verify(slips.size()==3 and slips.front()==profile.selected,"Three offers after "+trip.title)
+            var drives:={}
+            for key in slips:
+                verify(profile.available(board.all[key]) and key!=trip.key,"Unlocked route")
+                drives[board.all[key].twist]=1
+            verify(drives.size()==3,"Three different jobs")
+            if trip.key%8==3 and trip.zone<6:
+                verify((slips[1]>>3)==trip.zone+1,"Visit the new district now")
         if trip.key==0:
-            for special in board.specials: profile.record(special,{"stars":3,"time":61.24,"distance":423.,"chain":0,"picked":0,"health":98.,"tip":120})
+            for special in board.specials:
+                profile.record(special,{"stars":3,"time":61.24,"distance":423.,"chain":0,"picked":0,"health":98.,"tip":120})
+                verify(profile.selected==1,"A House Special returns to the milk run")
         verify((note.opened != -1) == (trip.key%8 == 3 and trip.zone<6),"New region")
         verify((trip.key==55)==note.ending,"One ending")
     verify(profile.finished and profile.prizes.size()==65 and profile.stars()==168, "All stars")
@@ -44,12 +55,24 @@ func _init() -> void:
     verify(second.old_time==61.24,"Receipt compares to the previous record")
     verify(not second.ending and not second.first and second.best and second.prizes.is_empty(),"Replay")
     verify(profile.scores[55].stars==3 and profile.scores[55].time==39. and profile.scores[55].best==98.,"Best scores")
+    profile.scores[1].erase("litter")
+    verify(profile.litter()==0 and profile._valid_score(profile.scores[1]),"Milk receipts before the cats")
+    var add:={"stars":1,"time":68.,"distance":230.,"chain":1,"picked":1,"health":35.}
+    for earned in [1,1,4,0]:
+        add.litter=earned
+        profile.record(board.orders[1],add)
+    verify(profile.litter()==5 and profile.medals(1)==3,"Old stars and two cats across four trips")
+    var bad_receipt:Dictionary=profile.scores[1].duplicate()
+    for bad in [-1,8,"0",null]:
+        bad_receipt.litter=bad
+        verify(not profile._valid_score(bad_receipt),"Invalid milk receipt")
     var temp := "user://qa_profile_%s.cfg" % OS.get_process_id()
     profile.path = temp
     verify(profile.save(),"First save")
     for i in 2:
         var another := Profile.new(garage,temp)
         another.read()
+        verify(another.litter()==5,"Pip and Mittens came home")
         verify(another.owned==profile.owned and another.prizes==profile.prizes,"Stored items")
         verify(another.scores==profile.scores and another.build==profile.build,"Stored progress")
         if i==0:

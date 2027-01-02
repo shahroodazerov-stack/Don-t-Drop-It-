@@ -118,6 +118,8 @@ var tries := 0
 var leaps: Array[float] = []
 var next_leap := 0
 var leap := {}
+const Milk:=preload("res://play/milk.gd")
+var milk:Milk
 var hay: Array[Dictionary] = []
 var wide_fuse := false
 var goose := -INF
@@ -212,6 +214,9 @@ func _init(drive) -> void:
                 hay.append({"s":a,"x":x,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
+    if d.job.key==1:
+        milk=Milk.new()
+        milk.install(hay)
     if kind=="fuse" and not wide_fuse:
         # The spray stays on the radiator through a tunnel or bridge.
         # Remember the dry run to the next pool, or the finishing line.
@@ -359,6 +364,7 @@ func reset() -> void:
 ## Everything that was taken or hit is back on the road.
 func _restock() -> void:
     spray=27.
+    if milk:milk.reset()
     for bale in hay:bale.hit=false
     for pad in pads:pad.hit=false
     brushed.clear()
@@ -847,6 +853,7 @@ func hole_reach() -> float:
 func _glass() -> void:
     var hole:=_reached(hole_reach())
     if not hole:return
+    if milk and milk.splash(self,hole):return
     if not hole.on:
         pay(2.,"Dodged")
         return
@@ -881,6 +888,10 @@ func _ice(dt:float) -> void:
 
 func result() -> Dictionary:
     var score:={"stars":clampi(left,1,FULL),"tip":roundi(tip),"finale":finale,"line":words(d.job,"said")[clampi(left,1,FULL)]}
+    if milk:
+        score.kittens=milk.count
+        score.litter=milk.mask()
+        if milk.count:score.line=milk.answer()
     if errand:score.errand={"good":errand.good,"bad":errand.bad,"exact":errand.exact,"total":errand.due if errand.due else errand.stops.size()}
     if kind=="premiere":
         score.errand.total=errand.race.cars.size()

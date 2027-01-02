@@ -122,12 +122,60 @@ func _drawer(p:Vector2,tag:String,glyph:String,label:String) -> void:
     symbol(glyph,p-Vector2(0.,15.),24.,ink,face)
     text_at(label,p+Vector2(0.,26.),25,ink,.5,94.)
 
+func nearest_cat()->int:
+    var pets:Station.Kittens=host.barn.cats
+    if via_keys:
+        for i in range(1,4):
+            var n:=posmod(pets.last+i,3)
+            if n in pets.cats:return n
+    var nearest:=-1
+    var distance:=INF
+    for n:int in pets.feet:
+        var p:=to_page(host.barn.camera.unproject_position(pets.feet[n].position+Vector3.UP*.47))
+        var d2:=point.distance_squared_to(p)
+        if d2<distance:
+            nearest=n
+            distance=d2
+    return nearest
+
+func _pet_the_cat() -> void:
+    var room:Station=host.barn
+    var pets:=room.cats
+    if not pets or not pets.visible or room.arrival<.3:return
+    var span:=Rect2()
+    for foot:MeshInstance3D in pets.feet.values():
+        var pos:=to_page(room.camera.unproject_position(foot.position+Vector3.UP*.461))
+        var target:=Rect2(pos-Vector2(64.,70.),Vector2(128.,140.))
+        span=span.merge(target) if span.has_area() else target
+    var edge:=Vector2(511.,buttons.cab.end.y+3. if buttons.has("cab") else cy)
+    var limit:=Vector2(w-454.,h-6.)
+    if limit.y-edge.y<MIN_TARGET:return
+    span.size=span.size.min(limit-edge)
+    span.position=span.position.clamp(edge,limit-span.size)
+    var show_name:=register("cats",span)
+    var pet:=pets.last if pets.since<1.18 else (nearest_cat() if show_name else -1)
+    if pet<0:return
+    var center:=to_page(room.camera.unproject_position(pets.feet[pet].position+Vector3.UP*1.143))
+    var heart:=pets.last==pet and pets.since<1.18
+    if heart:center.y-=sin(PI*pets.since/1.18)*37.
+    var label:String=Station.Kittens.Milk.NAMES[pet]
+    var width:=48.+label.length()*14.
+    pill(center,Vector2(width,43.),15.,TARMAC)
+    text_at(label,center,27,IVORY,.5,width-12.)
+    if heart:
+        var size:=1.+.21*sin(pets.since*13.)*exp(-pets.since*2.)
+        var at:=center-Vector2(.0,37.)
+        var ink:=Color("ef4550")
+        for s:float in [-1.,1.]:dot(at+Vector2(8.*s,-4.)*size,10.*size,ink)
+        poly(PackedVector2Array([at+Vector2(-16.3,1.)*size,at+Vector2(16.3,1.)*size,at+Vector2(.0,17.)*size]),ink)
+
 func _garage() -> void:
     if not is_instance_valid(host.barn):return
     var player:Profile=host.profile
     fade(true,.17,.32)
     fade(false,.26,.38)
     _garage_truck()
+    _pet_the_cat()
     _garage_pin("shop","Workshop","work","work",Vector2(0.,-63.))
     _garage_pin("jobs","Job board","mail","board",Vector2(-33.,-23.))
     _garage_pin("go","Drive now","play","road",Vector2(-21.,-45.))

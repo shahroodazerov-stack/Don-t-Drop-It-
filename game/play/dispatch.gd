@@ -22,7 +22,7 @@ const PRIZES := [
 ## The last column selects a distinct set of road encounters.
 const PINNED := [
     [210,1,1271,1075,1,"Something blue","Grandma made our toppers. Keep the two of us upright until the first dance!","vows"],
-    [263,1,1272,1085,1,"The milk round","The lids on those churns are just resting on top. And nobody has mended this road since spring.","dairy"],
+    [263,1,1272,1085,1,"The milk round","Honk, then hit a blue cone to feed Pip, Dot or Mittens. They’ll follow you home.","dairy"],
     [267,1,511,1087,1,"A peck of trouble","Look for my nieces with the big baskets. An apple apiece ought to keep them happy till noon.","orchard"],
     [268,8,1273,1086,2,"Against the grain","Take my tractor and the hay wagon. Do not tell the goose what is in the sacks.","grain"],
     [273,20,505,1093,2,"Brick by brick","I’m three bricks short of a chimney. Stop at the green awnings. They’ve put a few aside.","forks"],
@@ -93,9 +93,10 @@ const SPECIALS := [
     [337,6,1304,1104,4,"Melting point","One ice swan, one desert, one cloud. Keep the first under the third.","melting","ice"]
 ]
 const SPECIAL_PAGE := 7
-## The order a new courier meets the jobs: the cake, the specials, then the career.
+## The story runs from the wedding to the launch. A House Special is
+## always available as a detour when a new order comes in.
 static func trail() -> Array:
-    return [0]+range(3000,3000+SPECIALS.size())+range(1,56)
+    return range(56)+range(3000,3000+SPECIALS.size())
 ## Board page of an order.
 static func page(id: int) -> int:
     return SPECIAL_PAGE if id>=3000 else clampi(id>>3,0,6)

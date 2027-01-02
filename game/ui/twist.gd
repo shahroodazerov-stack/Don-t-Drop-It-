@@ -79,6 +79,8 @@ func delivery_notice(what:String,details) -> void:
         "saved","catch","leap":signal_time=.0
         "served":
             signal_time=.0
+        "saucer":
+            signal_time=.0
         "passed":
             if _rules().kind=="relay":say("Cart left empty",RUST,1.25)
             elif _rules().kind in Duties.CALLS:say("Missed one",RUST,1.25)
@@ -529,6 +531,9 @@ func _lane_arrow(t:Rules) -> String:
                 if absf(off)<d.axles.z+Rules.POOL_RADIUS:return ""
             elif t.melt<.5 or absf(off)<1.2:return ""
         "glass":
+            if t.milk and t.milk.next(t):
+                if not t.milk.loaded(t) or absf(off)<.71:return ""
+                return "right" if off>.0 else "back"
             if d.v<=Rules.GLASS_SPEED or d.airborne:return ""
             var clearance:=d.width*.5+t.hole_reach()
             if absf(off)>clearance+.12:return ""
@@ -605,6 +610,19 @@ func _nudge(d:Drive,t:Rules) -> void:
         words="Brake for the gate" if d.v>1.5 else "Gate opens in %d s"%ceili(d.hint.wait)
         if t.kind=="piano":words="Gate ahead"
         icon="clock" if d.v<1.5 else "down"
+    elif t.milk and t.milk.next(t):
+        var stop:=t.milk.next(t)
+        tone=SEA
+        icon="sound"
+        if t.milk.loaded(t):
+            icon=_lane_arrow(t)
+            if not icon:icon="check"
+            words="Hit the blue cone"
+            tone=PINE
+        elif t.milk.ready(t,stop):
+            words="Tap Feed, then bump" if touch else "%s then bump"%host.key_name("horn")
+        else:
+            words="Dodge or feed "+Rules.Milk.NAMES[stop.kitten]
     elif instruction or t.boost>.0:return
     elif not t.leap.is_empty():
         icon=_fish_arrow(t)
@@ -696,7 +714,7 @@ func layout_pedals() -> void:
     drive_buttons["gas"]=Rect2(w-156.,h-230.,130.,194.)
     if t.kind!="piano":drive_buttons["brake"]=Rect2(w-297.,h-184.,126.,148.)
     var rattling:bool=t.d.job.kind=="haunt" and t.d.load_state.shiver>.0
-    if t.kind=="eggs" or rattling or t.errand and t.errand.in_use() or _can_greet(t):
+    if t.kind=="eggs" or rattling or t.errand and t.errand.in_use() or t.milk and t.milk.next(t) or _can_greet(t):
         drive_buttons["horn"]=Rect2(w-297.,h-309.,126.,108.)
     else:drive_buttons.erase("horn")
     if t.charged and t.boost<=.0 and not t.wanted:
@@ -788,6 +806,10 @@ func _pads(t:Rules) -> void:
         var lit:bool=t.errand.cue() and (host.profile.prefs.guide or t.kind in ["band","kettle"])
         _pedal("horn",RUST if butter else (INK if cooling else SEA),
             "clock" if cooling else "sound","Double" if butter else label,lit)
+    elif t.milk and t.milk.next(t):
+        var fed:=t.milk.loaded(t)
+        var open:=t.milk.ready(t,t.milk.next(t))
+        _pedal("horn",PINE if fed else (SEA if open else INK),"check" if fed else "sound","Bump" if fed else "Feed",open and not fed)
     elif drive_buttons.has("horn"):
         var haunted:bool=d.job.kind=="haunt"
         _pedal("horn",SEA,"sound","Honk" if haunted else "Say hi",haunted and assist)

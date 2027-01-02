@@ -77,6 +77,8 @@ var tune:=.0
 var arrival:=.0
 const Swallow:=preload("res://play/swallow.gd")
 var nell:Swallow
+const Kittens:=preload("res://play/kittens.gd")
+var cats:Kittens
 var old_podium:=-1
 var snap:=true
 var lights:=[]
@@ -240,6 +242,12 @@ func goto(place:int,immediate:=false) -> void:
         hero.turn=Vector2.ZERO
         chore_left=.0
     mode=place
+    if mode==HOME and profile.litter():
+        if not cats:
+            cats=Kittens.new()
+            add_child(cats)
+        cats.welcome(db,profile.litter())
+    if cats:cats.visible=mode==HOME
     if mode==TITLE:
         _doors(1.)
     elif not yard:
@@ -414,6 +422,9 @@ func _pose() -> void:
             eye=Vector3(.93+pulse*2.43,2.982+.51*huge+pulse,7.875+addback)
             target=Vector3(-.44+pulse,1.455+.22*huge,-.713)
             aperture=43.86+huge*3.2
+            if cats and mode==HOME:
+                target.y-=.355
+                eye.z+=.782
     aperture=_field(aperture,aspect)
 
     if mode==HOME and profile.medals(0)>0:_home_fit(aspect)
@@ -467,6 +478,7 @@ func tick(dt:float) -> void:
     service.tick(dt,camera,dragging,profile.prefs.shake,_desired()==.0)
     snap=false
     _work(dt)
+    if cats and cats.visible:cats.show_cats(self,dt)
     footfall.visible=hero.visible
     if hero.visible:footfall.position=hero.position+Vector3.UP*.013
     if day-last_tick>.035:

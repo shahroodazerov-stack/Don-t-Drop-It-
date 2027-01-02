@@ -246,6 +246,19 @@ func rewards() -> void:
     expect(game.profile.coins==earned,"trophies and photos do not pay twice")
     tap("next")
     expect(game.view=="ticket" and game.order_id==game.profile.selected,"advance to the next job")
+    if not expect(game.order_id==1 and game.calls==[1,2,3000],"First three calls after the wedding"):return
+    await draw()
+    sheet()
+    tap("call.3000")
+    await draw()
+    expect(game.order_id==3000 and game.profile.selected==1,"Keep the milk run while looking at a special")
+    expect(game.barn.vehicle.id==303 and game.route.job.key==3000,"Match the new load and road")
+    tap("call.2")
+    await draw()
+    expect(game.order_id==2 and game.barn.vehicle.id==267,"Apple order")
+    game.navigate_book(-1)
+    await draw()
+    expect(game.order_id==1 and game.ui.focus_default()=="drive","Back to the milk run")
 
 ## Teach a lane switch before the driver needs it. A bale attracts
 ## the truck while a hole on the same side must send it away.
@@ -347,6 +360,7 @@ func dispatch(delivered:bool) -> void:
         tap("daily")
         await draw()
         expect(game.view=="ticket" and game.order_id==game.profile.daily_order(),"today’s job on the ticket")
+        expect(game.calls.is_empty(),"No spare slips over the daily order")
         tap("back")
         await draw()
         expect(game.view=="garage" and game.order_id==selected,"keep next career job after preview")

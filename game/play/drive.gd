@@ -190,6 +190,7 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     grace = maxf(.0,grace-dt)
     world.advance(dt,s,v)
     wind = world.crosswind(s,time)
+    if twist and twist.milk:twist.milk.input(twist,horn)
     if twist and twist.errand:
         twist.errand.input(horn)
         wind+=twist.errand.wind()

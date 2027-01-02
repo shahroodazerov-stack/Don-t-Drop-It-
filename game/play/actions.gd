@@ -271,6 +271,9 @@ func flip(tag:String,delta:int) -> void:
 
 func navigate_book(delta:int) -> void:
     if view=="freight" and choosing_drive:return
+    if view=="ticket" and calls.size()>1:
+        turn_ticket(calls[posmod(calls.find(order_id)+delta,calls.size())])
+        return
     var pages:={"jobs":"zone","help":"lesson","shelf":"page","collection":"page","freight":"page",
         "studio":"exhibit","shop":"tools","fleet":"tools","settings":"tab","credits":"song","licenses":"license",
         "album":"album_page","print":"postcard","wildlife":"wild_page","photo":"focus_subject"}
@@ -319,6 +322,7 @@ func command(tag:String) -> void:
             jobs()
         "go","ticket":activate_order(order_id,"garage",tag=="go")
         "job":activate_order(id,view)
+        "call":turn_ticket(id)
         "rush":start_rush()
         "daily":activate_order(Profile.daily_order(),"garage")
         "region":change_district(id)
@@ -342,6 +346,13 @@ func command(tag:String) -> void:
             _show_ticket()
         "drive":start_route()
         "modify","shop":bench()
+        "cats":
+            if view!="garage" or not barn.cats or not barn.cats.visible:return
+            var n:int=ui.nearest_cat()
+            if n<0 or barn.cats.wag[n]>.76:return
+            barn.cats.scratch(n)
+            mix.play(Room.Kittens.Milk.VOICES[n],-5.)
+            mix.play(&"purr",-10.,[1.,1.12,.963][n])
         "fleet","cab":bench(true)
         "part":bench(false,value)
         "preview":preview(id)
@@ -510,5 +521,5 @@ func command(tag:String) -> void:
             if last==55:credits(true)
             elif last>=1000 and last<3000 and ticket_from!="garage":
                 catalogue("freight",ticket_from=="freight")
-            else:activate_order(profile.selected,"jobs")
+            else:activate_order(profile.selected,"jobs",false,last)
         _:push_warning("Unhandled menu action "+tag)

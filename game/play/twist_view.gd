@@ -21,6 +21,8 @@ const Garland:=preload("res://play/garland.gd")
 var strings:Array[Garland]=[]
 const Market:=preload("res://play/market.gd")
 var markets:Array[Market]=[]
+const Saucers:=preload("res://play/saucers.gd")
+var saucers:Saucers
 const Chute:=preload("res://play/chutes.gd")
 var carts:Array[Chute]=[]
 const Floe:=preload("res://play/floe.gd")
@@ -198,6 +200,10 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 water.transform=d.route.frame(pool.s,pool.x).scaled_local(Vector3(1.,.14,1.2))
                 bales.append(water)
         "glass":
+            if t.milk and not t.rush:
+                saucers=Saucers.new()
+                add_child(saucers)
+                saucers.install(d,rig,wildlife,earth)
             for hole in t.hay:
                 var pit:=_disc(.6,Color("2b211d"),.02)
                 var rim:=_ring(.74,.2,Color("8a6a4e"))
@@ -206,6 +212,9 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
                 rim.scale=Vector3(1.,.45,1.)
                 pit.transform=d.route.frame(hole.s,hole.x).translated_local(Vector3.UP*.02).scaled_local(Vector3(1.,1.,1.25))
                 bales.append(pit)
+                if saucers and hole.has("kitten"):
+                    cones.append(null)
+                    continue
                 var cone:=_cone()
                 cone.transform=d.route.frame(hole.s+.5,hole.x).rotated_local(Vector3.UP,hole.s)
                 cones.append(cone)
@@ -684,7 +693,8 @@ func event(key:String,data) -> void:
         "pothole":
             _sound(&"thump",-2.,.8)
             _crumbs(d.route.frame(data.s,data.x).origin+Vector3.UP*.2,Vector3.UP,12,Color("7a6250"))
-            _throw(cones[t.hay.find(data)],d.frame.basis*Vector3(signf(data.x-d.x)*3.2,6.,2.),Vector3(5.,2.,7.),"couple")
+            var cone:=cones[t.hay.find(data)]
+            if cone:_throw(cone,d.frame.basis*Vector3(signf(data.x-d.x)*3.2,6.,2.),Vector3(5.,2.,7.),"couple")
         "hay":
             _sound(&"flop",-5.,.8)
             _sound(&"thump",-6.)
@@ -767,9 +777,13 @@ func _lose(gone:int) -> void:
                     rng.randf_range(.4,.8),Color("6b5b5a").lightened(rng.randf()*.3),0,1.4,-.5,-99.)
             if gone>=Twist.FULL:_tip(out+Vector3.UP*.6)
         "glass":
-            _sound(&"snap",-2.,1.5)
-            _sound(&"ping%d"%(gone+1),-4.,1.5)
-            _crumbs(_tank(),Vector3.UP,18,Color("cfeef5"))
+            if t.milk:
+                _sound(&"slosh%d"%(gone+1),-2.,1.3)
+                _crumbs(_tank(),Vector3.UP,26,Color("fffee7"))
+            else:
+                _sound(&"snap",-2.,1.5)
+                _sound(&"ping%d"%(gone+1),-4.,1.5)
+                _crumbs(_tank(),Vector3.UP,18,Color("cfeef5"))
             if gone>=Twist.FULL:
                 _sound(&"smash",-1.,1.2)
                 _tip(out)
@@ -988,6 +1002,7 @@ func draw(dt:float,driving:bool) -> void:
     for hole in floes:hole.tick(d,rig,effects,mixer,clock,dt if driving else .0)
     for cart in carts:cart.tick(d,rig,effects,mixer,clock)
     for market in markets:market.tick(d,rig,effects,mixer,dt,clock)
+    if saucers:saucers.update(d,dt)
     for post in crossings:post.tick(d,clock)
     for sock in socks:sock.tick(d,clock)
     for lights in strings:lights.tick(d,clock)

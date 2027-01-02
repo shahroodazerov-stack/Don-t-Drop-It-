@@ -120,6 +120,11 @@ func aim(camera: Lens, stop: Dock, d: Drive, rig: Rig, progress: float, time: fl
             var whole := party if stop.site_id in ALCOVE else bounds.merge(party)
             bounds = AABB(bounds.position.lerp(whole.position,results),bounds.size.lerp(whole.size,results))
             target = target.lerp(bounds.get_center(),results)
+        if d.twist and d.twist.milk and d.twist.milk.count>0:
+            # Include the riders. Keep the rightmost pair of ears below
+            # the race envelope, even on a narrow screen.
+            target.y+=.381*results
+            offset=lerpf(offset,.314,results)
         if stop.reception:
             var together:=smoothstep(.69,1.,t)
             target=target.lerp(stop.reception.portrait(together),together)

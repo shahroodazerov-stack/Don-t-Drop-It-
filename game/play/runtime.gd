@@ -57,6 +57,7 @@ var load_ratio:=.0
 var route_pack:JavaScriptObject
 var packing_start:=.0
 var ticket_from:="garage"
+var calls:Array[int]=[]
 var bench_from:="garage"
 var stack:=[]
 var zone:=0
@@ -391,7 +392,12 @@ func jobs() -> void:
     screen("jobs","job."+str(key))
     mix.varied(&"page",-8.)
 
-func activate_order(id:int,source:="garage",direct:=false) -> void:
+func turn_ticket(id:int)->void:
+    if view!="ticket" or id not in calls or id==order_id:return
+    if not profile.available(board.all[id]):return
+    _select_ticket(board.all[id],ticket_from,false)
+
+func activate_order(id:int,source:="garage",direct:=false,after:=-1) -> void:
     if not board.all.has(id):return
     var job:Dictionary=board.all[id]
     if not profile.available(job):
@@ -400,12 +406,19 @@ func activate_order(id:int,source:="garage",direct:=false) -> void:
         deny("Complete %d more in %s"%[4-count,what])
         return
     if not direct and not _new_home():return
+    calls.clear()
+    if not direct and profile.medals(0)>0 and (after>=0 or source=="garage") and (id<56 or id>=3000):
+        calls=profile.other_calls(board,id,after)
+    _select_ticket(job,source,direct)
+
+func _select_ticket(job:Dictionary,source:String,direct:bool)->void:
+    var id:=int(job.key)
     ticket_from=source
     rush=false
     order_id=id
     zone=Board.page(id) if id<56 or id>=3000 else int(job.zone)
     current_order=job
-    if id<56 or id>=3000:
+    if id<56 or (id>=3000 and profile.count()==56):
         profile.selected=id
         profile.save()
     loan=source=="wildlife"

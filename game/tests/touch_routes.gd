@@ -29,7 +29,9 @@ func pedal(driver:Driver) -> String:
     var buttons:=game.ui.drive_buttons
     var d:=game.journey.d
     if buttons.has("horn"):
-        if d.twist.errand and d.twist.errand.in_use():
+        if d.twist.milk and d.twist.milk.next(d.twist):
+            if driver.horn:return "horn"
+        elif d.twist.errand and d.twist.errand.in_use():
             if driver.horn:return "horn"
         elif d.twist.kind!="eggs" or (driver.horn and d.twist.honk_wait<=0.):return "horn"
     if driver.fire and buttons.has("brace"):return "brace"

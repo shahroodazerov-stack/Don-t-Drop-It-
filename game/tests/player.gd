@@ -9,6 +9,7 @@ var gas:=0.
 var brake:=0.
 var steer:=0.
 var horn:=false
+var feed:=false
 var fire:=false
 var calm:=false
 var target:=-1
@@ -54,6 +55,10 @@ func read(d,dt:float) -> void:
         "fuse","glass":
             for spot in t.hay:
                 if spot.hit or spot.s-d.s-d.nose>24.:continue
+                if feed and spot.has("kitten"):
+                    aim=spot.x
+                    horn=t.spot_gap(spot)<maxf(3.1,d.v*(.5 if sharp else .39))
+                    break
                 aim=spot.x if t.kind=="fuse" else (0. if absf(spot.x)>d.width*.5+.5 else clampf(spot.x-signf(spot.x)*(d.width*.5+.5),-1.9,1.9))
                 break
         "piano":
