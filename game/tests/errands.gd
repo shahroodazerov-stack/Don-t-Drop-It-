@@ -65,6 +65,8 @@ func survey()->void:
             jobs[k]=jobs.get(k,0)+1
             busiest=maxi(busiest,jobs[k])
             check(k in Work.TRAYS,"searchable freight "+str(job.key))
+            if job.key in [1360,1362,1367]:
+                check(k=="strap" and job.kind=="haunt","rattling cargo "+str(job.key))
         if k not in Work.TEXT:continue
         var d:=make(job)
         var q:Duties=d.twist.errand

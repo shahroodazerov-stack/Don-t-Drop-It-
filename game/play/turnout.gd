@@ -72,6 +72,9 @@ func plan(r:Course,waters:Array[Dictionary]) ->void:
     var size:=Library.vector(r.db.assets[pick].size)
     var want:=.58 if key%2 else .34
     if key==0:want=.79
+    # The greeting and Feed share the same thumb. Put the milk crew
+    # between Dot and Mittens, well clear of both feeding windows.
+    if key==1:want=.71
     var cost:=INF
     var across:=maxf(3.32*r.span,3.5)
     half=maxf(3.42,size.x*.5+2.42)

@@ -215,6 +215,10 @@ func roadside() -> void:
     var j:=game.journey
     var site:=j.earth.turnout
     if not expect(site.ready and site.allowed,"job 1 crew on duty"):return
+    for pit:Dictionary in j.d.twist.hay:
+        if not pit.has("kitten"):continue
+        var pass_at:float=pit.s-j.d.nose
+        expect(pass_at<site.station-site.EARLY-1. or pass_at-27.>site.station+site.LATE+1.,"room for the greeting between kittens")
     var pads:=game.ui.drive_buttons
     expect(not pads.has("horn"),"no extra button at departure")
     j.d.s=site.station-12.
