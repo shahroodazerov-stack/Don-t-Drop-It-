@@ -259,6 +259,10 @@ func _stamp(id:int,t:Transform3D,far_at:=108.,block:=0.,featured:=false) -> void
     if t.origin.y< -40.: return
     if block>0.: used(t.origin,block)
     if id>=730 and id<800 and valley.submerged(t.origin):return
+    if id>=800 and id<=839:
+        var half:=Library.vector(db.assets[id].size)*.5
+        var center:=t*(Library.vector(db.assets[id].minimum)+half)
+        if valley.corners.overlaps(center,t.basis,half):return
     if not featured and (id>=730 and id<760 or id in [840,843]):
         var crown:=float(db.assets[id].size[0])*.384*t.basis.x.length()
         if valley.corners.in_view(t.origin,crown):return
@@ -404,6 +408,7 @@ func building_gap(center:Vector3,dir:Basis,half:Vector3)->float:
 
 ## Whether a rectangle is clear of the road by some margin and of everything placed so far.
 func fits(center:Vector3,dir:Basis,half:Vector3,margin:float) -> bool:
+    if valley.corners.overlaps(center,dir,half):return false
     if _taken(center,minf(half.x,half.z)) or overhead.corridor(center,maxf(half.x,half.z)): return false
     for u:float in [-1.,1.]:
         for v:float in [-1.,1.]:
@@ -459,6 +464,7 @@ func _raise(id:int,center:Vector3,dir:Basis,size:float,most:float) -> bool:
     var extent := Library.vector(db.assets[id].size)
     var half:=extent*size*.5
     if valley.corners.in_view(center,minf(half.z,half.x)*.523):return false
+    if valley.corners.overlaps(center,dir,half):return false
     var offset:=(Library.vector(db.assets[id].minimum)+.5*extent)*size
     offset.y=.0
     var gap := .0
@@ -1018,8 +1024,24 @@ func _peaks() -> void:
         if valley.from_path(p)<29. or p.y< -31. or overhead.corridor(p,13.): continue
         var scale_value := rng.randf_range(.43,.92)
         var basis := Basis(Vector3.UP,rng.randf()*TAU).scaled_local(Vector3(1.25,rng.randf_range(.72,1.28),1.33)*scale_value)
-        var sink := float(db.assets[id].size[1])*.432
-        _stamp(id,Transform3D(basis,p-Vector3.UP*sink*scale_value),208.)
+        # Keep the skyline behind the workshops. Move an obstructing
+        # peak away from the camera along the grade it came from.
+        var half:=Library.vector(db.assets[id].size)*.5
+        var offset:=Library.vector(db.assets[id].minimum)+half
+        var dir:=r.at(s,side)-r.at(s)
+        dir.y=0.
+        dir=dir.normalized()
+        for attempt in 6:
+            var rise:=Vector3.UP*half.y*.864*scale_value
+            var mark:=Transform3D(basis,p-rise)
+            var center:=mark*offset
+            if not valley.corners.overlaps(center,basis,half,1.1) and building_gap(center,basis.orthonormalized(),half*basis.get_scale())>2.:
+                _stamp(id,mark,208.)
+                break
+            p+=dir*3.892
+            var base:=valley.elevation(p)
+            if base< -35.:break
+            p.y=clampf(base,p.y-3.5,p.y+1.73)
 
 func _scatter() -> void:
     # Each chunk owns a small local AABB and a LOD distance. Sharing a single

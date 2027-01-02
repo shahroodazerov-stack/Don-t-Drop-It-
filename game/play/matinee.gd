@@ -128,9 +128,11 @@ func _bird()->void:
     d.rod(head+X*.175,head+X*.603-Y*.014,.119,PEACH,5,.043)
     d.oval(head+Z*.051,Vector3(.147,.178,.032),SWEET)
     d.bulb(head+Vector3(.056,-.019,.084),.089,BLACK)
-    for k in 2:
-        var tilt:=k*.61-.237
-        d.rod(head,head+Y.rotated(Z,tilt)*.432,.046,BLACK)
+    # Same bandanna and ten-gallon hat as the bird on the backlot.
+    var brim:=head+Y*.209+Z*.112
+    d.oval(brim,Vector3(.483,.068,.047),PEACH,11,5,Basis(Z,-.071))
+    d.rod(brim,brim+Y*.313,.232,PEACH,9,.171)
+    d.rod(brim+Y*.029,brim+Y*.111,.243,Tin.RED,10,.223)
     d.rod(O,Vector3(-.322,.266,.023),.08,Tin.RED)
     d.rod(O,Vector3(-.271,.101,.043),.061,RUST)
     neck=d.fit(runner,"Scarf",Vector3(.293,.083,.051))

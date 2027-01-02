@@ -6,7 +6,15 @@ const PLANS:=[
     preload("res://play/farmhands.gd"),preload("res://play/gardens.gd"),
     preload("res://play/fair_day.gd"),preload("res://play/pine_lodge.gd"),
     preload("res://play/pine_works.gd"),preload("res://play/tidepools.gd"),
-    preload("res://play/quays.gd"),preload("res://play/slipways.gd")
+    preload("res://play/quays.gd"),preload("res://play/slipways.gd"),
+    preload("res://play/ski_club.gd"),preload("res://play/patrol.gd"),
+    preload("res://play/tinker.gd"),preload("res://play/backlot.gd"),
+    preload("res://play/prospect.gd"),preload("res://play/reclaim.gd"),
+    preload("res://play/noon.gd"),preload("res://play/street_band.gd"),
+    preload("res://play/hurrah.gd"),preload("res://play/moon_school.gd"),
+    preload("res://play/saucer.gd"),preload("res://play/rainmaker.gd"),
+    preload("res://play/spare_parts.gd"),preload("res://play/weigh_house.gd"),
+    preload("res://play/stopping_distance.gd")
 ]
 const Workshop:=preload("res://play/workshop.gd")
 const Sidings:=preload("res://play/sidings.gd")
@@ -160,6 +168,9 @@ func plan(r:Course,waters:Array[Dictionary],turnout) -> void:
     var key:=int(r.job.key)
     var list:Array=SETS[zone]
     var start:=key%8 if key<56 else key*5+int(r.job.cargo)
+    if key==36:
+        # See the ostrich on the ranch before the cartoon at Sundown.
+        start=3
     if key==0:
         # The first bend runs between the nursery and its flower stall.
         # Party music and a picnic under the flags lead up to the reception.
@@ -260,6 +271,35 @@ func inside(p:Vector3,radius:float) -> bool:
         var depth:=off.dot(patch.frame.z)
         if absf(along)<patch.half.x+radius and absf(depth)<patch.half.y+radius:return true
         if depth>patch.half.y and depth<patch.shoulder and absf(along-patch.path_x)<patch.path_half+radius:return true
+    return false
+
+## Project the solid onto the ground. A sloping crag can extend far
+## outside its base. Check the normal to each projected edge as well as
+## the two site axes, so broad oblique roofs may still pass a corner.
+func overlaps(center:Vector3,frame:Basis,half:Vector3,margin:=.08) -> bool:
+    var u:=frame.x*half.x
+    var v:=frame.y*half.y
+    var w:=frame.z*half.z
+    var width:=absf(u.x)+absf(v.x)+absf(w.x)
+    var depth:=absf(u.z)+absf(v.z)+absf(w.z)
+    for patch in patches:
+        var diff:=center-patch.center
+        var a:=patch.half.x+margin
+        var b:=patch.half.y+margin
+        if absf(diff.x)>width+a+b or absf(diff.z)>depth+a+b:continue
+        var x:=patch.frame.x
+        var z:=patch.frame.z
+        if absf(diff.dot(x))>a+absf(u.dot(x))+absf(v.dot(x))+absf(w.dot(x)):continue
+        if absf(diff.dot(z))>b+absf(u.dot(z))+absf(v.dot(z))+absf(w.dot(z)):continue
+        var apart:=false
+        for edge:Vector3 in [u,w,v]:
+            var axis:=Vector3(-edge.z,.0,edge.x)
+            if axis.length_squared()<.0000001:continue
+            var reach:=absf(u.dot(axis))+absf(v.dot(axis))+absf(w.dot(axis))
+            if absf(diff.dot(axis))>reach+a*absf(axis.dot(x))+b*absf(axis.dot(z)):
+                apart=true
+                break
+        if not apart:return true
     return false
 
 ## Preserve a diagonal view from the lane on approach. Look along
