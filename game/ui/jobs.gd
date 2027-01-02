@@ -16,6 +16,18 @@ const ADDRESSES:={
     1490:"Crane Yard",1491:"Ice Studio",1492:"Salvage Yard",1495:"Recovery Yard"}
 var preview_focus:=Vector2.ZERO
 
+## The dial rounds to the nearest whole number. Aim one tick inside
+## the safe range so the top of the displayed band is still safe.
+func _pothole_speed()->String:
+    var mph:bool=host.profile.prefs.unit==1
+    var target:=floori(Twists.GLASS_SPEED*(2.23694 if mph else 3.6)-.5)
+    return "%d %s"%[target,"mph" if mph else "km/h"]
+
+func _driving_tip(job:Dictionary)->String:
+    if job.twist=="glass" and job.kind!="haunt":
+        return "Dodge potholes or slow to "+_pothole_speed()
+    return Twists.words(job,"how")
+
 func _address(id:int) -> String:
     if ADDRESSES.has(id):return ADDRESSES[id]
     return host.board.label(id)
@@ -267,7 +279,7 @@ func _ticket() -> void:
     badge(post+Vector2(gap-9.,0.),_tag_line(job),"",181.,hue,IVORY,24)
     if handmade:
         text_at(Twists.words(job,"goal"),center+Vector2(0.,460.),34,TARMAC,.5,501.)
-        var how:String=Twists.words(job,"how")
+        var how:String=_driving_tip(job)
         text_at(how,center+Vector2(0.,507.),23,PINE,.5,502.,true)
     else:
         var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
@@ -344,5 +356,5 @@ func _packing() -> void:
     bar(Rect2(anchor+Vector2(-324.,143.),Vector2(648.,21.)),fill,hue,BISCUIT,CRUST)
     var action:="Packing the truck" if not host.rush else "Packing for today’s Rush"
     text_at(action,anchor+Vector2(0.,188.),21,UMBER,.5,571.,true)
-    var tip:String=Twists.words(job,"how") if job.get("twist","") else Board.tip(job.kind)
+    var tip:String=_driving_tip(job) if job.get("twist","") else Board.tip(job.kind)
     text_at(tip,anchor+Vector2(0.,285.),27,IVORY,.5,w-183.,true,4,hue.darkened(.48))

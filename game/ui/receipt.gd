@@ -61,7 +61,7 @@ func _crash() -> void:
     if note:text_at(note,Vector2(mid,197.),28,IVORY,.5,782.,false,6,TARMAC)
     var p:=Vector2(mid,h-97.)
     var help:bool=t.tries>=2 and not t.rush and not host.journey.training and d.steering_assist!=Drive.TRAINING
-    var advice:="Ease off before the bend" if d.fell else t.text("how")
+    var advice:="Ease off before the bend" if d.fell else _driving_tip(t.d.job)
     text_at(advice,p-Vector2(0.,94.),33,IVORY,.5,831.,false,7,TARMAC)
     if help:
         chip("guidance",p-Vector2(171.,0.),Vector2(306.,78.),"Try Training","shield",FOAM,COCOA,31,

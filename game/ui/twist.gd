@@ -436,7 +436,7 @@ func _briefing(t:Rules,seconds:float) -> void:
     var room:=minf(740.,w-2.*(side+48.))
     text_at(title,center,39,trim(IVORY,u),.5,room,false,10,trim(TARMAC,u))
     if not host.profile.prefs.guide:return
-    var desc:=t.text("how")
+    var desc:=_driving_tip(t.d.job)
     if host.journey.plane and host.profile.prefs.ghost:
         desc="Race the paper plane · "+race_time(host.journey.comparison[-1])
     var p:=center+Vector2(0.,58.)
@@ -616,7 +616,7 @@ func _nudge(d:Drive,t:Rules) -> void:
         if icon:
             match t.kind:
                 "fuse":words="Aim for the pool" if t.wide_fuse else "Into the puddle"
-                "glass":words="Slow for the hole" if icon=="down" else "Pothole!"
+                "glass":words="Brake to "+_pothole_speed() if icon=="down" else "Pothole!"
                 "piano":words="Aim for the hay"
     if sliding and not words:
         _slide(t)
