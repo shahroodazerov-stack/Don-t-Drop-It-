@@ -49,12 +49,16 @@ static func _sheet(data:Array) -> ArrayMesh:
     var rooms:=PackedVector2Array()
     coords.resize(points.size())
     rooms.resize(points.size())
+    var spans:=PackedColorArray()
+    spans.resize(points.size())
     for i in points.size():
         var n:=links[i]
         var span:=high[n]-low[n]
         var p:=points[i]-low[n]
         var w:=maxf(span.x,span.z)
         coords[i]=Vector2((p.x if span.x>span.z else p.z)/maxf(w,.001),p.y/maxf(span.y,.001))
+        var wide:=maxf(maxf(w,span.y),.001)
+        spans[i]=Color(w/wide,span.y/wide,0.)
         if i==n:
             var center:=(low[i]+high[i])*.5
             # Double doors and the two sides of thin glass usually
@@ -70,6 +74,7 @@ static func _sheet(data:Array) -> ArrayMesh:
     clean[Mesh.ARRAY_NORMAL]=data[Mesh.ARRAY_NORMAL]
     clean[Mesh.ARRAY_TEX_UV]=coords
     clean[Mesh.ARRAY_TEX_UV2]=rooms
+    clean[Mesh.ARRAY_COLOR]=spans
     clean[Mesh.ARRAY_INDEX]=faces
     var mesh:=ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,clean)

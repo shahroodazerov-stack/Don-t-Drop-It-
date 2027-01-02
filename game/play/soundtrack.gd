@@ -126,6 +126,19 @@ func road(dt:float) -> void:
     if pace>6. and d.impact>.094:
         bus.varied(&"pebbles" if d.surface==&"gravel" else &"rattle",-16.,.084,.78)
 
+const TOY_SOUNDS:=[
+    "Teacups clinking", "Cuckoo calling", "Pelican laughing", "Hat pops open",
+    "Drum rattling", "Projector clicking", "Rocket hissing"
+]
+
+func reply(eye:Vector3,source:Vector3)->void:
+    if not bus:return
+    # Pan towards the moving stage. Compress distance like the hand-built
+    # scenery so even the far end of the pier is audible over the motor.
+    var zone:int=d.job.zone
+    bus.windup(zone,eye+(source-eye).limit_length(21.))
+    say(TOY_SOUNDS[zone],1,1.24)
+
 func event(key:String,data) -> void:
     if not bus: return
     var kind:String=d.job.kind

@@ -100,6 +100,28 @@ void fragment() {
     sewn = max(sewn*(1.-hem)*step(1.05,UV.y),tack*step(.001,COLOR.g+hem));
 
     col = mix(col*tint,thread,sewn*.74);
+
+    // Cut banks show the layers of dyed felt beneath the meadow.
+    // Use height here. Looking straight into a cutting, the map of the
+    // fields above degenerates into long stripes.
+    float cut = (1.-smoothstep(.60,.825,up.y))*smoothstep(1.1,4.9,UV.y);
+    if (cut>.001) {
+        float chain = dot(p,vec2(.77,.64));
+        float depth = here.y*.51+.244*sin(.52*chain)+.125*sin(dot(p,vec2(.81,-.29)));
+        float band = floor(depth), edge = fract(depth);
+        float course = mod(band,5.);
+        vec3 clay = mix(stone,verge,.18+.24*step(3.,course));
+        clay *= .84+.24*scatter(vec2(band,11.));
+        // Recessed edge, thin rim lit from above and a blind stitch.
+        float blur = smoothstep(.026,.17,fwidth(depth));
+        float crease = 1.-smoothstep(.0,.18,edge);
+        float rim = smoothstep(.79,.98,edge);
+        clay *= 1.+(.135*rim-.35*crease)*(1.-blur);
+        float running = stitch(vec2((fract((p.x-p.y)*.87)-.5)*2.58,(edge-.811)*29.));
+        clay = mix(clay,thread,running*near*.63*step(4.,course));
+        col = mix(col,clay*tint,cut*(.70+.30*detail));
+        pull *= 1.-cut;
+    }
     ALBEDO = col*COLOR.b*mix(vec3(1.),ground_shade(p),detail)*mix(vec3(1.),vec3(.60,.68,.84),cast);
     vec3 push = vec3(bump.x,0.,bump.y)*(1.-sewn)+vec3(pull.x,0.,pull.y);
     NORMAL = normalize(to_view*(normalize(up)+push*.9));

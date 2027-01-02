@@ -415,10 +415,15 @@ func _photo() -> void:
     round_button("center",Vector2(w-65.,62.),"again","Reset camera",31.)
     round_button("plus",Vector2(w-65.,cy-62.),"plus","Zoom in",33.)
     round_button("minus",Vector2(w-65.,cy+62.),"minus","Zoom out",33.)
-    var y:=h-67.
+    # Both lower corners belong to the subject and the postmark.
+    var y:=176.
     chip("hide",Vector2(161.,y),Vector2(263.,68.),"Preview","eye",FOAM,TARMAC,28,"Press anywhere to return")
-    _frame_switch(Vector2(mid,y),framed)
-    if framed:chip("stamps",Vector2(159.,y-104.),Vector2(259.,68.),"Stamps   %d / 7"%host.profile.collected,"mail",FOAM,TARMAC,27)
+    _frame_switch(Vector2(mid,h-67.),framed)
+    var stamps_y:=y+112.
+    if framed:chip("stamps",Vector2(159.,stamps_y),Vector2(259.,68.),"Stamps   %d / 7"%host.profile.collected,"mail",FOAM,TARMAC,27)
+    if host.profile.all_letters():
+        var pose:String=["Call Nell","Move Nell","Send Nell off"][host.journey.picture_side]
+        chip("invite",Vector2(159.,y+224.),Vector2(259.,68.),pose,"mail",FOAM,TARMAC,28)
     var label:="Save postcard" if framed else "Save photo"
     chip("snap",Vector2(w-198.,y),Vector2(335.,73.),label,"photo",BUTTER,TARMAC,31)
 

@@ -17,7 +17,7 @@ const Bank:=preload("res://audio/bank.gd")
 const Border:=preload("res://play/print_border.gd")
 const Paper:=preload("res://ui/interface.gd")
 const STEP:=1./60.
-const PAUSED:=["settings","pause","help","photo","stamps","confirm","credits","licenses"]
+const PAUSED:=["settings","pause","help","photo","stamps","letters","confirm","credits","licenses"]
 const PLAYING:=["drive","loading","crash","paid"]
 const MODES:=["garage","opening","ticket","jobs","freight","shop","fleet","shelf","collection"]
 const CATEGORIES:=["Any cargo","The big four","Animals","Edible","Furniture","Fragile","Farm",
@@ -99,6 +99,7 @@ var hide_ui:=false:
             _print_frame(profile.safari.framed(journey.camera,journey.earth))
         elif not value:_clear_frame()
 var shutter:=false
+var letter_id:=0
 var album:=preload("res://play/postcards.gd").new()
 var radio_last:=&"first_light"
 var license_page:=0
@@ -277,18 +278,19 @@ func problem(message:String) -> void:
 
 func screen(key:String,primary:="") -> void:
     var prev:=view
-    if prev in ["album","print"] and key not in ["album","print","stamps"]:album.release()
+    if prev in ["album","print"] and key not in ["album","print","stamps","letters"]:album.release()
     view=key
     if key=="packing":_cover()
     elif prev=="packing" or prev=="splash":get_viewport().disable_3d=original_3d_disabled
     if journey and (key=="photo" or prev=="photo"):
         sharpness.apply(get_viewport(),int(profile.prefs.graphics),key=="photo")
+    if barn and barn.nell and key not in ["opening","garage"]:barn.nell.hide()
     ui.new_sheet(key,primary)
     ui.signal_time=.0 if key!="drive" else ui.signal_time
     ui.hint=""
     ui.toast=""
     timestamp=.0
-    if key=="paid" and prev!="photo":
+    if key=="paid" and prev not in ["photo","letters"]:
         post_delay=.0
         stars_given=0
     capture_key=""
@@ -296,7 +298,7 @@ func screen(key:String,primary:="") -> void:
     hide_ui=false
     typing=false
     ui.visible=true
-    if key=="paid" and prev!="photo" and prev!="paid":
+    if key=="paid" and prev not in ["photo","paid","letters"]:
         profile.counter.delivered(real_time)
     if key!=prev:Input.set_default_cursor_shape(Input.CURSOR_ARROW)
     mix.paused=key in PAUSED and journey!=null

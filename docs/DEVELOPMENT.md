@@ -50,6 +50,7 @@ test_game counter
 test_game shop --qa
 test_game race_mail --qa
 test_game district_stamps --qa
+test_game flying_post --qa -
 test_game settlement --qa
 test_game rematch --qa
 test_game replies
@@ -141,7 +142,7 @@ python authoring/package.py --verify
 python authoring/package.py --godot "$GODOT" --ref main --out build/preview Linux Godot
 ```
 
-Find the zips and checksums under `build/dist` and logs and unwrapped executables under `build/export`. The source zip contains only the Godot project and a short guide. The desktop zips contain the game, a control card and built-in third-party licences. The [packager](../authoring/package.py) checks zip integrity, executable architecture, PCK directory and checksums, resource links, all model IDs and all 131 sound streams. An ad hoc signature is used on macOS. The Windows build is unsigned. A public release needs target-platform testing and appropriate signing and notarization.
+Find the zips and checksums under `build/dist` and logs and unwrapped executables under `build/export`. The source zip contains only the Godot project and a short guide. The desktop zips contain the game, a control card and built-in third-party licences. The [packager](../authoring/package.py) checks zip integrity, executable architecture, PCK directory and checksums, resource links, all model IDs and all 138 sound streams. An ad hoc signature is used on macOS. The Windows build is unsigned. A public release needs target-platform testing and appropriate signing and notarization.
 
 The [iPhone guide](IPHONE.md) covers the unsigned Xcode export, privacy checks and hardware testing.
 
@@ -168,14 +169,16 @@ To see how often an optional video would appear, finish the story twice with a m
 "$GODOT" --headless --path game -s res://tests/game.gd -- --qa - career fast offers claim
 ```
 
-Run the following with a display to check both sides of every truck, the stamp book, the purchase and reward screens, and a race with a known time. Each test uses a temporary profile.
+Run the following with a display to check both sides of every truck, the stamp book, Nell’s letters, the purchase and reward screens, and a race with a known time. Each test uses a temporary profile.
 
 ```sh
 mkdir -p build/reports
-for script in paint_fleet district_stamps shop race_mail; do
+for script in paint_fleet district_stamps flying_post shop race_mail; do
     "$GODOT" --path game --resolution 844x432 -s "res://tests/$script.gd" -- --qa "$PWD/build/reports/$script"
 done
 ```
+
+[Flying post](../game/tests/flying_post.gd) drives the cake route, retries after a catch, completes the delivery, reads the receipt twice and collects again on a simulated pre-update profile. It also checks the seven wind-up models and the photo guest. To inspect the timing on a live drive, release both pedals as the swallow arrives. Try the brake next time. A gate or a fish takes priority over the coasting instruction.
 
 [Race links](../game/play/race_mail.gd) use a versioned URL fragment. The receiver samples the sixteen times onto the usual three-metre grid. A link is a friendly target that anyone can edit. Never use it as proof of a performance. The saved personal trace and the temporary rival stay separate. Update the site constant if the Pages origin changes.
 

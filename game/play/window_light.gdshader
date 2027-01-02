@@ -3,14 +3,45 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
 uniform float laboratory = 0.0;
+uniform bool riverton = false;
+uniform float clock;
 varying flat vec4 room;
+varying flat vec2 proportions;
 void vertex() {
     vec3 here = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     float home = floor(MODEL_MATRIX[3].x*3.+MODEL_MATRIX[3].z*7.);
     float who = fract(sin(UV2.x+mod(home,97.))*437.585);
     room = vec4(who,fract(who*13.),smoothstep(.45,1.1,UV2.y),step(.5,-UV2.y));
+    proportions = COLOR.rg;
     VERTEX += NORMAL*(.024+.00065*distance(here,CAMERA_POSITION_WORLD));
 }
+// The cat from the theatre poster turns up in upstairs windows too.
+// Draw the shadow on the inside of the glass, behind real wooden bars.
+vec3 watchman(vec3 light, vec2 uv, float softness) {
+    float beat = clock*.37+19.*room.x;
+    float direction = room.y>.63 ? 1. : -1.;
+    vec2 p = (uv-vec2(.5,0.))*proportions/max(.12,min(proportions.x,proportions.y));
+    p.x *= direction;
+    p.x -= .158;
+    vec2 head = p-vec2(.002+.023*sin(beat*4.),.319);
+    float cheeks = length(head*vec2(.84,1.))-.139;
+    float ears = max(abs(abs(head.x)-.112)+.36*head.y-.079, .027-head.y);
+    vec2 body = p*vec2(1.,.55);
+    float coat = min(length(body-vec2(.0,.019))-.146,length(body-vec2(.0,.09))-.101);
+    float tip = .296+.07*sin(beat*3.);
+    float curl = clamp(p.y,.07,tip);
+    float sway = .053*sin(beat*5.+7.*curl);
+    float tail = length(vec2(p.x+.291+sway,p.y-curl))-.036;
+    tail = min(tail,length(vec2(max(abs(p.x+.163)-.16,.0),p.y-.069))-.036);
+    float shade = min(min(cheeks,ears),min(coat,tail));
+    float blink = smoothstep(.021,.049,abs(fract(beat)-.5));
+    vec2 eye = vec2(abs(head.x)-.067,head.y+.006);
+    float iris = length(eye*vec2(.87,1.))-.033*blink;
+    float pupil = length(eye*vec2(2.,1.))-.026;
+    vec3 fur = mix(vec3(.078,.052,.133),vec3(1.,.875,.383),1.-smoothstep(-softness,softness,max(iris,-pupil)));
+    return mix(light,fur,1.-smoothstep(-softness,softness,shade));
+}
+
 void fragment() {
     vec2 uv = UV;
     float pixel = max(.002,max(fwidth(uv.x),fwidth(uv.y)));
@@ -46,6 +77,9 @@ void fragment() {
             lit += vec3(.11,.16,.08)*detail*(1.-smoothstep(.04,.29,distance(uv,vec2(.53,.61))));
             lit = mix(lit,lit*vec3(.61,.34,.26),detail*max(cone,cord));
         }
+    }
+    if (riverton && room.x>.31 && room.y>.518 && room.y<.73 && detail>.0) {
+        lit = mix(lit,watchman(lit,uv,pixel),detail);
     }
     vec3 glass = room.x<.31 ? dim : lit;
     vec3 atrium = mix(vec3(.15,.21,.32),vec3(.34,.46,.62),uv.y);

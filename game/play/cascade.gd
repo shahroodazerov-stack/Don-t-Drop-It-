@@ -64,6 +64,31 @@ func build(w:Dictionary,level:float,region:int,detail:int,route_seed:int,span:fl
         _make(mist,veil,"Spindrift")
     tick(.0)
 
+## Here the river supplies the upper pool. Build only the two buttresses
+## and the spill, using the same water clock as the end of the channel.
+func outlet(height:float,region:int,seed0:int,silk:ShaderMaterial)->void:
+    name="LowerFalls"
+    width=4.24
+    ledge=height
+    warm=region==4
+    rng.seed=seed0
+    rock.begin(Mesh.PRIMITIVE_TRIANGLES)
+    stream.begin(Mesh.PRIMITIVE_TRIANGLES)
+    crag.shader=CLIFF
+    for side:float in [-1.,1.]:
+        for n in 4:
+            var x:=side*(6.61+2.94*n)
+            var top:=height*rng.randf_range(.91,1.24)
+            _column(x,.08,top,2.86,2.04,true)
+            _column(x+side*1.14,1.97,top*rng.randf_range(.28,.77),2.92,2.31)
+            _column(x,3.6,rng.randf_range(.62,1.59),2.54,2.24)
+    _curtain(-1.97,4.1,1.06,height+.04)
+    _curtain(2.09,3.44,.83,height+.03)
+    _curtain(3.99,.46,1.07,height)
+    _patch()
+    _make(rock,crag,"Ledges")
+    _make(stream,silk,"Lace")
+
 func _make(st:SurfaceTool,paint:ShaderMaterial,label:String) -> void:
     var piece:=MeshInstance3D.new()
     piece.mesh=st.commit()

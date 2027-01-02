@@ -50,6 +50,8 @@ var road:Track
 var sky:Weather
 var earth:Valley
 var houses:Dressing
+const Courier:=preload("res://play/courier.gd")
+var courier:Courier
 var camera:Camera
 var audio:=Sound.new()
 var mixer:Mixer
@@ -156,6 +158,9 @@ func take_scenery(last) -> void:
 func _reset_scenery() -> void:
     earth.turnout.reset(houses)
     houses.crowd.reset()
+    houses.fair.reset()
+    if houses.pigeons:houses.pigeons.reset()
+    if courier:courier.reset()
     houses.overhead.reset()
     if houses.banner:houses.banner.show()
     houses.last_tick=-5.
@@ -227,6 +232,12 @@ func prepare() -> bool:
             contact.sun_shadows=sky.sun.shadow_enabled
             effects=_attach(Effects.new())
             effects.install(d,rig,camera,detail)
+            # A split from a previous delivery must never lock the district's
+            # letter. Only a shared race or rush hour skips the handoff.
+            var story:bool=job.key>=0 and job.key<56 and not rush and invitation.is_empty()
+            if story and houses.fair.act and not profile.has_letter(job.zone):
+                courier=_attach(Courier.new())
+                courier.install(houses.fair,route)
             if not comparison.is_empty():plane=_attach(AirMail.new())
             if d.twist:
                 twist=_attach(TwistView.new())
@@ -316,6 +327,9 @@ func rescue() -> void:
     effects.reset()
     road.reset()
     houses.crowd.reset()
+    houses.fair.reset()
+    if houses.pigeons:houses.pigeons.reset()
+    if courier:courier.reset()
     _launch()
     _events()
 
@@ -372,6 +386,7 @@ func _fail() -> void:
 func _finish() -> void:
     stats=d.result()
     stats["greeting"]=earth.turnout.score
+    stats["mail"]=is_instance_valid(courier) and courier.caught
     _update_rig()
     drop_from=d.frame
     if not scored:
@@ -422,9 +437,26 @@ func _pace_marker() -> void:
         return
     plane.fly(route,rival_progress,d.s,d.time,float(profile.prefs.shake))
 
+const Swallow:=preload("res://play/swallow.gd")
+var sitter:Swallow
+var picture_side:=0
+
+func invite(framed:bool)->void:
+    if not photo or not profile.all_letters():return
+    picture_side=(picture_side+1)%3
+    if not sitter:
+        sitter=Swallow.new()
+        add_child(sitter)
+        sitter.assemble()
+        sitter.rosette()
+    sitter.visible=picture_side!=0
+    if picture_side:sitter.sit_for_picture(camera,picture_side,framed)
+
 func toggle_photo() -> void:
     if photo:
         photo=false
+        picture_side=0
+        if sitter:sitter.hide()
         _pace_marker()
         camera.set_shot(photo_return.origin,photo_target,photo_fov)
         camera.transform=photo_return
@@ -471,6 +503,12 @@ func advance(dt:float,gas:=.0,brake:=.0,stick:=.0,grip:=false,horn:=false,handbr
             reverse=back or (spec.assist==179 and d.v<-.4)
             _before.record(d)
             d.tick(dt,gas,brake,stick,grip,horn,handbrake)
+            if courier:
+                var sound:=courier.step(dt,d.s,d.v,day,gas,1. if handbrake else brake)
+                if sound!=&"" and mixer:mixer.play(sound,-7.,1.07)
+                if courier.caught and not courier.announced and houses.fair.station-d.s<=43.:
+                    houses.fair.honk(day,d.s)
+                    courier.announced=true
             progress=d.progress()
             _trace()
             _events()
@@ -566,6 +604,7 @@ func _events() -> void:
         event_sent.emit(key,value)
         if twist:twist.event(key,value)
         houses.crowd.event(key)
+        if key=="horn":houses.fair.honk(day,d.s)
         rig.cue(key)
         match key:
             "lose":
@@ -728,6 +767,10 @@ func _draw(dt:float,alpha:=1.) -> void:
     sky.tick(day)
     houses.tick(day,rig.position,d.wind)
     houses.overhead.update(day,d.s)
+    if houses.pigeons:houses.pigeons.step(day,d.s,houses.crowd.horn>1.41)
+    houses.fair.animate(day,d.s,rig.position)
+    houses.bank.update(day,rig.position,d.frame.basis.z,d.v)
+    if courier and phase!=DRIVING:courier.hide()
     camera.overhead=houses.overhead.lift_view(d.s)
     for cue in houses.overhead.sounds:
         audio.event(cue[0],cue[1])
@@ -746,6 +789,8 @@ func _draw(dt:float,alpha:=1.) -> void:
             road.events.clear()
             audio.road(dt)
             camera.chase(d,rig,dt,reverse)
+            if houses.fair.answer(day):audio.reply(camera.position,houses.fair.position+Vector3.UP*3.4)
+            if courier:courier.follow(camera,camera.comfort)
         SPILL,RECOVER:
             if _sliding>.0:
                 _update_rig(alpha)

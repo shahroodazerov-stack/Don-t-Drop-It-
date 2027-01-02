@@ -39,6 +39,7 @@ func trial() -> void:
     var before:=game.profile.coins
     var j:=game.journey
     expect(j.invitation==invite and j.comparison[-1]==40.75,"shared splits")
+    expect(not j.courier,"no delivery prompt during a shared race")
     expect(game.profile.pace.is_empty(),"no imported records")
     game.pilot=Hand.new("sharp",0)
     for frame in 1200:
@@ -83,6 +84,7 @@ func trial() -> void:
     game.home()
     game.activate_order(0,"garage",true)
     advance(2.)
+    expect(is_instance_valid(game.journey.courier),"unclaimed letter returns on a solo trip")
     expect(game.journey.invitation.is_empty() and not game.journey.showing_rival(),"back to solo settings")
 
 func run() -> void:

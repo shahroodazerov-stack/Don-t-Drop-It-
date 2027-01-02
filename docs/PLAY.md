@@ -37,6 +37,8 @@ Ease off before a bend. A tall load keeps moving as you straighten up. If it lea
 
 Stop at closed crossings. Pass animals slowly.
 
+Carrying glass? Steer around potholes. If you have to cross one, brake early and aim for **17 km/h** or **10 mph** on the dial. You can use the same trick on the milk round and the cello delivery. Training helps with turns but leaves the braking to you.
+
 Look for the crews working beside the road. When **Say hi** appears above the brake pedal, tap it to honk. On a keyboard press **H** or use **X** on a controller. Watch the crew wave back. Deliver the load to collect their 25-coin tip. Quiet deliveries and Rush skip the prompt. On a chase, save the horn for the animal.
 
 **Training** limits speed and helps you turn. **Classic** helps the truck hold a line when you let go of the wheel. On your first cake delivery it eases you into the opening bends. **Manual** leaves cornering to you. Change this in Options → Driving → Steering.
@@ -92,6 +94,18 @@ Coins mark a line through bends and over jumps. A full line counts as a trick.
 **Jumps** start on trampolines. Line up with the coins before takeoff. Once the truck leaves the ground its path is set. Steer in midair to point the cab into the next turn. The tyres grip as you land.
 
 On *Brick by brick*, aim left for the first jump and right for the second. Follow the stamps down the final straight to carry your multiplier over the line.
+
+## Nell’s post
+
+Look out for a swallow in a blue cap. When the envelope appears on the dashboard, let go of both pedals and keep steering. The green line fills while the truck coasts. The red and blue marks count down the time left. If a gate is closing, brake. Nell can come back on another trip.
+
+![Nell flying level with the truck on Mill Lane](play/coast.jpg)
+
+Once the letter drops into the cab, finish the delivery. Choose **Read letter** on the receipt, drag the toy around and tap **Wind the key**. You can open it again in the garage under **Nell’s post** or in **Album → Letters**.
+
+![A note from the ride operator and the Honey Wheel](play/wheel.jpg)
+
+Each district has one letter. Any of its eight story jobs will do, even one you’ve already finished. Shared races and Rush hour skip the handoff. Collect all seven and choose **Call Nell** in photo mode. Tap **Move Nell** to put her on the other side of the picture.
 
 ## Reasons to go again
 

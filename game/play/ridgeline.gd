@@ -2,6 +2,7 @@
 ## the same three strips of card, with their own outline, dye and snowline.
 extends RefCounted
 
+const Weather:=preload("res://play/weather.gd")
 const ROCK:=preload("res://play/ridgeline.gdshader")
 const Handmade:=preload("res://inspection/handmade.gd")
 # Stone at the foot, high faces, cap, cap height.
@@ -41,6 +42,8 @@ func build(zone:int,seed_value:int,area:Rect2,shore:Callable,sea:float)->MeshIns
     var deck:Array=MESA if zone in [4,6] else (DOWNS if zone in [0,2,5] else ALPS)
     var count:=10 if zone in [0,2,5] else 11
     var start:=rng.randf()*TAU
+    var lamp:Vector3=Weather.LAMPS[zone]
+    var sight:=Vector2(lamp.x,lamp.z).normalized()
     var sections:Array[PackedVector3Array]=[]
     for k in count:
         var profile:Array=deck[rng.randi_range(0,deck.size()-1)]
@@ -52,6 +55,8 @@ func build(zone:int,seed_value:int,area:Rect2,shore:Callable,sea:float)->MeshIns
             var dir:=Vector2.from_angle(start+TAU*(k+t)/count)
             var weight:float=profile[(span-j)%span if flip else j]
             var top:float=BASE[zone]+height*weight+rng.randf_range(-2.4,2.4)
+            # Cut a saddle for the theatre sun between two spurs.
+            top*=lerpf(1.,.36,smoothstep(.82,.96,sight.dot(dir)))
             var at:=dir*rng.randf_range(400.,431.)
             if zone==2 and shore.is_valid() and is_finite(sea):
                 # Leave the open water offshore at Port Limone.

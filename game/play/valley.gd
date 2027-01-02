@@ -42,6 +42,7 @@ var directions := PackedVector3Array()
 var station := PackedFloat32Array()
 var strata := PackedInt32Array()
 var floor_value := PackedFloat32Array()
+var contour := PackedFloat32Array()
 var colors := PackedColorArray()
 var flat := PackedFloat32Array()
 var hem := PackedVector2Array() ## metres along the road, metres out from its edge
@@ -146,6 +147,8 @@ func _survey() -> void:
     count=high-low+2*rim+Vector2i.ONE
     stride=count.x
     var n := count.x*count.y
+    contour.resize(n)
+    contour.fill(-200.)
     floor_value.resize(n)
     floor_value.fill(-200.)
     nearest.resize(n)
@@ -278,6 +281,7 @@ func _vertex(point:Vector2i,index:int,platforms_here:Array[Dictionary],sites:Arr
         h+=smoothstep(17.,54.,d)*(crown*5.6+1.3*(1.+slope))*clip_height
     if id in [644,645,675,676,677,678,679]: tint=build
     var drop := maxf(.0,d-5.6)
+    var waterline:=ground
     for w in waters:
         # Cut the banks to fit the marked channel. Preserve nearby roads.
         if w.has("lane"):
@@ -290,6 +294,7 @@ func _vertex(point:Vector2i,index:int,platforms_here:Array[Dictionary],sites:Arr
                 if absf(s-w.at)>w.length*.5+2.:
                     mix_in*=smoothstep(2.1*span,3.4*span,d)
                 h=lerpf(h,minf(h,float(w.level)-1.86),mix_in)
+                if mix_in>.0:waterline=minf(waterline,float(w.level)-1.86)
         if absf(s-w.at)>w.length*.5+8.+drop*.73: continue
         var v := p.distance_squared_to(w.center)
         if v > pow(57.+w.length,2.): continue
@@ -301,12 +306,20 @@ func _vertex(point:Vector2i,index:int,platforms_here:Array[Dictionary],sites:Arr
         if blend<=0.: continue
         var y := float(w.level)-1.26+grass*.64
         h=lerpf(h,minf(h,y),blend)
+        waterline=minf(waterline,y)
         tint=maxf(tint,blend*.93)
     var dark := .996 - .119*(1.-smoothstep(.1,1.21,edge))
     tint=maxf(tint,smoothstep(14.,21.,absf(h)-crown*7.))
+    var slope_y:=h
     if turnout.id and d>2.96*span and absf(s-turnout.station)<18.:
         h=turnout.level(p,d,h,span)
     if sites: h=corners.level(p,d,h,span,sites)
+    # Keep the loading yards, footings, bridge channels and road intact.
+    if not contour.is_empty():
+        var fixed:=d<5.*span or clip_height<.06
+        if not is_equal_approx(slope_y,h):
+            fixed=fixed or turnout.inside(p,.45) or corners.inside(p,.5)
+        contour[index]=h if fixed else (waterline if h<ground else ground)
     floor_value[index]=h
     hem[index]=Vector2(s,minf(verge,99.))
     colors[index]=Color(tint,1.-smoothstep(-.02,1.27,verge),dark)
@@ -324,6 +337,18 @@ func elevation(p:Vector3) -> float:
     var v := z-cell.y
     if u+v<1.0: return floor_value[i]*(1.-u-v)+floor_value[i+1]*u+floor_value[i+stride]*v
     return floor_value[i+1]*(1.-v)+floor_value[i+stride]*(1.-u)+floor_value[i+stride+1]*(u+v-1.)
+
+## Water in the bridge cuts can stand metres above the distant lake.
+## Use the same extent and axes as the river plane below.
+func submerged(p:Vector3)->bool:
+    if p.y<lake_height:return true
+    for w in waters:
+        if p.y>float(w.level)+.065:continue
+        var delta:=p-Vector3(w.center.x,w.level,w.center.z)
+        var along:Vector3=w.direction
+        if absf(delta.dot(along))>float(w.length)*.5+1.05:continue
+        if absf(delta.dot(along.cross(Vector3.UP).normalized()))<=43.5:return true
+    return false
 
 func ground(s:float,x:float) -> Vector3:
     var pos := r.at(s,x)
@@ -364,6 +389,28 @@ func brink(p:Vector3) -> Array:
         floor_value[k]=laid
     return [best,h,(p-knots[at]).dot(lateral[at])]
 
+## A ridge can belong to a tunnel on one side of a grid line and to
+## low pasture on the other. Cut back those faces before meshing so the
+## trees, shadows, river banks and ground all agree. Two sweeps propagate
+## the fall in both directions without a blur across the road.
+func _talus()->void:
+    const FALL:=1.18*UNIT
+    for direction:int in [1,-1]:
+        var row:=direction*stride
+        var first:=stride if direction>0 else floor_value.size()-stride-1
+        var end:=floor_value.size()-stride if direction>0 else stride-1
+        for i in range(first,end,direction):
+            var h:=floor_value[i]
+            var mid:=contour[i]
+            if absf(h-mid)<.56:continue
+            var a:=floor_value[i-direction]
+            var b:=floor_value[i-row]
+            if h>mid:
+                var bound:=minf(a if a> -199. else h,b if b> -199. else h)+FALL
+                if h>bound:floor_value[i]=maxf(mid,bound)
+            elif h<maxf(a,b)-FALL:
+                floor_value[i]=minf(mid,maxf(a,b)-FALL)
+
 func paint() -> void:
     # Fill the height field first. A border vertex needs its neighbours
     # from the next tile as well, even if it belongs to another draw call.
@@ -386,6 +433,8 @@ func paint() -> void:
                 if floor_value[idx]<-199.:_vertex(point,idx,pads,sites)
                 idx+=1
                 point.x+=1
+    _talus()
+    contour.clear()
     var faces:=_patterns()
     for batch:Array in groups.values():
         _tile(batch,faces[batch.size()-1])
@@ -404,6 +453,7 @@ func paint() -> void:
         glint.position.y=w.level
         glint.name="River"
         add_child(glint)
+        preload("res://play/weir.gd").new().fit(self,glint,w.at)
         ponds.append(glint)
     var lake := MeshInstance3D.new()
     var plane := PlaneMesh.new()

@@ -24,6 +24,7 @@ func _album() -> void:
     shade(.67,TARMAC)
     section("Postcard album",caption)
     back("Garage")
+    chip("letters",Vector2(319.,61.),Vector2(206.,66.),"Letters","mail",FOAM,INK,27)
     if own_window:chip("folder",Vector2(w-92.,61.),Vector2(131.,66.),"Folder","",FOAM,TARMAC,25,"Open folder")
     chip("stamps",Vector2(w-(297. if own_window else 155.),61.),Vector2(227.,66.),"Stamps   %d / 7"%host.profile.collected,"mail",FOAM,TARMAC,25)
     if not count:

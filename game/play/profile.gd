@@ -23,6 +23,14 @@ var last_reward:=""
 const DISTRICTS:=7
 var collected:=0
 var postage:=-1
+var letters:=0
+
+func all_letters()->bool:
+    return letters==(1<<DISTRICTS)-1
+
+func has_letter(district:int)->bool:
+    return district>=0 and district<DISTRICTS and (letters&(1<<district))!=0
+
 
 func choose_stamp(id:int) -> bool:
     if id< -1 or id>=collected:return false
@@ -152,6 +160,8 @@ func _load(location: String, pending:=false) -> bool:
     if habit is Dictionary:
         for field in daily:
             if habit.get(field) is int:daily[field]=maxi(0,habit[field])
+    var mail=cfg.get_value("valley","mail",0)
+    letters=mail if mail is int and mail>=0 and mail<(1<<DISTRICTS) else 0
     var series=cfg.get_value("valley","district_stamps",daily.streak)
     collected=clampi(series,0,DISTRICTS) if series is int else 0
     var favorite=cfg.get_value("valley","postage",-1)
@@ -216,7 +226,7 @@ func save() -> bool:
     var revision:=1 if _revision>=2147483647 else _revision+1
     var saved := {"version":VERSION,"revision":revision,"last_reward":last_reward,"coins":coins,"owned":owned,"prizes":prizes,"selected":selected,
         "km":km,"scores":scores,"pace":pace,"photos":photos,"wildlife":safari.seen,"podium":podium,"chain":best_chain,
-        "district_stamps":collected,"postage":postage,
+        "district_stamps":collected,"postage":postage,"mail":letters,
         "missions":missions.saved(),"daily":daily,"rush":rush}
     for key in saved: cfg.set_value("valley",key,saved[key])
     for key in prefs: cfg.set_value("options",key,prefs[key])
@@ -418,7 +428,11 @@ func record(job: Dictionary, result: Dictionary) -> Dictionary:
     if key==55: finished=true
     if key < 1000 or key >= 3000:
         selected = next_order(key)
-    var pay:={"district_stamp":stamp_id,"cash":reward,"old_tip":int(old.get("tip",0)),
+    var letter:=-1
+    if result.get("mail",false) and gold>0 and key>=0 and key<56 and not has_letter(job.zone):
+        letter=int(job.zone)
+        letters|=1<<letter
+    var pay:={"letter":letter,"district_stamp":stamp_id,"cash":reward,"old_tip":int(old.get("tip",0)),
         "fee":fee,"gratuity":gratuity,"rate":rate,"stars_pay":stars_pay,"crew":crew,
         "old_time":float(old.time),"prizes":prizes_new,"opened":opened,"first":first,"best":fresh and not first,"ending":ending,"daily":bonus}
     return _settle(pay,true,gold==3,int(result.get("tip",0)))

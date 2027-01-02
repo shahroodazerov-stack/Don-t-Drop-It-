@@ -16,9 +16,108 @@ const ADDRESSES:={
     1490:"Crane Yard",1491:"Ice Studio",1492:"Salvage Yard",1495:"Recovery Yard"}
 var preview_focus:=Vector2.ZERO
 
+## The dial rounds to the nearest whole number. Aim one tick inside
+## the safe range so the top of the displayed band is still safe.
+func _pothole_speed()->String:
+    var mph:bool=host.profile.prefs.unit==1
+    var target:=floori(Twists.GLASS_SPEED*(2.23694 if mph else 3.6)-.5)
+    return "%d %s"%[target,"mph" if mph else "km/h"]
+
+func _driving_tip(job:Dictionary)->String:
+    if job.twist=="glass" and job.kind!="haunt":
+        return "Dodge potholes or slow to "+_pothole_speed()
+    return Twists.words(job,"how")
+
 func _address(id:int) -> String:
     if ADDRESSES.has(id):return ADDRESSES[id]
     return host.board.label(id)
+
+func _station_sign(center:Vector2,zone:int,hue:Color)->void:
+    turn(center)
+    var gold:=Color("f4c677")
+    var edge:=PackedVector2Array([Vector2(-313.,-36.),Vector2(-294.,-54.),
+        Vector2(294.,-54.),Vector2(313.,-36.),Vector2(313.,36.),
+        Vector2(294.,54.),Vector2(-294.,54.),Vector2(-313.,36.)])
+    var trim0:=PackedVector2Array()
+    for point in edge:trim0.append(point+Vector2(.0,8.))
+    draw_colored_polygon(trim0,COCOA)
+    draw_colored_polygon(edge,hue)
+    edge.append(edge[0])
+    draw_polyline(edge,COCOA,5.,true)
+    for i in edge.size():edge[i]*=Vector2(.972,.85)
+    draw_polyline(edge,gold,2.6,true)
+    var plate:=Rect2(-280.,-36.,90.,72.)
+    draw_rect(plate.grow(4.),hue.darkened(.44))
+    draw_rect(plate.grow(2.),gold)
+    if zone!=Board.SPECIAL_PAGE:vignette(zone,plate)
+    else:
+        draw_rect(plate,hue.darkened(.4))
+        print_tile(Tile.WON,plate.get_center(),32.)
+    text_at(Board.REGIONS[zone],Vector2(47.,-15.),44,IVORY,.5,430.)
+    text_at(Chapters[zone],Vector2(47.,23.),22,IVORY,.5,437.,true)
+    for side:float in [-1.,1.]:
+        button_pin(Vector2(294.*side,.0),7.,BISCUIT)
+    begin_print()
+
+func _weather_print(job:Dictionary,index:int,ink:Color)->void:
+    var at:=Vector2(81.,-57.)
+    if index==7:return # the finale has a gilt star here
+    if job.night:
+        dot(at,15.,IVORY)
+        dot(at+Vector2(-5.,-4.),12.,ink)
+        for star0 in [Vector2(-13.,-16.),Vector2(-19.,.0),Vector2(18.,16.)]:
+            dot(at+star0,2.,IVORY)
+    elif job.rain or index in [2,5]:
+        var shade:=Color("8999ab") if job.rain else IVORY
+        dot(at+Vector2(-11.,1.),8.,shade)
+        dot(at+Vector2(.0,-3.),12.,shade)
+        dot(at+Vector2(11.,.0),9.,shade)
+        line(at+Vector2(-15.,5.),at+Vector2(15.,5.),shade,7.)
+        if job.rain:
+            for k in 3:
+                var a:=at+Vector2(k*11.-7.,13.)
+                line(a,a+Vector2(-4.,7.),STEEL,2.)
+    elif index in [1,4]:
+        for k in 2:
+            var p:=at+Vector2(14.*k-7.,13.*k-5.)
+            for dir:float in [-1.,1.]:
+                line(p,p+Vector2(7.*dir,-5.),STEEL,2.5,true)
+    elif index in [3,6]:
+        var string:=PackedVector2Array([at,at+Vector2(-5.,15.),at+Vector2(-2.,22.),at+Vector2(-12.,31.)])
+        draw_polyline(string,STEEL,1.8,true)
+        for dir:float in [-1.,1.]:
+            poly(PackedVector2Array([at-Vector2(.0,16.),at+Vector2(12.*dir,-6.),at+Vector2(.0,11.)]),RED if dir<.0 else BUTTER)
+    else:
+        dot(at,15.,Color("ffe28b"))
+
+# A cut-paper horizon in each photograph. The district determines
+# the inks. Keep the darkest value for the cargo on the stage.
+func _backcloth(job:Dictionary,index:int,open:bool)->void:
+    var zone:=int(job.zone)
+    var col:=Color(["76bfcf","e7a66f","7bc4d8","a6bddb","e49a73","ca93a4","ab98ce"][zone]) if open else Color("b59981")
+    var paint:=col.lerp(IVORY,.54)
+    if job.night:paint=Color("777f9f") if open else Color("9e8c81")
+    inset(Rect2(-113.,-88.,226.,111.),7.,paint)
+    _weather_print(job,index,paint)
+    var hill:=PackedVector2Array([Vector2(-112.,.0)])
+    var peak:=zone in [1,3,4]
+    for i in 12:
+        var v:=.5+.5*sin(3.6*i+index*5.4)
+        var top:=-21.-v*(22. if peak else 9.)
+        var x:=-112.+224.*i/11.
+        if zone in [4,5,6]:
+            hill.append(Vector2(x-8. if i else x,top))
+            hill.append(Vector2(x+8. if i<11 else x,top))
+        else:hill.append(Vector2(x,top))
+    hill.append(Vector2(112.,.0))
+    draw_colored_polygon(hill,col.lerp(IVORY,.23))
+    draw_rect(Rect2(-112.,-6.,224.,23.),col.lerp(PAGE,.49))
+    draw_rect(Rect2(-108.,16.,216.,5.),col.lerp(PAGE,.49))
+    line(Vector2(-111.,-6.),Vector2(111.,-6.),IVORY,2.)
+    var contact:=PackedVector2Array()
+    for j in 16:
+        contact.append(Vector2(49.,7.)*Vector2.from_angle(j*TAU/16.)+Vector2(.0,13.))
+    draw_colored_polygon(contact,trim(COCOA,.166))
 
 func _pinned_board() -> void:
     var zone:int=host.zone
@@ -39,14 +138,11 @@ func _pinned_board() -> void:
             dot(pin-Vector2(0.,2.),6.,BISCUIT)
             line(pin-Vector2(4.,0.),pin+Vector2(4.,-2.),NUT,2.)
     var sign:=home-Vector2(0.,307.)
-    board(Rect2(sign-Vector2(310.,52.),Vector2(620.,104.)),19.,hue,hue.darkened(.35),7.)
-    text_at(Board.REGIONS[zone],sign-Vector2(0.,16.),44,IVORY,.5,531.)
-    text_at(Chapters[zone],sign+Vector2(0.,26.),22,IVORY,.5,549.,true)
+    _station_sign(sign,zone,hue)
     for side in [-1.,1.]:
         var tag:="zone-1" if side<0. else "zone+1"
         var hint:="Previous district" if side<0. else "Next district"
         round_button(tag,sign+Vector2(373.*side,0.),"prev" if side<0. else "next",hint,36.)
-        button_pin(sign+Vector2(285.*side,0.),9.,BISCUIT)
     var open:=player.open(zone)
     var special:=zone==Board.SPECIAL_PAGE
     var cards:Array=[host.board.orders[0]]+host.board.specials if special else host.board.orders.slice(zone*8,zone*8+8)
@@ -93,17 +189,16 @@ func _order_photo(job:Dictionary,index:int,center:Vector2,hue:Color,open:bool,sp
     var photo:=Rect2(-size*.5,size)
     if lit or (current and not via_keys and not hover):selected(photo,14.)
     board(photo,14.,FOAM if can else Color("e5cfac"),NUT,3.)
-    var mount:=Rect2(-113.,-88.,226.,111.)
-    inset(mount,8.,hue.lightened(.786) if can else Color("cbb799"))
-    stamp(job.cargo,Vector2(0.,-33.),Vector2(162.,111.),Color.WHITE if can else Color(.47,.38,.32,.62))
+    _backcloth(job,index,can)
+    stamp(job.cargo,Vector2(0.,-33.),Vector2(162.,111.),Color.WHITE if can else Color(.68,.57,.51,.83))
     soft(Rect2(-107.,-81.,44.,32.),8.,hue if can else UMBER)
     text_at("%02d"%(index+1),Vector2(-85.,-66.),21,IVORY)
     text_at(job.title,Vector2(0.,45.),26,TARMAC,.5,218.)
     var wins:=player.medals(key)
     if not can:
-        dot(Vector2(0.,-31.),26.,TARMAC)
-        symbol("lock",Vector2(0.,-31.),17.,FOAM,TARMAC)
-        text_at("Finish 4 here" if open else "District locked",Vector2(0.,77.),21,COCOA,.5,216.,true)
+        dot(Vector2(-85.,-20.),19.,TARMAC)
+        symbol("lock",Vector2(-85.,-20.),12.,FOAM,TARMAC)
+        text_at("Finish 4 here" if open else _address(int(job.end)),Vector2(0.,77.),21,COCOA,.5,216.,true)
     elif wins:stars(Vector2(0.,76.),wins,15.,5.)
     else:
         coin(Vector2(-34.,76.),14.)
@@ -124,7 +219,8 @@ func _district_picker(p:Vector2,zone:int) -> void:
         var open:bool=host.profile.open(i)
         var selected_zone:=i==zone
         var icon:="lock" if not open else ("star" if i==Board.SPECIAL_PAGE else "")
-        round_button("region."+str(i),center,icon,"",35. if selected_zone else 32.,
+        # Equal radii keep the touch boundary halfway between the two pins.
+        round_button("region."+str(i),center,icon,"",35.,
             BUTTER if selected_zone else FOAM,TARMAC)
         if not icon:text_at(str(i+1),center,28,TARMAC)
     chip("freight",p+Vector2(wing,0.),Vector2(242.,69.),"Freight board","cube",PINE,IVORY,26)
@@ -152,9 +248,10 @@ func _ticket() -> void:
     fade(false,.2,.51)
     back("Back",Vector2(p.x+85.,60.))
     round_button("help",Vector2(w-58.,58.),"help","Driving school",35.)
-    board(docket,25.,FOAM,CRUST,7.)
+    waybill(docket,554.,hue)
     var band:=Rect2(p+Vector2(12.,12.),Vector2(530.,114.))
-    soft(band,18.,hue)
+    soft(band,7.,hue)
+    draw_rect(band.grow(-6.),trim(BISCUIT,.87),false,2.)
     var index:="Job %02d"%(key+1)
     if key>=3000:index="House special"
     elif key>=1000:index="Daily" if daily else "Freight %04d"%job.cargo
@@ -183,7 +280,7 @@ func _ticket() -> void:
     badge(post+Vector2(gap-9.,0.),_tag_line(job),"",181.,hue,IVORY,24)
     if handmade:
         text_at(Twists.words(job,"goal"),center+Vector2(0.,460.),34,TARMAC,.5,501.)
-        var how:String=Twists.words(job,"how")
+        var how:String=_driving_tip(job)
         text_at(how,center+Vector2(0.,507.),23,PINE,.5,502.,true)
     else:
         var target:="Catch %d tools"%int(host.expected) if job.cargo==314 else "Collect %d stamps"%ceili(route.stamps.size()*.54)
@@ -192,7 +289,6 @@ func _ticket() -> void:
             print_tile(Tile.WON,at,15.)
             var test:String=["Reach the finish","Keep at least 84% intact",target+" by "+timer(route.par)][k]
             text_at(test,at+Vector2(27.,0.),22,TARMAC,.0,434.,true)
-    dash(p+Vector2(24.,554.),p+Vector2(530.,554.),CRUST,2.3,8.)
     var amount:=int(job.pay) if not medals else roundi(float(job.pay)*.37)
     var foot:=p+Vector2(56.,608.)
     coin(foot,27.)
@@ -261,5 +357,5 @@ func _packing() -> void:
     bar(Rect2(anchor+Vector2(-324.,143.),Vector2(648.,21.)),fill,hue,BISCUIT,CRUST)
     var action:="Packing the truck" if not host.rush else "Packing for today’s Rush"
     text_at(action,anchor+Vector2(0.,188.),21,UMBER,.5,571.,true)
-    var tip:String=Twists.words(job,"how") if job.get("twist","") else Board.tip(job.kind)
+    var tip:String=_driving_tip(job) if job.get("twist","") else Board.tip(job.kind)
     text_at(tip,anchor+Vector2(0.,285.),27,IVORY,.5,w-183.,true,4,hue.darkened(.48))

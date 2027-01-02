@@ -84,9 +84,11 @@ func show(job:Dictionary) -> void:
         houses.tick(1.,d.frame.origin)
         if not _clear_edges(houses):errors+=1
         if not _grounded(houses):errors+=1
+        if houses.zone==5 and not _flock(houses):errors+=1
         print("Set dressing ",Time.get_ticks_msec()-s3,"ms, ",houses.amount," instances, ",houses.count," buildings, ",houses.crowd.cast.size()," visitors")
     print(job.key," ",job.title, "  H ",rig.height," W ",rig.width," L ",rig.front-rig.rear,"  build ",s1-before," + ",s2-s1," + ",s3-s2," ms  ",floor_mesh.tiles.size()," tiles")
     if not _continuous_ends(floor_mesh):errors+=1
+    if not _banks(floor_mesh):errors+=1
     if not _valid_tile_meshes(floor_mesh):
         print("Terrain mesh failed on ",job.key)
         errors+=1
@@ -195,6 +197,35 @@ func _clear_edges(town:County) -> bool:
                 return false
     return true
 
+# A change of road sections used to produce a vertical curtain more
+# than 50 m high on Pinewood 7. Allow deliberate bridge cuts, and check
+# the actual above-water rock faces and cascades against the lane.
+func _banks(earth:Valley)->bool:
+    var found:=false
+    for pond in earth.ponds:
+        for part:MeshInstance3D in pond.find_children("*","MeshInstance3D",true,false):
+            if part.name=="Lace":found=true
+            var points:PackedVector3Array=part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+            for p in part.global_transform*points:
+                if p.y<earth.lake_height or earth.from_path(p)>9.*earth.span:continue
+                if _gap(earth,p)<.1:
+                    print("Bank enters road on ",earth.r.job.key," at ",p)
+                    return false
+    if earth.r.job.key==37 and not found:
+        print("Missing spill over the high bank in Red Mesa")
+        return false
+    for i in earth.floor_value.size()-earth.stride:
+        if earth.clear[i]>41. or earth.clear[i]<5.*earth.span:continue
+        var h:=earth.floor_value[i]
+        if h< -199.:continue
+        var east:=earth.floor_value[i+1]
+        var south:=earth.floor_value[i+earth.stride]
+        if maxf(h,maxf(east,south))<earth.lake_height:continue
+        if (east> -199. and absf(east-h)>12.) or (south> -199. and absf(south-h)>12.):
+            print("Split bank on ",earth.r.job.key," at ",earth.hem[i])
+            return false
+    return true
+
 # The far hills behind the receiver used to split at the road's centerline.
 func _continuous_ends(earth:Valley) -> bool:
     var road:=earth.r
@@ -229,4 +260,28 @@ func _grounded(town:County) -> bool:
             if absf(local.x)>half.x or absf(local.z)>half.y or absf(local.y-wave.x)>.001:
                 print("Beached prop on ",town.job.key," at ",local)
                 return false
+    return true
+
+func _flock(town:County)->bool:
+    var birds:=town.pigeons
+    if not birds or not birds.sites:
+        print("No pavement flock on ",town.job.key)
+        return false
+    for site in birds.sites:
+        birds.reset()
+        birds.step(1.,site.s-19.,false)
+        if not birds.visible or birds.alarm>=.0:return false
+        for p in site.points:
+            if town.valley.from_path(p)<3.17*town.span+.4:return false
+        var crust:=birds.crust.position
+        birds.step(1.3,site.s-19.,true)
+        if birds.alarm<.0:return false
+        birds.step(1.431,site.s-19.,false)
+        if birds.crust.position.distance_to(crust)>.002:return false
+        birds.step(2.1,site.s-19.,false)
+        if birds.crust.position.y<crust.y+2.5:return false
+        birds.reset()
+        birds.step(3.,site.s-9.,false)
+        if birds.alarm<.0:return false
+    birds.reset()
     return true

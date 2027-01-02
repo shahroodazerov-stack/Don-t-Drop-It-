@@ -7,6 +7,7 @@ uniform vec3 silver : source_color = vec3(1.);
 uniform vec3 shade : source_color = vec3(.6,.7,.9);
 uniform vec3 horizon : source_color = vec3(.9);
 uniform vec3 sun = vec3(0.,1.,0.);
+uniform vec3 lamp = vec3(.0,1.,.0);
 uniform float hours = 0.;
 uniform float gloom = 0.;
 varying vec3 facing;
@@ -39,6 +40,14 @@ void vertex() {
         turn = -a+1.5708+.3*sin(seed*40.);
         haze = .19;
     }
+    // Let the cotton banks thin in the opening under the painted lamp.
+    float aligned = smoothstep(.74,.976,dot(normalize(at.xz),normalize(lamp.xz)))*(1.-gloom);
+    if (INSTANCE_CUSTOM.y < 0.) {
+        height *= mix(1.,.41,aligned);
+        at.y *= 1.-.64*aligned;
+    } else {
+        at.y += aligned*31.;
+    }
     float c = cos(turn), s = sin(turn);
     mat3 spin = mat3(vec3(c,0.,-s),vec3(0.,1.,0.),vec3(s,0.,c));
     float breath = 1.+.02*sin(hours*.5+seed*30.);
@@ -58,9 +67,11 @@ void fragment() {
     float lit = smoothstep(-.65,.60,dot(n,sun))*mix(.25,1.,open*open);
     lit = mix(lit,lit*.55+.2*open,gloom);
     vec3 dark = shade*mix(.80,1.,smoothstep(-1.,.4,n.y));
-    vec3 col = mix(dark,silver,lit);
+    // The lower wool is dipped in a cool dye. Leave the top tuft cream.
+    float tipping = .44*smoothstep(.32,.4,lit)+.56*smoothstep(.4,.96,lit);
+    vec3 col = mix(dark,silver,tipping);
     // Light bleeds through the thin edge toward the sun.
     float rim = pow(1.-abs(dot(n,v)),2.5);
-    col += silver*rim*(.10+.55*pow(max(dot(v,sun),0.),6.))*(1.-gloom);
+    col += silver*rim*(.19+.55*pow(max(dot(v,sun),0.),6.))*(1.-gloom);
     ALBEDO = mix(col*1.07,horizon,clamp(haze,0.,.95));
 }

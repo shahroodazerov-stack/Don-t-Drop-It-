@@ -114,7 +114,8 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
     if mode==0 and not reverse:
         # Leave room below the hitch for the phone's home indicator at a
         # standstill, then lift our gaze up the road as speed builds.
-        aim+=.74*compact*smoothstep(.03,.92,speed)
+        var gaze:=smoothstep(.03,.92,speed)
+        aim+=(.74+.29*(1.-long))*compact*gaze
         aperture+=3.4
         back+=.45
         # The quarry bed can fill the entire bend. Lift the eye over its
@@ -147,7 +148,7 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
             aperture+=3.8
     var tight := .0
     for g in route.stretches:
-        if int(g.id) not in Course.TUNNELS and int(g.id) not in [652,661]: continue
+        if int(g.id) not in Course.TUNNELS and int(g.id) not in [652,659,661]: continue
         var gap := maxf(float(g.a)-s,s-float(g.b)-back)
         tight=maxf(tight,1.-smoothstep(-.8,6.,gap))
     for g in route.events:

@@ -61,7 +61,7 @@ func _crash() -> void:
     if note:text_at(note,Vector2(mid,197.),28,IVORY,.5,782.,false,6,TARMAC)
     var p:=Vector2(mid,h-97.)
     var help:bool=t.tries>=2 and not t.rush and not host.journey.training and d.steering_assist!=Drive.TRAINING
-    var advice:="Ease off before the bend" if d.fell else t.text("how")
+    var advice:="Ease off before the bend" if d.fell else _driving_tip(t.d.job)
     text_at(advice,p-Vector2(0.,94.),33,IVORY,.5,831.,false,7,TARMAC)
     if help:
         chip("guidance",p-Vector2(171.,0.),Vector2(306.,78.),"Try Training","shield",FOAM,COCOA,31,
@@ -206,7 +206,6 @@ func _breakdown(p:Vector2,purse:Dictionary) -> void:
         text_at(key,Vector2(p.x-181.,y),27,COCOA,.0,227.)
         text_at(number(rows[key]),Vector2(p.x+181.,y),28,TARMAC,1.,127.)
         y+=step
-    dash(p+Vector2(-196.,457.),p+Vector2(196.,457.),CRUST,2.8,7.)
 
 func _bonus_note(purse:Dictionary) -> String:
     var bonuses:=PackedStringArray()
@@ -240,7 +239,6 @@ func _summary(p:Vector2,t:Rules,result:Dictionary,purse:Dictionary,motion:float)
     _receipt_stars(t,result.stars,p+Vector2(0.,167.),motion)
     var line1:="“"+str(result.line)+"”"
     paragraph(line1,p+Vector2(0.,309.),390.,23,COCOA,.5,1.17,true,true)
-    dash(p+Vector2(-199.,350.),p+Vector2(199.,350.),CRUST,2.8,7.)
     line(p+Vector2(0.,373.),p+Vector2(0.,458.),BISCUIT,2.)
     var old:=int(purse.old_tip)
     var tipped:bool=not purse.first and result.tip>old
@@ -272,7 +270,7 @@ func _payment() -> void:
     var left:=maxf(46.,w*.052)
     var top:=cy-332.
     var p:=Vector2(left+225.,top)
-    board(Rect2(left,top,450.,664.),28.,FOAM,CRUST,8.)
+    waybill(Rect2(left,top,450.,668.),457. if itemized else 350.,PINE)
     ribbon(p+Vector2(0.,42.),399.,"Pay slip" if itemized else "Delivered!",PINE,39)
     text_at(j.job.title,p+Vector2(0.,95.),25,UMBER,.5,382.)
     if itemized:_breakdown(p,purse)
@@ -284,6 +282,8 @@ func _payment() -> void:
     chip("retry",p+Vector2(-119.,608.),Vector2(166.,75.),"Again","again",FOAM,COCOA,29)
     chip("next",p+Vector2(96.,608.),Vector2(213.,75.),label,"right",BUTTER,COCOA,30)
     _after_drive()
+    if purse.get("letter",-1)>=0:
+        chip("letters",Vector2(w-465.,65.),Vector2(238.,68.),"Read letter","mail",BUTTER,TARMAC,28)
     if not _countdown():
         var shop=host.profile.counter
         var slot:=Vector2(w-202.,165.)

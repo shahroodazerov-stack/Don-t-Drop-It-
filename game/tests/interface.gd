@@ -237,6 +237,15 @@ func rewards() -> void:
 ## the truck while a hole on the same side must send it away.
 func lane_hints() -> void:
     var ui:=game.ui
+    var unit:int=game.profile.prefs.unit
+    for choice in 2:
+        game.profile.prefs.unit=choice
+        var target:String=["17 km/h","10 mph"][choice]
+        expect(ui._pothole_speed()==target,"brake cue uses the speedometer unit")
+        for order in [1,6,1253]:
+            expect(ui._driving_tip(game.board.all[order]).ends_with(target),"pothole target on ticket "+str(order))
+        expect(ui._driving_tip(game.board.all[0])==ui.Twists.words(game.board.all[0],"how"),"cake retains the steering lesson")
+    game.profile.prefs.unit=unit
     for id in [1,3003,55]:
         var job:Dictionary=game.board.all[id]
         var spec:=game.depot.resolve(job,game.profile.build)

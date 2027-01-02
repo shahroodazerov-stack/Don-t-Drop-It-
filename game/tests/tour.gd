@@ -28,6 +28,15 @@ func _ready() -> void:
     game.profile.build.paint=9
     game.barn.rebuild(game.profile.build)
     await frames(3)
+    # The letter tray adds a separate lit viewport for the moving toy.
+    game.profile.letters=1
+    game.command("letters")
+    await frames(3)
+    game.command("wind")
+    await frames(3)
+    game.command("back")
+    game.profile.letters=0
+    await frames(2)
     for key in plan.slice(1):await visit(int(key))
     print("TOUR done")
 

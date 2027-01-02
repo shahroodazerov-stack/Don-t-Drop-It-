@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-256 -256 512 512">
+<!-- A cutout moon, hung by the north point of a little brass star. -->
+<g transform="rotate(12)">
+<circle r="205" stroke="#8aacd4" stroke-width="4" fill="none" stroke-dasharray="30 13"/>
+<circle r="186" stroke="#f5d48a" stroke-width="4" fill="#314883"/>
+<circle r="170" fill="#273a69"/>
+<path d="M64 -168C-70 -225 -214 -103 -175 48S33 229 137 119Q34 158 -8 84Q-25 53 8 28Q37 9 10 -5Q-79 -45 64 -168Z" fill="#e3a24c" stroke="#fff4b9" stroke-linejoin="round" stroke-width="10"/>
+<path d="M56 -169C-159 -195 -186 164 79 152L131 125Q24 161 -12 84Q-29 53 4 28Q33 9 6 -5Q-80 -41 56 -169" fill="#fff4c6"/>
+<path d="M-100 0Q-64 24 -36 -9Q-47 26 -83 17L-98 25L-94 14L-108 11L-97 8Z M-83 -22Q-71 -43 -43 -37Q-40 -27 -52 -30Q-66 -33 -83 -22 M-59 67 Q-42 81 -18 70Q-39 94 -59 67" fill="#5c3547"/>
+<circle cx="-91" cy="47" r="23" fill="#e98b60"/>
+<g fill="#fffad8"><circle cx="-100" cy="49" r="4"/><circle cx="-87" cy="41" r="4.5"/><circle cx="-82" cy="54" r="3.5"/></g>
+<g fill="#ffca5e">
+<path d="M82 -92 Q92 -39 135 -33 Q87 -27 83 24 Q76 -26 32 -32 Q78 -39 82 -92"/>
+<path d="M71 37L78 64L104 69L78 76L71 103L64 75L38 69L64 64Z"/>
+<circle cx="13" cy="-70" r="7"/><circle cx="95" cy="-124" r="4"/><circle cx="142" cy="14" r="6"/><circle cx="121" cy="53" r="4"/>
+</g>
+</g>
+<g fill="#ffebad"><path d="M165 -200L171 -174L194 -168L172 -160L165 -132L158 -160L133 -168L158 -175Z"/><path d="M-192 90L-185 119L-161 125L-185 132L-192 162L-200 132L-224 125L-200 118Z"/></g>
+</svg>

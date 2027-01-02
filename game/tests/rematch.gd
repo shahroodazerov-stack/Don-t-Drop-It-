@@ -106,6 +106,7 @@ func run() -> void:
     expect(game.journey.d.induction,"First drive")
     expect(game.journey.plane==null,"No plane without a personal best")
     repeat_job(0)
+    expect(is_instance_valid(game.journey.courier),"Missing a letter leaves another chance alongside a personal best")
     flight()
     repeat_job(0,true)
     repeat_job(0)

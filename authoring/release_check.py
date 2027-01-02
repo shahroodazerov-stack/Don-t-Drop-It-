@@ -25,11 +25,13 @@ def count_color(image, box, target, tolerance=6):
 
 INK = (23, 38, 54)
 YELLOW = (255, 197, 58)
+SIGN = (255, 205, 64)
+DASH = (24, 52, 67)
 PAPER = (246, 236, 213)
 
 
 def title(frame):
-    return (count_color(frame, (100, 344, 390, 413), YELLOW) > 3500
+    return (count_color(frame, (100, 344, 390, 413), SIGN) > 3500
             and count_color(frame, (888, 12, 945, 71), PAPER, 12) > 550)
 
 
@@ -43,8 +45,8 @@ def pickup(frame):
 
 def driver(frame):
     # The three-piece load and the route gauge should be visible together.
-    return (count_color(frame, (14, 16, 240, 62), INK) > 4000
-            and count_color(frame, (278, 12, 672, 59), INK) > 7000)
+    return (count_color(frame, (14, 16, 240, 62), DASH) > 4000
+            and count_color(frame, (278, 12, 672, 59), DASH) > 7000)
 
 
 def paused(frame):
@@ -60,7 +62,7 @@ def leaving(frame):
 def garage(frame):
     # The coin/star counter and hanging Drive now sign are both in view.
     return (count_color(frame, (15, 11, 232, 65), INK) > 2900
-            and count_color(frame, (332, 58, 657, 181), YELLOW) > 4600)
+            and count_color(frame, (332, 58, 657, 181), SIGN) > 4600)
 
 
 def run(executable, output):

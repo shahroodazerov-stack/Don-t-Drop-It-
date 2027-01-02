@@ -2,35 +2,43 @@
 extends Node3D
 
 const SKY := preload("res://play/daylight.gdshader")
+const NOON := preload("res://scenery/noon.svg")
+const MIDNIGHT := preload("res://scenery/midnight.svg")
+# The painted sun hangs just above the mountain ring.
+const LAMPS := [
+    Vector3(-.398,.174,-1.),Vector3(.406,.19,-1.),Vector3(-.54,.18,-1.),
+    Vector3(.45,.215,-1.),Vector3(-.39,.18,-1.),Vector3(-.44,.18,-1.),Vector3(.43,.19,-1.)
+]
 const GRASS := preload("res://play/pasture.gdshader")
 const WATER := preload("res://play/stream.gdshader")
 # Meadow shadow, grass tips, bare cliff, shoulders.
 const Clouds := preload("res://play/clouds.gd")
 const Handmade := preload("res://inspection/handmade.gd")
 const FIELDS := [
-    ["497d52","b4bf5c","8c827a","c5a276"],
-    ["326355","a8ab4e","86776a","b58f60"],
-    ["3c8a6e","b9c878","bcab90","dcc295"],
+    ["207567","dace58","8c827a","c5a276"],
+    ["195759","e8ae40","86776a","b58f60"],
+    ["087c78","c4d577","bcab90","dcc295"],
     ["9ebed2","dfeaf0","7489a0","d9dcd8"],
     ["b06a51","e7ae6e","9d5a49","d9a066"],
     ["4b7963","a6b875","957565","b39f86"],
     ["526979","ada574","8d6a5e","ab8768"]
 ]
 const SKIES := [
-    ["438ec8","c8ecee","fff3d9","a4bfd6","d1e3ee"],
-    ["7684b4","f5d3ab","fbeacb","c79a9b","ecc9aa"],
-    ["319dcb","c9f0ea","fff5de","a7bfd0","c3e8e9"],
-    ["6d92b8","e6f0f2","fbf8f0","b8ccd9","dce9ee"],
-    ["6a9cc0","f6d8a8","fbe9c8","d3a294","f0cda2"],
-    ["7291bd","f7dfc5","fbf3e4","c9b0b2","f2d6bd"],
-    ["4f669c","eab5a6","f9dcb8","a3869c","e8c0a6"]
+    ["0077a3","f7f7ce","fff5d7","68aec8","b7e2d5"],
+    ["5469a6","ffd387","ffefba","bd7174","ffd4a1"],
+    ["007baa","ffe9b3","fff5de","69adbd","a3e2db"],
+    ["35659e","e0fffc","fbf8f0","b8ccd9","dce9ee"],
+    ["17658c","ffd57f","fbe9c8","ce8367","fdc385"],
+    ["4465ae","ffbc72","ffe3a8","ca7685","ffd0a1"],
+    ["403988","ff9c73","ffd887","ac526a","ffb18f"]
 ]
 const WET := ["597199","b1c6da","cfdfed","6e85a5","abbbd3"]
-const DARK := ["111344","6a67ab","848cd9","352967","474884"]
+const DARK := ["0c1642","626bb1","8ab6e6","322363","51468f"]
 const FROZEN := ["6881a1","c6dded","edf7fc","8faab4","d2e2ee"]
 var sky_material := ShaderMaterial.new()
 var soil := ShaderMaterial.new()
 var stream := ShaderMaterial.new()
+var spill:ShaderMaterial
 var sun := DirectionalLight3D.new()
 var fill := DirectionalLight3D.new()
 var env := Environment.new()
@@ -65,10 +73,15 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
         sky_material.set_shader_parameter(["zenith","horizon","silver"][n],Color(shades[n]))
     sky_material.set_shader_parameter("sun",sunlight)
     sky_material.set_shader_parameter("crystal",1. if dark else .0)
+    sky_material.set_shader_parameter("lamp",LAMPS[zone].normalized())
+    sky_material.set_shader_parameter("face",MIDNIGHT if dark else NOON)
+    sky_material.set_shader_parameter("storm",1. if storm or inside else .0)
+    sky_material.set_shader_parameter("size",.112 if dark else .103)
     clouds.install(district*7+3,detail,storm)
     for n in 3:
         clouds.wool.set_shader_parameter(["horizon","silver","shade"][n],Color(shades[n+1]))
     clouds.wool.set_shader_parameter("sun",sunlight)
+    clouds.wool.set_shader_parameter("lamp",LAMPS[zone])
     add_child(clouds)
     soil.shader=GRASS
     for n in 4: soil.set_shader_parameter(["low","high","stone","verge"][n],Color(field[n]))
@@ -91,8 +104,8 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     if DisplayServer.get_name()!="headless":
         RenderingServer.frame_pre_draw.connect(_attach_sky,CONNECT_ONE_SHOT)
     env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color=Color("bdcafd") if dark else (Color("ffe4de") if inside else (Color("dcd6f6") if sunset else Color("d3e3ff")))
-    env.ambient_light_energy=.455 if dark else (.63 if inside else (.56 if storm else .41))
+    env.ambient_light_color=Color("bdcafd") if dark else (Color("ffe4de") if inside else (Color("cbcbff") if sunset else Color("bcdfff")))
+    env.ambient_light_energy=.455 if dark else (.63 if inside else (.56 if storm else .395))
     env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
     env.tonemap_exposure=1.02 if dark else .868
     env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
@@ -105,13 +118,13 @@ func install(district:=0, dark:=false, storm:=false, detail:=2, inside:=false) -
     env.fog_sun_scatter=.08
     env.fog_light_energy=.91
     env.adjustment_enabled=true
-    env.adjustment_contrast=1.035
+    env.adjustment_contrast=1.035 if inside or dark else 1.07
     env.adjustment_saturation=1.065
     skybox.environment=env
     add_child(skybox)
     add_child(sun)
     sun.light_color=Color("94b9ff") if dark else (Color("ffd2a0") if sunset else Color("ffe9c8"))
-    sun.light_energy=.296 if dark else (.155 if storm else (.341 if inside else .46))
+    sun.light_energy=.296 if dark else (.155 if storm else (.341 if inside else .535))
     sun.light_specular=.62
     sun.shadow_bias=.023
     sun.shadow_normal_bias=.489
@@ -155,6 +168,7 @@ func tick(seconds:float) -> void:
     clouds.wool.set_shader_parameter("hours",seconds)
     soil.set_shader_parameter("hours",seconds)
     stream.set_shader_parameter("seconds",seconds)
+    if spill:spill.set_shader_parameter("seconds",seconds)
 
 # Sample the triangles the stream shader actually draws. Interpolating the
 # displaced rows matters on the lake where one quad can span forty metres.
