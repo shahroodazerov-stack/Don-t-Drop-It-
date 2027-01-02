@@ -240,6 +240,17 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
         focus=center-pull*1.5
         focus.y+=aim
         aperture=44.
+    elif mode==0 and s<route.start+12.:
+        # A tall load on the lowboy can hide its tail just below the
+        # screen. Open the lens only as far as this hitch needs, then
+        # ease back to the driving shot over the first twelve metres.
+        var hitch:=d.frame*Vector3(.0,.2,rig.rear)
+        var eye:=Basis.looking_at(focus-follow).transposed()*(hitch-follow)
+        if eye.z<-.1:
+            # 0.88 of the half-height leaves 6% below the bumper.
+            var required:=rad_to_deg(2.*atan(eye.y/(.88*eye.z)))
+            var excess:=maxf(.0,minf(63.,required)-aperture)
+            aperture+=excess*(1.-smoothstep(.0,12.,s-route.start))
     if force or snap:
         kick=.0
         kick_rate=.0
