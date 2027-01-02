@@ -114,6 +114,23 @@ const SPILLWAYS:={
 const HENHOUSE:=[-632,654,632,626,626,641,632,626,626,651,626,636,628,
         626,626,626,632,660,-632,626,626,628,"log",626,626,626,632,650,-632]
 
+## Work on the line. Keep the crossing on the straight and the lorries
+## clear of the approach. The wider trailers get the road bypass in Course.
+const WORKS:={
+    # The cheese press waits for the express on the coastal road.
+    1269:[627,"gulls",627,694,627,634,625,-634,627,650,627,627,632,627,-632,627,625,648,627,627,627,"net",627,627],
+    # Retractable posts outside the machine shop on the quay.
+    1290:[625,648,627,627,"posts","gulls",627,627,650,627,627,632,627,-632,627,627,634,625,-634,627,627,"net",627,627],
+    # Milling the left lane between the two viaducts.
+    1293:[630,675,630,630,630,632,630,-632,630,658,630,630,"dust",630,"crew",630,658,630,630,630,"rock",630,630],
+    # The stock train crosses the boiler run below the snow shed.
+    1295:[629,641,629,629,629,-632,629,632,629,1254,629,629,"snow",629,629,629,676,629,694,629,655,629,629,629,655,629,629],
+    # Carry the saw past the quarry chain on the far bank.
+    1300:[630,658,630,"chain",630,"dust",630,630,652,630,630,675,630,630,630,"rock",630,630],
+    # A leak in the line to the new park fountain.
+    1328:[630,658,630,630,630,675,630,630,660,630,630,"dust",630,"jet",630,632,630,-632,630,630,"rock",630,630,630,632,630,-632,630]
+}
+
 ## The approaches to Red Mesa should still feel different when the
 ## high cab takes the open bypass around the galleries.
 const MESA:={
@@ -135,6 +152,8 @@ static func route(job: Dictionary, specs: Dictionary) -> Array:
     var road: Array
     if job.key==1271:
         road=HENHOUSE
+    elif WORKS.has(job.key):
+        road=WORKS[job.key]
     elif MESA.has(job.key):
         road=MESA[job.key]
     elif job.twist=="slosh" and SPILLWAYS.has(job.key):

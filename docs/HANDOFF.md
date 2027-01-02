@@ -36,13 +36,14 @@ The [test guide](DEVELOPMENT.md#regression-checks) gives the commands. Run from 
 | Area | Result |
 |---|---|
 | Variety | 30 rule types across 56 story jobs. All seven districts occur on every page of freight. Each full page has at least 11 rule types across 12 cards. The last seven cards all differ. |
-| Road shapes | The [itinerary test](../game/tests/itineraries.gd) sampled 259,281 points on the 248 assigned routes and 2,841 additional truck fits. It found no repeated centre lines within the assigned set or within the jobs available to any single vehicle. |
+| Road shapes | The [itinerary test](../game/tests/itineraries.gd) sampled 259,310 points on the 248 assigned routes and 2,841 additional truck fits. It found no repeated centre lines within the assigned set or within the jobs available to any single vehicle. |
 | Opening camera | The [bumper check](../game/tests/bumpers.gd) covered 3,089 truck and cargo pairings. Five lowboy loads had too little room below the tail. With the revised lens, even the lowest hitch leaves 6% of the picture clear. |
 | Players and places | 248 requests, 744 different receipt lines, 131 loading and receiving sites. The [dock test](../game/tests/dock.gd) checked 265 combinations across 25 vehicles and passed 698,592 assertions. |
 | Story | A scripted trip through the 56 jobs earned 65 prizes and passed 682 integration checks. The [milk test](../game/tests/creamery.gd) ran 202 trips. The [foal test](../game/tests/escort.gd) ran 96. |
 | Frostcap | 162 snow globe drives in 18 trucks, 140 perfect. 170 lunch drives in 17 trucks. The initial camera test found a low hitch. A repeat with the lift in view cleared the bottom of the phone. |
 | Riverton and Rocket Ridge | The picture race covered 15 vehicles, 105 drives and 146,496 checks. The night shift covered 72 drives. Polarity covered 160 across 16 trucks. |
 | Input | The first uneven Classic pass delivered 247 of 248. Chicken Coop ran off a cliff. After moving the turn and rebuilding the crossing, 12 drives across three timings and four seeds kept all three straps. The touch suite also caught an overlap between a greeting and feeding Dot. The new site leaves at least ten metres between prompts on every compatible truck. |
+| Rail and quarry | After six models dropped out of the roads, I put the express and stock train on Cheese Press and Boiler Chest. The lathe truck goes through bollards. The saw truck meets the quarry chain. Valve Block passes a milling crew and Park Fountain passes a burst main. The [errands test](../game/tests/errands.gd) checks the crossings at rest, on approach, after clearance and on retry. |
 | Photo stops | The [visits test](../game/tests/visits.gd) passed 673 checks headless and 679 with screenshots. [Location sound](../game/tests/location_sound.gd) passed 5,968 checks on 21 timed effects. |
 | Browser | 21 loader tests passed. The local packer produced 893 files, 468 MB of game data in all, with the first 35 MB required for startup. Engine and page files are extra. The loader fetches more data for the first road. |
 

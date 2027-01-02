@@ -14,6 +14,7 @@ func check(ok:bool,text:String)->void:
 
 func _init()->void:
     survey()
+    roadworks()
     baskets()
     basket_lanes()
     halts()
@@ -113,6 +114,39 @@ func survey()->void:
         for i in q.stops.size():
             check(locations[i]==q.stops[i].s and not q.stops[i].hit,"same street on retry")
     check(jobs.size()==Work.TRAYS.size() and busiest*6<board.extra.size(),"variety across freight")
+
+## Look at the built roads. A timetable in the road book is easy to
+## lose when another rule clears a run for a jump or a speed test.
+func roadworks()->void:
+    for key in [1269,1290,1295,1300]:
+        var d:=make(board.all[key])
+        var expected:int={1269:694,1290:1222,1295:694,1300:1224}[key]
+        var found:=false
+        for gate in d.world.gates:
+            if gate.id!=expected:continue
+            found=true
+            var s:=float(gate.s)
+            check(s-d.route.start>46. and d.route.finish-s>36.,"space around crossing "+str(key))
+            d.world.advance(DT,s-48.,16.)
+            check(not gate.running,"idle crossing")
+            d.world.advance(DT,s-42.,16.)
+            check(gate.running and gate.value==.0,"warning before opening")
+            for frame in ceili(gate.duration/DT):d.world.advance(DT,s-6.,.0)
+            check(gate.value>=.999 and not gate.passed,"gate opens for stopped driver")
+            d.world.advance(DT,gate.clear+4.,6.)
+            check(gate.passed,"gate behind the load")
+            d.again()
+            check(not gate.passed and not gate.running and gate.value==.0,"gate resets for retry")
+        check(found,"missing crossing "+str(key))
+    for key in [1293,1328]:
+        var d:=make(board.all[key])
+        var found:=false
+        for item in d.world.obstacles:
+            if item.id!=(1265 if key==1293 else 1246):continue
+            found=true
+            check(item.type==("park" if key==1293 else "puddle"),"mill or water main")
+            check(item.s>d.route.start+45. and item.s<d.route.finish-39.,"work area outside depots")
+        check(found,"missing roadworks "+str(key))
 
 func approach(d:Drive,gap:float)->void:
     var q:Duties=d.twist.errand

@@ -26,41 +26,11 @@ def update():
             f"| {start:04}–{start+n-1:04} | [{label}]({guide}) | {len(data)} | {pair} | [GLB](game/art/{prefix}) · [Blender](authoring/blends/{prefix}) · [Index](game/catalog/{prefix}.json) |"
         )
     table = "\n".join(rows)
-    readme = f"""# Don't Drop It!
-
-Grandma made the tiny couple on top of the wedding cake. Between the bakery and the orchard lie 349 metres of country road and two trampolines. Get them to the reception in one piece, then try the downhill piano delivery. The brakes are out.
-
-**[Play in your browser](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/)** · [Controls and play guide](docs/PLAY.md) · [Build for iPhone](docs/IPHONE.md) · [Build and test](docs/DEVELOPMENT.md)
-
-[![The Bluebell on its way to the wedding](docs/play/cake.jpg)](https://shahroodazerov-stack.github.io/Don-t-Drop-It-/)
-
-## Drive the Bluebell
-
-Choose **Deliver the cake** or press **Enter**. Hold **Go** with your right thumb and slide your left between the arrows to steer. On a keyboard, use **WASD** or the **arrow keys**. If the cake starts to lean, steer the same way to catch it.
-
-From the garage, choose **Drive now** for the next job. Open the **Job board** and tap the star to find **House Specials**. Try catching a fish in midair or keeping an ice swan under a moving cloud.
-
-| | |
-|:---:|:---:|
-| ![The workshop lift](docs/play/lift.jpg) | ![A sleeping bear on the forest road](docs/play/bear.jpg) |
-| Try a set of springs before you buy | Coast downhill to keep Maple asleep |
-| ![The aquarium delivery in Port Limone](docs/play/docks.jpg) | ![The phone controls on the road](docs/play/phone.jpg) |
-| Get under the ring before the fish lands | Tap the brake in a bend to start a slide |
-| ![Nell alongside the Bluebell](docs/play/coast.jpg) | ![The Honey Wheel and its letter](docs/play/wheel.jpg) |
-| Lift both pedals to take the letter | Wind the key to let the newlyweds ride again |
-| ![A postcard from the road](docs/play/surprise.jpg) | ![The local photo album](docs/play/album.jpg) |
-| Photograph the wildlife | Star a favourite in the album |
-
-- **248 deliveries** across seven districts, with 56 story jobs, five specials and 187 repeatable freight orders.
-- **24 vehicles and a custom chassis**, with trailers, suspension, restraints, twelve free paint options and accessories.
-- **Seven wind-up toys** hidden in [Nell’s post](docs/PLAY.md#nells-post). Find all seven to invite her into your photos.
-- **Paper plane races** against a personal best or a friend’s shared time, plus seven collectible district stamps for postcards.
-- **65 keepsakes**, an 18-subject photo safari, a postcard album and a toy box with every model.
-- **10 original music tracks** and 148 effects and ambience cues. See the [audio guide](docs/AUDIO.md).
-
-The game is free. Every route and vehicle is available through play. The separate [iPhone test build](docs/IPHONE.md#test-the-shop) adds two cosmetic paint packs with local StoreKit prices and a voluntary bonus using a Google sample ad. No real payments are enabled.
-
-To run locally, import [game/project.godot](game/project.godot) in **Godot 4.8**, wait for the initial import and press **F5**. The [packaging guide](docs/DEVELOPMENT.md#package-a-desktop-build) covers Linux, Windows and macOS.
+    # The player guide and screenshots above the index are edited by hand.
+    target = ROOT / "README.md"
+    heading = "## 3D model library"
+    intro = target.read_text().partition(heading + "\n")[0] if target.exists() else "# Don't Drop It!"
+    readme = f"""{intro.rstrip()}
 
 ## 3D model library
 
@@ -110,7 +80,7 @@ Read [the production guide](authoring/README.md) before changing an asset. Revie
 
 The library contains {count:,} triangles in aggregate. Stream only the assets used in a scene. Use Godot's mesh LOD and instancing for repeated world props. See [distance meshes](docs/DISTANCE.md) for a lighter second set that keeps the part hierarchy.
 """
-    (ROOT / "README.md").write_text(readme)
+    target.write_text(readme)
 
 
 if __name__ == "__main__":
