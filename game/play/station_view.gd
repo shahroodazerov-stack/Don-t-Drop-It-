@@ -221,10 +221,13 @@ func _porter(camera: Lens, stop: Dock, t: float, time: float, aspect: float, swa
         var drift:=sin(time*.317)*sway if t>=1. else .0
         var tent:=stop.model.global_transform
         var narrow:=(1.-smoothstep(1.33,1.88,aspect))*present
-        var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75-.18*narrow,4.8+1.29*narrow)
+        # On a tablet, widen the angle while the courier is holding the
+        # cake. Wait for both hands to clear before easing out of the tent.
+        var retreat:=narrow*smoothstep(2.25,3.47,walk)
+        var eye:=tent*Vector3(lerpf(-.51,.31,step)+.18*drift,2.75-.18*narrow,4.8+1.29*retreat)
         var couple:=tent*Vector3(.3*present+.145*narrow,lerpf(2.36,1.78,set_down),-1.79)
         var offset:=lerpf(.08,.407,present)
-        var lens:=lerpf(56.,54.5+1.5*narrow,step)
+        var lens:=lerpf(56.,54.5+1.5*narrow,step)+8.5*(narrow-retreat)
         var axes:=_axes(eye-couple,lens,aspect,offset)
         # _place measures distance along the lens axis.
         _place(camera,axes,couple,axes.z.dot(eye-couple),lens,aspect,offset)
