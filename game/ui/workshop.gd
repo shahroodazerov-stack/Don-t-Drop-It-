@@ -73,14 +73,19 @@ func _selection(key:String,id:int,fitted:bool) -> void:
     else:chip("fleet",toggle,Vector2(233.,66.),"Vehicles","truck",FOAM,COCOA,28)
 
 func _buy_part(key:String,id:int,fitted:bool,locked:bool,price:int,short:int) -> void:
+    # Leave the reset button its full padded hit area on a 4:3 tablet.
+    # Keep the left edge clear of the part description as the row narrows.
+    var left:=mid+330.5
+    var width:=minf(241.,w-121.-left)
+    var at:=Vector2(left+width*.5,h-264.)
+    var size:=Vector2(width,75.)
     if key=="paint" and not host.profile.counter.allows(id):
         var shop=host.profile.counter
         var amount:String=shop.prices.get(shop.pack(id),"")
-        var at:=Vector2(mid+451.,h-264.)
         if shop.busy or not amount:
-            pill(at,Vector2(241.,75.),18.,TARMAC)
-            text_at("Waiting…" if shop.busy else "Unavailable",at,28,IVORY,.5,219.)
-        else:chip("buy_finish."+str(id),at,Vector2(241.,75.),"Buy "+amount,"",BUTTER,COCOA,30)
+            pill(at,size,18.,TARMAC)
+            text_at("Waiting…" if shop.busy else "Unavailable",at,28,IVORY,.5,width-22.)
+        else:chip("buy_finish."+str(id),at,size,"Buy "+amount,"",BUTTER,COCOA,30)
         return
     var words:="Fit part"
     var icon:="check"
@@ -105,7 +110,7 @@ func _buy_part(key:String,id:int,fitted:bool,locked:bool,price:int,short:int) ->
     elif key=="paint":words="Repaint"
     elif key=="truck":words="Choose"
     elif not id:words="Restore" if key=="rim" else "Remove"
-    chip("fit",Vector2(mid+451.,h-264.),Vector2(241.,75.),words,icon,color,ink,32)
+    chip("fit",at,size,words,icon,color,ink,32)
 
 func _tray(key:String,chosen:int) -> void:
     var p:=Vector2(mid,h-111.)

@@ -219,7 +219,8 @@ func _district_picker(p:Vector2,zone:int) -> void:
         var open:bool=host.profile.open(i)
         var selected_zone:=i==zone
         var icon:="lock" if not open else ("star" if i==Board.SPECIAL_PAGE else "")
-        round_button("region."+str(i),center,icon,"",35. if selected_zone else 32.,
+        # Equal radii keep the touch boundary halfway between the two pins.
+        round_button("region."+str(i),center,icon,"",35.,
             BUTTER if selected_zone else FOAM,TARMAC)
         if not icon:text_at(str(i+1),center,28,TARMAC)
     chip("freight",p+Vector2(wing,0.),Vector2(242.,69.),"Freight board","cube",PINE,IVORY,26)
