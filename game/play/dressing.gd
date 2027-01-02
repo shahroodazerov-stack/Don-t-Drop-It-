@@ -202,6 +202,8 @@ func _hill(s:float,x:float,weight:=1.) -> Basis:
     return Basis.looking_at((a-b).normalized(),y)
 
 func _reserve() -> void:
+    for bay in r.bays:
+        used(r.at(bay.x,(r.width(bay.x)+1.6)*bay.y),3.1)
     for rec in r.stretches:
         if rec.id==694:
             for axis in range(-5,6):
@@ -758,6 +760,18 @@ func _cables() -> void:
             used(mid,1.14)
             return
 
+func _advance_sign(id:int,s:float,side:float) -> void:
+    # From the driving seat a little sign immediately before a stop can
+    # hide a whole person. Put that warning across the road or further back.
+    for back:float in [.0,4.8,9.]:
+        for switch:float in [side,-side]:
+            var at:=s-back
+            if at<r.start or r.beside_bay(at+2.6,switch,4.12):continue
+            var pt:=valley.ground(at,switch*3.98*span)
+            if not space(pt,.54):continue
+            _stamp(id,Transform3D(_face(at,-.224*switch),pt),88.,.75)
+            return
+
 func _markers() -> void:
     for part in r.stretches:
         var s := float(part.x)
@@ -765,12 +779,10 @@ func _markers() -> void:
         if part.id in Course.BRIDGES or part.id in Course.TUNNELS:
             var id := 870 if part.id in Course.BRIDGES else 873
             var before := float(part.a)-8.4
-            var pt := valley.ground(before,3.95*span)
-            if space(pt,.53): _stamp(id,Transform3D(_face(before,-.24),pt),88.,.71)
+            _advance_sign(id,before,1.)
         if part.id in [632,633,634,638,639,640,641,643,644]:
             var before := float(part.a)-5.28
-            var pt := valley.ground(before,-4.021*span)
-            if space(pt,.55): _stamp(864 if part.id<638 else 863,Transform3D(_face(before,.215),pt),84.,.78)
+            _advance_sign(864 if part.id<638 else 863,before,-1.)
         if s<r.start+12. or s>r.finish-21.: continue
         if part.id in [694,644,645] or part.kind!="lane": continue
         if rng.randf()<.64:

@@ -146,10 +146,73 @@ func event(key:String,data) -> void:
         "greeting":
             bus.spatial(&"cheer",data,-6.)
             say("Crew cheering",2,1.5)
+        "knock":
+            # Only two actual drum strokes. A third click would play
+            # the player's part for them.
+            if data<2:
+                bus.play(&"knock",-2.,.83 if data==0 else 1.32,.0)
+                bus.play(&"clack",-9.,1.36 if data==0 else .93,.0)
+                say("One knock" if data==0 else "Two knocks",3,.48)
+        "wake":
+            bus.play(&"creak",-5.,1.48)
+            bus.play(&"warn",-9.,.81)
+            say("Wings rustling",3,.94)
+        "watch":
+            bus.play(&"snap",-5.,.81)
+            say("Eyes open",3,.88)
+        "spring":
+            bus.play(&"twang",-6.,1.22)
+            bus.play(&"flop",-9.,1.13)
+            say("Spring releases",2,.69)
+        "slop":
+            bus.play(SLOSH[slosh%4],-5.,1.08,.22)
+            slosh+=1
+            say("Liquid spilling",2,.66)
+        "lamp":
+            bus.play(&"socket",-10.,1.+.07*data,.052)
+            if data==5:
+                bus.play(&"ding",-6.,1.4)
+                say("Lights on",2,.82)
+        "reverse_poles":
+            bus.play(&"lift",-8.,1.68)
+            say("Magnet reversed",2,.93)
+        "repelled":
+            bus.play(&"scrap",-7.,1.61)
+            bus.play(&"swipe",-6.,1.23)
+            say("Metal rattles away",2,1.1)
+        "passed":
+            match d.twist.kind:
+                "span","hop":
+                    bus.varied(&"clack",-5.,.15)
+                    bus.varied(&"splinter",-8.,.12)
+                    say("Barrier rattles",3)
+                "band":
+                    bus.play(&"twang",-5.,.56)
+                    say("Out of time",2)
+                "lookout":
+                    bus.play(&"rattle",-4.,.72)
+                    say("Spotted",2)
+                "sail":
+                    bus.play(&"snap",-5.,.87)
+                    say("Rope snaps",2)
+                _:
+                    bus.play(&"denied",-8.,.93)
+                    say("Missed stop",2)
+        "served":
+            match d.twist.kind:
+                "span":bus.varied(&"latch",-7.,.13)
+                "lookout":
+                    bus.varied(&"snore",-6.,.11)
+                    say("Snoring",2,.94)
+                "band":bus.play(&"rattle",-11.,1.6)
+                "sail":bus.play(&"tighten",-10.,1.08)
+        "almost":bus.play(&"tick",-6.,.7)
         "horn":
+            if d.twist and d.twist.errand and d.twist.errand.in_use() and d.twist.kind!="band":
+                return
             var cue:=&"airhorn" if heavy else (&"beep" if d.setup.truck in [2,20,21] else &"horn")
             bus.varied(cue,-6.)
-            say("Horn",1,.77)
+            say("Horn",2 if d.twist and d.twist.kind=="band" else 1,.77)
         "bump","land":
             var level:=clampf(data,.0,1.)
             bus.varied(&"knock" if key=="bump" else &"thump",-14.+level*7.,.095,.25)

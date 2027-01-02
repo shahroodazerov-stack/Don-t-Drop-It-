@@ -204,6 +204,10 @@ func _order_photo(job:Dictionary,index:int,center:Vector2,hue:Color,open:bool,sp
         coin(Vector2(-34.,76.),14.)
         text_at(str(job.pay)+"+",Vector2(-11.,76.),23,COCOA,.0,89.)
     if index==7 and not special:print_tile(Tile.WON,Vector2(89.,-57.),19.)
+    if can and job.twist:
+        var style:=Vector2(91.,-8.)
+        dot(style,23.,IVORY)
+        job_pin(job.twist,style,20.)
     button_pin(Vector2(79.,-95.),11.,[RED,BLUE,LEAF,GOLD][index%4])
     begin_print()
 
@@ -279,6 +283,9 @@ func _ticket() -> void:
     if not handmade:badge(post,timer(route.par),"clock",157.,STEEL,IVORY,23)
     badge(post+Vector2(gap-9.,0.),_tag_line(job),"",181.,hue,IVORY,24)
     if handmade:
+        var at:=post-Vector2(228.,.0)
+        dot(at,24.,BISCUIT)
+        job_pin(job.twist,at,21.)
         text_at(Twists.words(job,"goal"),center+Vector2(0.,460.),34,TARMAC,.5,501.)
         var how:String=_driving_tip(job)
         text_at(how,center+Vector2(0.,507.),23,PINE,.5,502.,true)

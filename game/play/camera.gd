@@ -128,6 +128,20 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
             # close. Leave room for its tail until the speed lens opens.
             var tail:=wide*smoothstep(10.,14.,behind)*(1.-smoothstep(.02,.79,speed))
             back+=tail*maxf(.0,8.5-height*1.92)
+        # Leave the next hurdle visible over the roof. Keep a steady height
+        # through a line of gates. Rising and dropping at every post makes
+        # the player judge the jump with a moving horizon.
+        if d.twist and d.twist.errand:
+            match d.twist.kind:
+                "hop","span","dynamo":
+                    var rise:=1.58+.39*height+.19*maxf(.0,behind-3.)
+                    if d.twist.kind=="span":rise*=.89
+                    if d.twist.kind=="dynamo":rise*=.82
+                    elevation+=rise
+                    aim-=.12*long
+                    back+=.12*rise
+                    aperture+=.41*rise
+                "round","local","salvage":elevation+=.64+.4*long
     if d.twist and d.twist.wide_fuse and not reverse:
         # Keep the launch lane in view over a long deck. The shallow
         # chase angle hides a cooling pool directly behind the rocket.

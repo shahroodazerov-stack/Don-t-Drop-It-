@@ -12,6 +12,22 @@ const Animals := preload("res://inspection/animals.gd")
 const Coin := preload("res://play/coin.gd")
 const Contact := preload("res://play/contact.gd")
 const Spring := preload("res://play/spring.gd")
+const Chalk:=preload("res://play/chalk.gd")
+const Crossing:=preload("res://play/crossing.gd")
+var crossings:Array[Crossing]=[]
+const Carp:=preload("res://play/carp.gd")
+var socks:Array[Carp]=[]
+const Garland:=preload("res://play/garland.gd")
+var strings:Array[Garland]=[]
+const Market:=preload("res://play/market.gd")
+var markets:Array[Market]=[]
+const Perch:=preload("res://play/perch.gd")
+const Peck:=preload("res://play/peck.gd")
+const Dozer:=preload("res://play/dozer.gd")
+const SpiritLevel:=preload("res://play/spirit_level.gd")
+var perch:Perch
+const Filings:=preload("res://play/filings.gd")
+var filings:Filings
 const Rattle:=preload("res://play/rattle.gd")
 const Parasol:=preload("res://play/parasol.gd")
 const GRAVITY := 13.
@@ -79,7 +95,46 @@ func install(drive:Drive,vehicle:Rig,floor_mesh:Valley,fx:Effects,sound:Mixer) -
     mixer=sound
     wildlife=Animals.new(d.route.db)
     rng.seed=77
+    if t.kind in ["round","local","span","hop","dynamo","sail"]:
+        for stop in t.errand.stops:
+            Chalk.new().paint_stop(d.route,t.errand,stop,self)
     match t.kind:
+        "salvage":
+            filings=Filings.new()
+            add_child(filings)
+            filings.build()
+            filings.hide()
+        "band","lookout","slosh":
+            match t.kind:
+                "band":perch=Peck.new()
+                "lookout":perch=Dozer.new()
+                "slosh":perch=SpiritLevel.new()
+            add_child(perch)
+            perch.mount(rig)
+        "dynamo":
+            for stop in t.errand.stops:
+                var lights:=Garland.new()
+                add_child(lights)
+                lights.build(d,rig,stop)
+                strings.append(lights)
+        "sail":
+            for stop in t.errand.stops:
+                var sock:=Carp.new()
+                add_child(sock)
+                sock.build(d,rig,stop)
+                socks.append(sock)
+        "span","hop":
+            for stop in t.errand.stops:
+                var post:=Crossing.new()
+                add_child(post)
+                post.build(d,stop)
+                crossings.append(post)
+        "round","local":
+            for stop in t.errand.stops:
+                var stall:=Market.new()
+                add_child(stall)
+                stall.open(d,stop,earth)
+                markets.append(stall)
         "eggs":
             goose=wildlife.animal(d.job.pest)
             add_child(goose)
@@ -490,6 +545,14 @@ func _sound(key:StringName,db:=-5.,pitch:=1.) -> void:
 
 func event(key:String,data) -> void:
     match key:
+        "repelled":
+            effects.spark(d.route.at(data.s,data.x)+Vector3.UP*.64,13)
+        "slop":
+            if perch is SpiritLevel:perch.spill(rig,data,effects)
+        "served":
+            if markets:
+                markets[data.n].arrive(rig)
+                _sound(&"swipe",-8.,1.34 if t.kind=="round" else .8)
         "lap":
             _refill()
             _sound(&"winner",-9.,1.1)
@@ -588,6 +651,23 @@ func _heading() -> Vector3:
 func _lose(gone:int) -> void:
     if not is_instance_valid(rig.cargo):return
     var out:=_heading()
+    if t.errand:
+        if t.kind=="slosh":
+            _sound(&"splash",-6.)
+            effects.fling(_tank(),true,23)
+        elif t.kind=="salvage":
+            _sound(&"pull",-6.,.75)
+            effects.spark(_tank(),13)
+        elif t.last_loss=="lean" or t.kind in ["span","hop","sail"]:
+            _sound(&"buckle",-7.,.87+gone*.08)
+            _crumbs(_tank(),out,9,Color("f5b431"))
+        if gone>=Twist.FULL:
+            # Missed calls end with the driver looking at the unserved
+            # cargo. Only a physical loss should hurl it into the street.
+            if d.fell or t.last_loss=="lean" or t.kind in ["span","hop","sail"]:
+                _tip(out)
+            else:_sound(&"close",-6.,.66)
+        return
     match t.kind:
         "cake":
             # The top tier takes the couple along. After that, whatever is highest.
@@ -852,6 +932,16 @@ func step(dt:float) -> void:
 ## Once per drawn frame.
 func draw(dt:float,driving:bool) -> void:
     clock+=dt
+    for market in markets:market.tick(d,rig,effects,mixer,dt,clock)
+    for post in crossings:post.tick(d,clock)
+    for sock in socks:sock.tick(d,clock)
+    for lights in strings:lights.tick(d,clock)
+    if filings:
+        if driving:filings.tick(d,rig,clock)
+        else:filings.hide()
+    if perch:
+        perch.visible=driving
+        if driving:perch.tick(d,rig,clock)
     _shine(dt,driving)
     _spilt(dt)
     if driving:_sparks(dt)
@@ -1028,6 +1118,9 @@ func _refill() -> void:
 
 ## Put every piece back. The mess stays where it fell.
 func reset() -> void:
+    for market in markets:market.close()
+    if t.kind=="local" and d.job.cargo==336 and is_instance_valid(rig.cargo):
+        for key in ["End_1","End_2"]:rig.Motion.pose(rig.cargo,rig.item,key,0.)
     if spirit:spirit.reset()
     burn=0.
     for b in loose:(b.patch as MeshInstance3D).free()

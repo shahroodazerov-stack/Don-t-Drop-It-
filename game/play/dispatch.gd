@@ -24,21 +24,21 @@ const PRIZES := [
 const PINNED := [
     [210,1,1271,1075,1,"Something blue","Grandma made our toppers. Keep the two of us upright until the first dance!","vows"],
     [263,1,1272,1085,1,"The milk round","The lids on those churns are just resting on top. And nobody has mended this road since spring.","dairy"],
-    [267,1,511,1087,1,"A peck of trouble","Pressing starts at noon. Come down the orchard road before the sheep head home.","orchard"],
+    [267,1,511,1087,1,"A peck of trouble","Look for my nieces with the big baskets. An apple apiece ought to keep them happy till noon.","orchard"],
     [268,8,1273,1086,2,"Against the grain","Take my tractor and the hay wagon. Do not tell the goose what is in the sacks.","grain"],
-    [273,20,505,1093,2,"Brick by brick","We’re putting the barn back up. Keep your forks low and those bricks straight.","forks"],
+    [273,20,505,1093,2,"Brick by brick","I’m three bricks short of a chimney. Stop at the green awnings. They’ve put a few aside.","forks"],
     [266,4,1275,1113,2,"Pumpkin royalty","I spent all summer growing this one. Take the back way past the flower stalls.","prize"],
     [346,21,1270,1109,2,"Four strings","Our cellist is at the chapel. The cart is tiny, but the cello fits. Every bump costs a string.","strings"],
-    [380,13,502,1074,3,"A house call","My kitchen is still in there. The council cleared both lanes all the way to the grange.","wide"],
+    [380,13,502,1074,3,"A house call","They’ve given us half the road for the house. My kitchen alone takes up most of that.","wide"],
 
     [1021,1,575,1099,1,"Let sleeping bears lie","Maple fell asleep at the ranger station. Leave the horn alone and coast over the loose boards.","nap"],
     [227,5,1280,1069,1,"Lunch in the branches","We left our lunch at the trailhead. Bring it up before the raccoons find it.","trail"],
     [1026,1,508,1086,2,"The long way home","Chestnut hates sudden stops. Bring her round the lake in the horse float.","colt"],
     [277,12,1278,1101,2,"Down the chute","The mill’s out of cedar. Start braking before the downhill bends with those logs.","logs"],
     [288,1,540,1092,2,"Lights out","The river took out our turbine. This generator runs hot, so be glad of the rain.","rain"],
-    [230,6,1284,1112,2,"Piano in the pines","My whole act depends on that piano. I’ll be on the stage with the fireflies.","piano"],
-    [365,7,1281,1114,3,"Bad manners","If the chest growls, ease off the gas. Last time it ate my hat and most of the packing slip.","mimic"],
-    [389,12,1284,1110,3,"A pipe dream","The old organ is taller than the signs. We’ll light a trail to the bandstand.","organ"],
+    [230,6,1284,1112,2,"Piano in the pines","The woodpeckers know the tune. They’ll drum twice. You come in on the horn.","piano"],
+    [365,7,1281,1114,3,"Bad manners","The owl keeps watch on this trunk. Stand still when she wakes or she’ll sound the alarm.","mimic"],
+    [389,12,1284,1110,3,"A pipe dream","Those long pipes snag on the toll arms. Take the open side right up to the bandstand.","organ"],
 
     [303,1,1289,1095,1,"Three little comets","Three goldfish, one open tank. Slow down before the bridge so the water has time to settle.","reef"],
     [305,15,1287,1080,1,"Lemons at noon","The bell ringers get thirsty. That jug is older than the town. Keep it out of the holes.","lemon"],
@@ -46,7 +46,7 @@ const PINNED := [
     [213,2,1293,1081,2,"The last scoop","My freezer’s packing up. Take the little postal trike while the sundae still has a cherry.","melt"],
     [256,1,1286,1097,2,"Keeper of the light","The beam went dark at dusk. Spare bulbs are packed in straw. Mind the rails.","light"],
     [306,1,1288,1098,2,"A fresh start","The basin’s run dry. A full tote should get the fountain going again.","water"],
-    [370,22,1291,1071,3,"Duck, duck, boat","The harbour master calls it a marker buoy. We all know it’s a very large bath toy.","duck"],
+    [370,22,1291,1071,3,"Duck, duck, boat","The harbour master’s put springs under the duck. See how many hurdles she clears.","duck"],
     [382,13,570,1095,3,"Back from the deep","She made it through the storm. Take the trawler back to her shed, barnacles and all.","wide"],
 
     [258,16,1301,1099,1,"Snow inside","We live in a snow globe, so naturally I wanted a smaller one. Look out for drifts.","powder"],
@@ -58,28 +58,28 @@ const PINNED := [
     [381,23,1297,1084,3,"The valley rings","That bell can set off an avalanche. Keep it quiet all the way to the monument.","bronze"],
     [385,13,554,1107,3,"A mammoth task","The tusks won’t clear a tunnel. Use the old freight road across the glacier.","wide"],
 
-    [314,1,1303,1103,1,"Sticky business","We lost our tools along the canyon. Catch some with the magnet and give the bikes a wide berth.","iron"],
+    [314,1,1303,1103,1,"Sticky business","We lost our tools along the canyon. The magnet picks up bikes too. Give the horn a tap to send them back.","iron"],
     [340,18,1303,1102,2,"Pay dirt","There’s a payday in the back of that little van. Be gentle over the tracks.","ore"],
-    [226,4,1302,1080,2,"Boot full of pizza","Hungry miners ordered every pizza in town. Take it slow through the dust devils.","dust"],
+    [226,4,1302,1080,2,"Boot full of pizza","The night shift can’t leave the pit. Toss a pizza in each basket on the way down.","dust"],
     [306,7,1305,1102,2,"Water for the herd","There’s a rockslide at the well. The monster truck should float right over the rubble.","ram"],
     [215,19,1306,1109,2,"The late show","The film’s already started. Keep the popcorn in the cart and bring it round the screen.","movie"],
     [350,6,1304,1104,3,"A clear night","We can see the comet from the rim tonight. One good knock and we see two of them.","stars"],
-    [1150,10,534,1068,3,"A little lift","A green two-door quit on the pass. Get the tow cradle underneath and bring her in.","tow"],
+    [1150,10,534,1068,3,"A little lift","We threw the spare parts out to get up the pass. Bring them back with the little green car.","tow"],
     [354,17,586,1107,3,"Dust under glass","The microscope just fits the buggy. Find a rhythm in the ruts or the lens is toast.","rally"],
 
-    [235,2,1309,1084,1,"One minute to midnight","Please bring the station clock back. Every train in town thinks it’s teatime.","clock"],
-    [352,24,1311,1072,2,"Learning to walk","My helper bot ran out of charge on the platform. Bring him back in the hover truck.","robot"],
+    [235,2,1309,1084,1,"One minute to midnight","The clock’s lost its chime. Give us a toot after each tick and tock. The train’s waiting.","clock"],
+    [352,24,1311,1072,2,"Learning to walk","He was two steps from the kettle when the lights went out. Charge his feet on the rails.","robot"],
     [260,5,1313,1082,2,"Now showing","The cinema sign points the wrong way. We’ll take a new one before the matinee.","neon"],
     [334,12,1314,1090,2,"Something to chew on","That dinosaur jaw is real. We’ve had enough trouble getting all the teeth in order.","fossil"],
     [324,140,1315,1077,2,"A prickly customer","Try the truck you built. We need those cacti at the glasshouse before the rain sets in.","glass"],
     [246,6,1316,1083,3,"Crystal clear","The old lift can’t take another broken chandelier. Slow right down on the cobbles.","chime"],
     [347,22,1312,1110,3,"Make some noise","Don’t ring the gong until you reach the stands. That’s the signal to start the race.","gong"],
-    [336,22,1310,1089,3,"Last tram home","Track repairs cut us off. We’re taking the tram to the station by road tonight.","tram"],
+    [336,22,1310,1089,3,"Last tram home","The bridge rails washed out. Take the tram round by road. We’ve folks waiting at four stops.","tram"],
 
     [288,11,585,1105,2,"Hook, line and power","It’s a tight fit. Let the generator settle on the hook before each turn.","hook"],
     [355,3,1318,1106,2,"Do not thaw","The cold chamber for the shuttle exhibit is still running. Steer around the vents.","cold"],
     [358,1,1319,1107,2,"Good vibrations","These sensors register footsteps. Slow down before the rumble strips.","array"],
-    [351,14,1320,1105,2,"The first footprints","We want the rover to make its first tracks in our crater. Don’t let it get a head start.","rover"],
+    [351,14,1320,1105,2,"The first footprints","Try the rover’s jump springs over the test bars on your way to the crater.","rover"],
     [322,24,1321,1105,3,"Chain reaction","The core reacts to every bump. Use the quiet strips between the induction coils.","core"],
     [356,22,1322,1104,3,"Up in the air","There’s a balloon hanging off the rig. Turn into the gusts to keep the wheels planted.","balloon"],
     [349,3,1323,1104,3,"Stitch in time","The airship needs a patch. Don’t let those silk bolts catch the wind by the hangar.","silk"],
@@ -119,6 +119,7 @@ var db
 var fits
 var orders: Array[Dictionary] = []
 var extra: Array[Dictionary] = []
+var display: Array[Dictionary] = []
 var specials: Array[Dictionary] = []
 var all: Dictionary = {}
 
@@ -170,6 +171,8 @@ func _init(library, garage) -> void:
             dispatch.origin = 547 if receiver != 547 else 550
         dispatch.note = Twist.Freight.NOTES[id][0]
         extra.append(dispatch)
+    for cargo: int in Twist.Errands.SHELVES:
+        display.append(all[1000 + cargo])
 
 func label(id: int) -> String:
     if id == 140:
@@ -225,7 +228,9 @@ func _settle(job: Dictionary) -> void:
     job.kind = behaviour(job.cargo)
     if job.twist == "bear" and job.kind not in ["bear","live"]: job.kind = "quiet"
     if job.twist in ["bear","fish"]: return
-    if job.twist in ["ice","piano","fuse","glass"]: job.kind = "heavy"
+    if job.twist in Twist.Errands.TEXT:
+        job.kind = "magnet" if job.twist=="salvage" else "heavy"
+    elif job.twist in ["ice","piano","fuse","glass"]: job.kind = "heavy"
     elif job.kind in ["quiet","live","bear","fish","liquid","cold"]: job.kind = "cargo"
 
 static func behaviour(id: int) -> String:

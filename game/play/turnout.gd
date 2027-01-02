@@ -103,6 +103,7 @@ func plan(r:Course,waters:Array[Dictionary]) ->void:
         aimed=aimed.normalized()
         for edge:float in [1.,-1.]:
             if zone==2 and edge>0.:continue
+            if r.beside_bay(s,edge,length):continue
             var t:=r.at(s,shoulder*edge)
             var forward:=aimed*edge
             var normal:=aimed.cross(Vector3.UP)*edge

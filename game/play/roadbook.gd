@@ -80,12 +80,45 @@ const RUNS := {
     "launch":[625,634,625,"comms",625,"posts",625,-634,625,"fan",625,625,"tug",634,625,663,625,625,"chain",625,-634,625,"comms",625,"tug",625,625]
 }
 
+## The low-loader used to make the same four bends in seven districts.
+## Surveyed wide routes leave a truck length both sides of a sharp turn.
+const HAULS:={
+    7:[626,634,626,"pasture",626,642,626,-634,626,650,626,626,632,626,"mill",626,-632,626],
+    23:[627,-634,627,627,659,625,647,627,634,627,"gulls",627,636,627,648,627,627],
+    31:[629,641,629,634,629,"goat",629,629,651,629,-634,629,639,629,634,629,629],
+    1380:[625,634,"comms",625,647,625,-634,625,641,625,625,656,625,-632,625,634,625],
+    1382:[625,647,625,634,625,661,625,625,-632,625,627,"fair",627,-634,625,625],
+    1383:[626,-632,626,638,626,634,626,651,626,"mill",626,634,626,639,626,-634,626],
+    1384:[630,630,634,630,647,630,-634,630,658,630,630,634,630,"bones",630,630],
+    1385:[626,632,626,626,"pasture",626,642,626,-634,626,626,626,-632,626,641,626,626],
+    1386:[629,634,629,629,639,629,-634,629,629,629,634,629,629,-634,629,629],
+    1387:[625,-634,625,639,625,632,625,"comms",625,-632,625,625,634,625,647,625,656,625,625],
+    1388:[627,"gulls",627,634,627,639,627,-634,625,627,650,627,636,627,627]
+}
+
+## The order of the bends matters. The second turn can catch a wave
+## coming back across the tank, or let the driver surf it and keep speed.
+const SPILLWAYS:={
+    1279:[630,632,630,-632,630,"rock",630,630,658,630,-632,630,632,630,630],
+    1321:[630,-634,630,634,630,642,630,"dust",630,632,630,658,630,-632,630,630],
+    1310:[625,632,625,678,625,-632,625,636,625,652,625,"field",625,-634,625,634,625,632,625,-632,625],
+    1307:[630,-632,630,632,630,639,630,675,630,632,630,658,630,630,-632,630,"rock",630,634,630,-634,630],
+    1309:[629,632,629,676,629,-632,629,655,629,"snow",629,-632,629,632,629,629]
+}
+
 static func route(job: Dictionary, specs: Dictionary) -> Array:
     var b := int(BASE[job.zone])
     var route_parts := [b,b,b]
-    var calm: bool = job.twist!="strap"
+    # Keep the working roads on jobs with room to look up. Moving hazards
+    # stay out of the way of a brake test or a jump. Preserve the bends and
+    # lengths of the other streets, even when their signals are switched off.
+    var calm: bool = job.twist not in ["strap","salvage","slosh","sail"]
     var road: Array
-    if job.event=="wide" or int(specs.get("trailer",0))==90:
+    if job.twist=="slosh" and SPILLWAYS.has(job.key):
+        road=SPILLWAYS[job.key]
+    elif HAULS.has(job.key) and (job.event=="wide" or int(specs.get("trailer",0))==90):
+        road=HAULS[job.key]
+    elif job.event=="wide" or int(specs.get("trailer",0))==90:
         var mid := ["pasture","mill","gulls","goat","dust","fair","comms"][job.zone] as String
         road = [b,634,b,b,mid,b,b,-634,b,b,"fan",b,b,634,b,b,-634,b,b]
         if job.event == "launch": road = RUNS.launch
@@ -104,7 +137,16 @@ static func route(job: Dictionary, specs: Dictionary) -> Array:
                 road.append(CROSSES[job.zone][rng.randi_range(0,CROSSES[job.zone].size()-1)])
                 road.append(b)
             if options.is_empty(): options = SECTIONS[job.zone].duplicate(true)
-    if calm:
+    if job.twist in ["round","local","span","band","lookout","dynamo","hop"]:
+        var through:=[]
+        for part in road:
+            if part is String and part not in SCENERY:
+                through.append(b)
+                if part in ["metal","flock","fan","log","snow","tram","goat","stag","rock","maze","tree","yeti","glasshouse","bones"]:through.append(b)
+            elif part is int and part in STOPS:through.append(b)
+            else:through.append(part)
+        road=through
+    elif calm:
         # One rule at a time: nothing to stop for when the job is not about stopping.
         road = road.filter(func(p) -> bool: return not p is String or p in SCENERY).map(func(p): return b if p is int and p in STOPS else p)
     route_parts.append_array(road)

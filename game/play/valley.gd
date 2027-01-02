@@ -108,6 +108,10 @@ func prepare(road:Course, sky_light:Weather) -> void:
             var road_side:=r.at(part.x)
             # Side roads lie level with ours for as far as they go.
             platforms.append({"point":Vector3(center.x,road_side.y,center.z),"length":maxf(size[0],size[2])*.5,"rise":road_side.y})
+    if r.job.twist in ["round","local"]:
+        for bay in r.bays:
+            var curb:=r.at(bay.x,bay.y*(r.width(bay.x)+1.6))
+            platforms.append({"point":curb,"length":3.2,"rise":curb.y})
     turnout.plan(r,waters)
     corners.plan(r,waters,turnout)
     _survey()

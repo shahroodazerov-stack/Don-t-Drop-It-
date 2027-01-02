@@ -81,7 +81,9 @@ func go_back() -> void:
             elif ticket_from=="studio":exhibit(showing)
             elif ticket_from=="wildlife":open_safari(false)
             else:home()
-        "freight":jobs()
+        "freight":
+            if choosing_drive:open_trays(false)
+            else:jobs()
         "shop","fleet":close_bench()
         "settings":
             profile.save()
@@ -268,6 +270,7 @@ func flip(tag:String,delta:int) -> void:
     if tag in ["lesson","license","tab","song"]:mix.varied(&"page",-9.)
 
 func navigate_book(delta:int) -> void:
+    if view=="freight" and choosing_drive:return
     var pages:={"jobs":"zone","help":"lesson","shelf":"page","collection":"page","freight":"page",
         "studio":"exhibit","shop":"tools","fleet":"tools","settings":"tab","credits":"song","licenses":"license",
         "album":"album_page","print":"postcard","wildlife":"wild_page","photo":"focus_subject"}
@@ -321,7 +324,11 @@ func command(tag:String) -> void:
         "region":change_district(id)
         "random":draw_order()
         "freight","collection","shelf":catalogue(tag)
-        "search":edit_search(true)
+        "style":open_trays(true)
+        "pick_drive":choose_drive(id)
+        "search":
+            if view=="freight" and choosing_drive:open_trays(false)
+            edit_search(true)
         "clear":
             query=""
             refill()

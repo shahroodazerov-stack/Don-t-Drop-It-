@@ -7,7 +7,9 @@ func catalogue(which:String,restore:=false) -> void:
     stack.clear()
     barn.rebuild(profile.build)
     barn.goto(Room.BOARD if which=="freight" else Room.BOOK)
+    choosing_drive=false
     if not restore:
+        drive_style=""
         query=""
         new_only=false
         page=0
@@ -16,6 +18,26 @@ func catalogue(which:String,restore:=false) -> void:
     screen(which,"")
     refill(true)
     mix.varied(&"drawer",-9.)
+
+func open_trays(open:bool)->void:
+    if view!="freight":return
+    choosing_drive=open
+    var preferred:=maxi(0,Board.Twist.Errands.TRAYS.find(drive_style))
+    ui.wants="pick_drive."+str(preferred) if open else "style"
+    if ui.via_keys:ui.focus_item(ui.wants)
+    ui.queue_redraw()
+    mix.varied(&"drawer",-9.)
+
+func choose_drive(index:int)->void:
+    if view!="freight" or not choosing_drive:return
+    var trays:=Board.Twist.Errands.TRAYS
+    if index<0 or index>trays.size():return
+    drive_style=trays[index] if index<trays.size() else ""
+    filter=0
+    query=""
+    new_only=false
+    open_trays(false)
+    refill()
 
 func filter_name() -> String:
     if view=="freight":return CATEGORIES[filter]
@@ -40,11 +62,13 @@ func refill(keep:=false) -> void:
     var term:=query.to_lower().strip_edges()
     if view=="freight":
         freight_done=0
-        for job:Dictionary in board.extra:
+        for job:Dictionary in board.display:
             if profile.medals(job.key):
                 freight_done+=1
                 if new_only:continue
-            if _match(job.cargo,term):matches.append(int(job.key))
+            if drive_style and job.twist!=drive_style:continue
+            var from_name:bool=not term.is_empty() and term in Board.Twist.Errands.label(job.twist).to_lower()
+            if _match(job.cargo,"" if from_name else term):matches.append(int(job.key))
     elif view=="collection":
         for id:int in db.assets:
             if _match(id,term):matches.append(id)
@@ -74,6 +98,7 @@ func turn_page(delta:int) -> void:
     mix.varied(&"page",-9.)
 
 func change_filter(delta:int) -> void:
+    if view=="freight":drive_style=""
     filter=posmod(filter+delta,CATEGORIES.size() if view=="freight" else Paper.Books.size()+1)
     refill()
     mix.varied(&"card",-9.)

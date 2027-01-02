@@ -30,6 +30,9 @@ var layer := PackedInt32Array()
 var stretches: Array[Dictionary] = []
 var events: Array[Dictionary] = []
 var stamps: Array[Dictionary] = []
+## (distance, side) of a stop on the shoulder. Reserve its footprint before
+## placing stalls, fences, trees and the parked service vehicle.
+var bays:Array[Vector2]=[]
 var stops: Array[Dictionary] = []
 var scenery: Array[Dictionary] = []
 var bridge_sites: Array[Dictionary] = []
@@ -179,6 +182,11 @@ func _journey() -> void:
             x = -.86
         stamps.append({"s":s, "x":x, "picked":false,"gold":i%5==4})
         avoid = s+8.
+
+func beside_bay(s:float,side:float,extra:float)->bool:
+    for p in bays:
+        if signf(side)==p.y and absf(s-p.x)<3.1+extra:return true
+    return false
 
 func locate(s: float) -> int:
     return clampi(chainage.bsearch(s,false)-1,0,points.size()-2)

@@ -11,6 +11,10 @@ var steer:=0.
 var horn:=false
 var fire:=false
 var calm:=false
+var target:=-1
+var tempo:=0.
+var notice:=0.
+var pace:=0.
 
 func _init(how:="casual",seed0:=1) -> void:
     style=how
@@ -57,6 +61,57 @@ func read(d,dt:float) -> void:
                 if bale.s>d.s+1. and not bale.hit:
                     if d.v>9.:aim=bale.x
                     break
+    var coasting:=false
+    var stopping:=false
+    var work=t.errand
+    if work and style!="regular":
+        var stop=work.next()
+        var gap:float=work.gap()
+        if target!=work.index:
+            target=work.index
+            tempo=rng.randfn(0.,.067 if sharp else .216)
+            notice=rng.randfn(.0,.87 if sharp else 2.65)
+            pace=rng.randfn(.0,.16 if sharp else .51)
+        var wanted:float=clampf(stop.x+pace,-2.9,2.9) if stop else 0.
+        match t.kind:
+            "round":
+                if gap<(26. if sharp else 22.)+notice:aim=wanted
+                if gap<10.5+notice and gap>.24 and stop and d.x*stop.side>.0:horn=true
+            "local":
+                if gap<31.+notice:
+                    aim=wanted
+                    var distance:=maxf(0.,gap-notice)
+                    top=minf(top,sqrt(distance*maxf(6.,d.tune.brakes*d.tire_slip*1.28))+.52)
+                    if distance<3.3 or (d.v<3. and distance<6.):
+                        stopping=true
+                        if (gap>=work.bay_length() or not work.on_side()) and d.v<1.7:
+                            stopping=false
+                            top=2.
+                        if gap< -work.bay_length()+.45 and work.slow<=0.:stopping=false;top=7.
+            "band":
+                if stop and work.beat>0 and work.clock>=2.*stop.tempo+tempo-wait*.4:horn=true
+            "span":
+                if gap<(28. if sharp else 22.)+notice:aim=wanted
+            "hop":
+                if gap/maxf(3.5,d.v)<.54+tempo*.78 and d.v>3.:horn=true
+            "sail":
+                if stop and gap<7.+notice and gap> -work.GUST+4.:
+                    aim=clampf(-stop.side*d.route.span*(1.26+pace),-2.,2.)
+            "slosh":
+                # Smooth speed changes. Don't try to countersteer a returning wave.
+                top=minf(top,10. if sharp else 11.9)
+                if d.v>top-.4 and d.v<top+3.:coasting=true
+            "lookout":
+                stopping=work.clock>=maxf(.05,.24+tempo) and work.clock<work.opening_time()+work.SHUT
+            "dynamo":
+                if gap<23.+notice:
+                    aim=work.wire(stop,ahead-gap)+pace
+                    coasting=gap<2.7+notice and d.v>3.
+            "salvage":
+                var part=work.scrap()
+                if part and part.type=="iron" and work.pulse<=.0:horn=part.s-d.s<d.v*(.65+tempo)
+                if part and part.s-d.s<(12. if sharp else 10.):
+                    aim=signf(part.x)*(-.8 if part.type=="iron" else 1.38)
     # What anyone would do about a closed gate or a parked van.
     var room:=99.
     for g in d.world.gates:
@@ -82,3 +137,10 @@ func read(d,dt:float) -> void:
     if l.feel and l.sway.y< -(.65 if sharp else .75) and absf(l.sway.x)<.4:gas=0.
     # A brake tap in a bend throws the tail out. Practised hands only do that on purpose.
     if sharp and steer and d.v<top+4.:brake=0.
+    if coasting and room>24.:
+        gas=0.
+        brake=0.
+    if stopping:
+        gas=0.
+        brake=1. if d.v>.18 else 0.
+        fire=false

@@ -3,7 +3,39 @@
 extends "res://ui/jobs.gd"
 
 func _manifest() -> void:
-    _index(true)
+    if host.choosing_drive:_trays()
+    else:_index(true)
+
+func _trays()->void:
+    var kinds:=Twists.Errands.TRAYS
+    var done:={}
+    var available:={}
+    for job:Dictionary in host.board.extra:
+        available[job.twist]=available.get(job.twist,0)+1
+        if host.profile.medals(job.key)>0:done[job.twist]=done.get(job.twist,0)+1
+    shade(.68)
+    section("Choose a drive","Pick a badge to see its jobs")
+    back("Back")
+    board(Rect2(home-Vector2(611.,274.),Vector2(1222.,548.)),24.,SEA,SEA.darkened(.36),9.)
+    for i in kinds.size():
+        var kind:String=kinds[i]
+        var p:=home+Vector2((i%6-2.5)*198.,(i/6-1)*174.)
+        var count:int=available.get(kind,0)
+        var wins:int=done.get(kind,0)
+        var tag:="pick_drive."+str(i)
+        var tile:=Rect2(p-Vector2(93.,81.),Vector2(186.,162.))
+        var lit:=register(tag,tile)
+        var rise:=4. if down==tag else (-3. if lit else .0)
+        tile.position.y+=rise
+        p.y+=rise
+        if lit or host.drive_style==kind:selected(tile,14.)
+        board(tile,14.,FOAM if host.drive_style!=kind else BUTTER,CRUST,5.-rise,false)
+        job_pin(kind,p-Vector2(0.,32.),36.)
+        text_at(Twists.Errands.label(kind),p+Vector2(0.,24.),26,TARMAC,.5,165.)
+        var ink:=PINE if count==wins else UMBER
+        if wins==count:symbol("check",p+Vector2(-45.,54.),11.,ink,FOAM)
+        text_at("%d / %d"%[wins,count],p+Vector2(0.,53.),21,ink,.5,134.)
+    chip("pick_drive."+str(kinds.size()),home+Vector2(0.,347.),Vector2(321.,69.),"All freight","road",BUTTER,COCOA,28)
 
 func _catalog() -> void:
     _index(false)
@@ -17,13 +49,18 @@ func _index(freight:bool) -> void:
     var band:=base-Vector2(0.,236.)
     shade(.58)
     section("Freight board" if freight else "The toy box",
-        "Pick any cargo to deliver" if freight else "Pick a toy to spin it around")
+        ("%d of %d delivered"%[host.freight_done,host.board.extra.size()]) if freight else "Pick a toy to spin it around")
     back("Jobs" if freight else "Garage")
     if freight:cash(Vector2(w-192.,29.),player.coins,164.)
     board(cover,24.,board_ink,board_ink.darkened(.34),9.)
     var group:String=host.filter_name()
-    var count:="%d / %d delivered"%[host.freight_done,host.board.extra.size()] if freight else number(total)+(" toy" if total==1 else " toys")
-    badge(band-Vector2(448.,0.),count,"check" if freight else "cube",282.,TARMAC,IVORY,25)
+    if freight:
+        var active:String=host.drive_style
+        var label:=Twists.Errands.label(active) if active else "Choose a drive"
+        chip("style",band-Vector2(448.,0.),Vector2(284.,69.),label,"down",BUTTER if active else FOAM,TARMAC,26)
+    else:
+        var count:=number(total)+(" toy" if total==1 else " toys")
+        badge(band-Vector2(448.,0.),count,"cube",282.,TARMAC,IVORY,25)
     round_button("filter-1",band-Vector2(223.,0.),"prev","Previous group",34.)
     round_button("filter+1",band+Vector2(223.,0.),"next","Next group",34.)
     text_at(group,band,33,IVORY,.5,355.)
@@ -99,6 +136,7 @@ func _index_grid(box:Rect2,cols:int,freight:bool) -> void:
         var h0:=card.size.y-(40. if words==1 else 62.)
         stamp(cargo,p-Vector2(0.,(card.size.y-h0)*.5-3.),Vector2(card.size.x*.72,h0))
         if freight:
+            job_pin(item.twist,Vector2(card.end.x-32.,card.position.y+31.),22.)
             var medals:int=host.profile.medals(id)
             if medals:stars(card.position+Vector2(51.,25.),medals,12.,3.)
             else:
@@ -129,7 +167,9 @@ func _featured(p:Vector2,freight:bool) -> void:
     dash(p-Vector2(43.,127.),p-Vector2(43.,-127.),CRUST,2.,8.)
     var center:=p+Vector2(153.,.0)
     var group:=str(host.db.assets[cargo].book).capitalize()
-    if freight:group=Board.REGIONS[order.zone]
+    if freight:
+        group=Board.REGIONS[order.zone]
+        job_pin(order.twist,portrait+Vector2(94.,82.),36.)
     text_at("%04d   •   %s"%[cargo,group],center-Vector2(0.,100.),23,UMBER,.5,344.,true)
     var caption:=str(host.board.label(cargo))
     var y:=.0 if measure(caption,38)>358. else -22.

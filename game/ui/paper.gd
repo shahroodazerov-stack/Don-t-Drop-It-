@@ -1,6 +1,6 @@
 ## Hit targets are rebuilt from the visible page. Input and drawing share
 ## a coordinate system, including for the pins over 3D objects.
-extends "res://ui/icons.gd"
+extends "res://ui/pins.gd"
 const Board:=preload("res://play/dispatch.gd")
 const Depot:=preload("res://play/depot.gd")
 const Rig:=preload("res://play/rig.gd")

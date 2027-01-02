@@ -42,7 +42,7 @@ func run() -> void:
         catch_hints()
         await options()
         await dispatch(false)
-        for key in [0,3,5]:
+        for key in [0,2,3,4,5,1314,1341,1370]:
             await drive(key)
         await rewards()
         await dispatch(true)
@@ -76,7 +76,7 @@ func drive(id:int) -> void:
     expect("brace" in pads,kind+" charged boost is live")
     for key in ["left","right","gas"]:expect(key in pads,kind+" needs "+key)
     expect(pads.has("brake")==(kind!="piano"),kind+" brake")
-    expect(pads.has("horn")==(kind=="eggs"),kind+" horn")
+    expect(pads.has("horn")==(kind in ["eggs","round","band","hop","salvage"]),kind+" horn")
     for key:String in pads:
         var area:Rect2=pads[key]
         expect(active.encloses(area),kind+" off screen "+key)
@@ -488,6 +488,31 @@ func catalogues() -> void:
     tap("filter+1")
     await draw()
     expect(game.filter==1,"pick the next cargo category")
+    tap("style")
+    await draw()
+    if not expect(game.choosing_drive,"choose by the way a drive plays"):return
+    sheet()
+    tap("back")
+    await draw()
+    expect(not game.choosing_drive and game.filter==1,"cancel without losing the list")
+    var trays:=game.board.Twist.Errands.TRAYS
+    var tested:={}
+    for n in trays.size():
+        tap("style")
+        await draw()
+        tap("pick_drive."+str(n))
+        await draw()
+        expect(game.filter==0 and game.page==0 and not game.new_only,"start a fresh search")
+        expect(not game.matches.is_empty(),"there are jobs in "+trays[n])
+        for k in game.matches:
+            expect(game.board.all[k].twist==trays[n] and not tested.has(k),"one drive style per order")
+            tested[k]=1
+    expect(tested.size()==game.board.extra.size(),"all freight on the board")
+    tap("style")
+    await draw()
+    tap("pick_drive."+str(trays.size()))
+    await draw()
+    expect(game.drive_style=="" and game.matches.size()==tested.size(),"return to all cargo")
 
 ## The tray previews for free. Only the Fit button or a deliberate drop
 ## in the ring may spend coins. Cancelling a drag always leaves the preview.

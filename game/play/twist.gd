@@ -2,6 +2,8 @@
 ## arrives is a star. Losing one never stops the run, losing the last one does.
 ## Belongs to the simulation: no scene nodes and no input polling.
 extends RefCounted
+const Errands:=preload("res://play/errands.gd")
+const Rounds:=preload("res://play/rounds.gd")
 const Customers := preload("res://play/customers.gd")
 ## goal and how are read before the first metre. lost is said as each one goes.
 const TEXT := {
@@ -89,7 +91,9 @@ var _driver:WeakRef
 var d:
     get:return _driver.get_ref()
 var kind := ""
+var errand:Rounds
 var left := FULL
+var last_loss:=""
 var tip := 0.
 var best_s := 0. ## furthest point of any attempt, for the flag
 var tries := 0
@@ -151,6 +155,8 @@ func _init(drive) -> void:
     kind=d.job.twist
     wide_fuse=kind=="fuse" and d.route.wide
     level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
+    if kind in Errands.TEXT:
+        errand=Rounds.new(drive)
     gentle=level
     top=d.speed_limit
     if kind in ["strap","cake"]:
@@ -181,7 +187,7 @@ func _init(drive) -> void:
                 hay.append({"s":a,"x":x,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
-    _trampolines()
+    if not errand or kind in ["salvage","span"]:_trampolines()
     _coins()
     reset()
 
@@ -228,6 +234,7 @@ func _open_road(from:float,to:float) -> bool:
 
 ## Where a good driver would be. The coins follow it.
 func _line(at:float) -> float:
+    if errand and kind in ["round","local","span","dynamo"]:return errand.line(at)
     match kind:
         "ice":return LANE*.8*sin((at-d.route.start)*.062)
     var marks:Array=hay if kind in ["fuse","piano","glass"] and hay else d.route.stamps
@@ -277,7 +284,9 @@ func _blocked(s:float,x:float) -> bool:
     return false
 
 func reset() -> void:
+    if errand:errand.reset()
     left=FULL
+    last_loss=""
     if rush:
         laps=0
         level=gentle
@@ -341,6 +350,8 @@ func lap() -> void:
     d.emit("lap",[laps,bonus])
 
 static func rule(job:Dictionary) -> Array:
+    var which:=Errands.job_rule(job)
+    if which:return [which]
     if RULES.has(int(job.key)):return RULES[int(job.key)]
     match int(job.cargo):
         210:return ["cake"]
@@ -356,6 +367,7 @@ static func rule(job:Dictionary) -> Array:
 
 ## Every line a job can say. Maple, the goose and the cake have their own.
 static func words(job:Dictionary,key:String):
+    if key!="said" and job.twist in Errands.TEXT:return Errands.TEXT[job.twist][key]
     if key=="how" and job.get("kind","")=="haunt":return "Honk when the spirit shakes your load"
     if key=="said" and job.get("event","")=="freight":
         return Freight.NOTES[job.cargo]
@@ -428,8 +440,9 @@ func button(down:bool) -> void:
     pressed=down
 
 ## Called when the load has gone too far. False means that it was the last one.
-func drop(why:="") -> bool:
-    if boost>0. or d.grace>0. and left>1:return true
+func drop(why:="",short_order:=false) -> bool:
+    if not short_order and (boost>0. or d.grace>0. and left>1):return true
+    last_loss=why
     left-=1
     var lost:=worth()+roundi(tip*.25)
     at_stake=tip+worth()
@@ -440,17 +453,21 @@ func drop(why:="") -> bool:
     _spill(lost)
     d.clean=false
     if left<=0:
-        d.fail(words(d.job,"lost")[2])
+        d.fail("Load came loose" if errand and why=="lean" else words(d.job,"lost")[2])
         return false
     d.grace=1.1
     # Fewer straps, more wobble.
     if kind=="strap":d.load_state.feel[4]=(1.-.1*(FULL-left))/level
-    d.emit("lose",[FULL-left,words(d.job,"lost")[FULL-left-1],why,lost])
+    var message:String=words(d.job,"lost")[FULL-left-1]
+    if errand and why=="lean":message="Lashing slipped" if left==2 else "One lashing left"
+    d.emit("lose",[FULL-left,message,why,lost])
     return true
 
 ## The truck's own rules bend for some jobs. x is throttle, y is the brake.
 func pedals(gas:float,foot:float) -> Vector2:
     if kind=="piano":return Vector2(maxf(gas,.3),0.)
+    if errand and foot>.08 and d.v<=.18 and d.v>=-.18 and errand.hold_brake():
+        return Vector2.ZERO
     return Vector2(gas,foot)
 
 ## Extra push along the road, in m/s².
@@ -502,6 +519,8 @@ func step(dt:float) -> void:
         "ice":_ice(dt)
         "fuse":_fuse(dt)
         "glass":_glass()
+        _:
+            if errand:errand.step(self,dt)
     if d.state==d.RUNNING and l.lost:
         l.settle()
         if kind=="piano":
@@ -575,7 +594,7 @@ func _boost(dt:float) -> void:
             boost=0.
             d.emit("boost_end")
         return
-    if not wanted or not leap.is_empty():return
+    if not wanted or not leap.is_empty() or errand and errand.wait_for_clear():return
     for g in d.world.gates:
         if not g.passed and g.value<.99 and g.s>d.s and g.s<d.s+85.:return
     charged=false
@@ -615,6 +634,7 @@ func danger() -> float:
     if boost>0. or d.state!=d.RUNNING:return 0.
     var l=d.load_state
     var worst:=smoothstep(.6,1.05,l.sway.length()) if l.feel else 0.
+    if errand:worst=maxf(worst,errand.risk)
     match kind:
         "bear":worst=maxf(worst,smoothstep(.62,.95,l.heat))
         "eggs":
@@ -771,7 +791,12 @@ func _ice(dt:float) -> void:
         # and it does not run off while the truck is still getting going.
         cloud.x+=clampf(pace,0.,d.v+1.5)*dt
         if boost>0.:cloud.x=maxf(cloud.x,d.s)
-        cloud.y=LANE*.8*sin((cloud.x-d.route.start)*.062)
+        var weather:float=cloud.x-d.route.start
+        cloud.y=LANE*.8*sin(weather*.062)
+        if d.route.wide:
+            # Over the salt flats the shade has further to travel. The
+            # low-loader can match the long sweeps at a measured pace.
+            cloud.y=2.73*sin(weather*.057)+.593*sin(weather*.116)
     var off:=Vector2(d.x-cloud.y,d.s-cloud.x)/SHADE
     shaded=off.length()<1. or d.route.road(d.s).id in d.Course.TUNNELS
     if shaded or boost>0.:return
@@ -781,4 +806,6 @@ func _ice(dt:float) -> void:
         drop("melt")
 
 func result() -> Dictionary:
-    return {"stars":clampi(left,1,FULL),"tip":roundi(tip),"finale":finale,"line":words(d.job,"said")[clampi(left,1,FULL)]}
+    var score:={"stars":clampi(left,1,FULL),"tip":roundi(tip),"finale":finale,"line":words(d.job,"said")[clampi(left,1,FULL)]}
+    if errand:score.errand={"good":errand.good,"bad":errand.bad,"exact":errand.exact,"total":errand.stops.size()}
+    return score

@@ -78,28 +78,29 @@ func _init(course: Course) -> void:
             "tram":
                 # The service lane widens with the road for oversized freight.
                 _oncoming(1154,s+10.,-4.48)
-    if run.job.cargo == 314:
-        var j := 0
-        for n in range(8,run.stretches.size()-4):
-            var road := run.stretches[n]
-            if road.kind=="lane" and road.id!=694:
-                _scrap(road,j)
-                j += 1
-        if j<3:
-            for n in [4,5,6]:
-                _scrap(run.stretches[n],j)
-                j += 1
+    if run.job.cargo==314:_scrap()
     _roadside()
 
-func _scrap(section: Dictionary,index: int) -> void:
-    var sign_side := 1. if index%4 in [0,3] else -1.
-    var large := index%4 == 2
-    var kind := int(METAL[9+index%3]) if large else int(METAL[index%9])
-    var s := float(section.x)
-    var reach:=minf(run.span,1.39)
-    var m := add(kind, "iron" if large else "tool",s,sign_side*(3.2 if large else 3.02)*reach,.2,.4)
-    m["seed"] = rng.randf()*TAU
-    if not large: tools += 1
+## A tool train on one side of the road, a bike to send away, then a
+## clean crossing to the other side. Signed metres from the post office.
+## The first round practises pairs. The second cuts back on the driver.
+const CANYON:=[42,56,72,-93,-106,-124,156,170,186,-205,-219,-234,252,265,-308,-321,-337]
+const SCRUB:=[-39,-52,-68,88,102,117,-141,158,173,-204,-221,-236,253,-276,-293,331,346,364]
+func _scrap() -> void:
+    var story:bool=run.job.key==32
+    var plan:=CANYON if story else SCRUB
+    var scale0:=run.distance/(356. if story else 380.)
+    var bikes:=0
+    for spot in plan.size():
+        var meter:float=plan[spot]
+        var large:=spot%3==2 if not story else spot in [2,5,8,11,16]
+        var kind:=int(METAL[9+bikes%3] if large else METAL[tools%9])
+        var along:=run.start+absf(meter)*scale0
+        var across:=signf(meter)*(3.2 if large else 3.02)*minf(run.span,1.39)
+        var m:=add(kind,"iron" if large else "tool",along,across,.2,.4)
+        m.seed=rng.randf()*TAU
+        if large:bikes+=1
+        else:tools+=1
 
 func _roadside() -> void:
     var count := 0
@@ -109,6 +110,9 @@ func _roadside() -> void:
         var occupied := false
         for e in run.events:
             if d >= e.a-3. and d<=e.b+3.: occupied = true
+        if run.job.cargo==314:
+            for object in obstacles:
+                if absf(d-object.s)<4.:occupied=true
         if occupied or rng.randf()>.44: continue
         var id := 0
         var choices: Array = [[912,946,916],[912,860,946],[894,880,900],[974,860],[890,916],[894,880,916],[860,894,890]][run.job.zone]

@@ -61,6 +61,8 @@ var bench_from:="garage"
 var stack:=[]
 var zone:=0
 var filter:=0
+var choosing_drive:=false
+var drive_style:=""
 var query:=""
 var page:=0
 var typing:=false
@@ -523,6 +525,15 @@ func _event(key:String,data) -> void:
         "tip":_tally(Profile.Missions.TRICKS.get(data[1],""))
     match key:
         "impact","collision","gate":bindings.rumble(.71,.226)
+        "knock":
+            if data<2:bindings.rumble(.25+.09*data,.09)
+        "wake","spring":bindings.rumble(.32,.119)
+        "watch","reverse_poles","repelled":bindings.rumble(.4,.108)
+        "almost":bindings.rumble(.18,.042)
+        "served":bindings.rumble(.28,.069)
+        "lamp":
+            if data==5:bindings.rumble(.23,.087)
+        "slop":bindings.rumble(.17,.068)
         "rut":
             if data>.2:bindings.rumble(.12,.045)
         "sway":bindings.rumble(.16,.11)

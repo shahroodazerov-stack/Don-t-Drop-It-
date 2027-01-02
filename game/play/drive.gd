@@ -171,6 +171,7 @@ func _init(course: Course, stats: Dictionary, ease := CLASSIC, vehicle: Node3D =
     checkpoint = s
     target = course.finish
     if job.get("twist",""): twist = Twist.new(self)
+    if twist and twist.kind=="salvage":expected_metal=twist.errand.due
     terrain = route.road(s).surface
     surface = route.road(s).voice
     _pose(1./60.,true)
@@ -189,8 +190,11 @@ func tick(dt: float, gas: float, foot: float, steer: float, grip := false, horn 
     grace = maxf(.0,grace-dt)
     world.advance(dt,s,v)
     wind = world.crosswind(s,time)
+    if twist and twist.errand:
+        twist.errand.input(horn)
+        wind+=twist.errand.wind()
     brake_wait = maxf(.0,brake_wait-dt)
-    if horn and time-last_honk>.59:
+    if horn and time-last_honk>.59 and (not twist or not twist.errand or not twist.errand.in_use() or twist.errand.sounding):
         emit("horn")
         load_state.horn()
         if twist: twist.horn()
@@ -679,12 +683,18 @@ func _encounters(dt:float,previous:float) -> void:
         var span := absf(dx)
         if kind in ["tool","iron"]:
             var reach := (2.89 if kind=="iron" else 3.39)*minf(route.span,1.39)
+            var active:bool=twist and twist.kind=="salvage"
+            if active:reach=twist.errand.scrap_reach(kind=="iron")
             var dist := s+minf(-1.,tail*.42)-float(e.s)
             if dist < -5. or dist>1.8: continue
             if span<reach and dist>=-2.75:
                 var huge := kind=="iron"
                 e.hit=true
                 e.hit_time=time
+                if huge and active and twist.errand.repel():
+                    e.vanish=true
+                    emit("repelled",e)
+                    continue
                 world.metal += 1
                 if not huge: world.fresh+=1
                 load_state.magnet(-side,.94 if huge else .34)

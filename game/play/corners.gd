@@ -181,6 +181,7 @@ func _place(r:Course,patch:Patch,waters:Array[Dictionary],turnout) -> bool:
         dir=dir.normalized()
         for side:float in [-1.,1.]:
             if r.job.zone==2 and side>0.:continue
+            if r.beside_bay(here,side,patch.half.x):continue
             var out:=dir.cross(Vector3.UP)*side
             # Read left to right from the road.
             var frame:=Basis(-dir*side,Vector3.UP,-out)

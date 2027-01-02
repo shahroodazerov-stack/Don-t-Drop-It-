@@ -459,6 +459,18 @@ func _hit(a:Dictionary) -> void:
     match e.type:
         "tool","iron":
             a.rim.hide()
+            if e.vanish:
+                # Repulsion shunts the bike up the bank. It is still there
+                # as the camera passes and on the way back in reverse.
+                var away:Vector3=-r.frame(e.s,.0).basis.x*signf(e.x)
+                var dist:=1.-exp(-t*4.76)
+                var pose:Transform3D=a.pose
+                pose.origin+=away*dist*1.74+r.tangent(e.s)*dist*.82
+                var ground:float=terrain.elevation(pose.origin)+a.offset+.022
+                pose.origin.y=lerpf(pose.origin.y,ground,dist)+_bounce(t,3.41)
+                model.transform=pose.rotated_local(Vector3.UP,dist*2.21).rotated_local(Vector3.RIGHT,.19*sin(t*20.7)*exp(-t*3.))
+                model.show()
+                return
             if not is_instance_valid(rig.cargo) or t>.82:
                 model.hide()
                 return

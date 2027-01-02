@@ -1,5 +1,5 @@
 ## Handmade jobs: three things to keep, one tip to beat, one button to go again.
-extends "res://ui/logbook.gd"
+extends "res://ui/signals.gd"
 const Rules:=preload("res://play/twist.gd")
 const BRIEF_TIME:=1.75
 const GOAL_TIME:=2.6
@@ -77,6 +77,10 @@ func delivery_notice(what:String,details) -> void:
         # The combo already calls out saves and catches. Retire any old
         # instruction instead of repeating the score beside the wheel.
         "saved","catch","leap":signal_time=.0
+        "served":
+            signal_time=.0
+        "passed":
+            if _rules().kind in Duties.CALLS:say("Missed one",RUST,1.25)
         "goose":say("HONK" if _rules().d.job.pest==1029 else "Here comes the %s!"%_rules().d.job.pest_name,RUST,1.6)
         "shoo":say("That did it",PINE,1.3)
         "calm":say("All quiet",PINE,1.2)
@@ -140,6 +144,7 @@ func _thing(kind:String,index:int,p:Vector2,r:float,have:bool) -> void:
     if not have:
         dot(p,r*.81,Color("405365"))
         line(p+Vector2(-.34,.34)*r,p+Vector2(.34,-.34)*r,Color("a8b8c6"),4.2,true)
+    elif kind in WORK_INK:job_pin(kind,p,r)
     elif kind=="cake":
         print_tile(Tile.HEART if index==2 else Tile.CAKE,p,r)
     elif kind=="eggs" and job.cargo==264:print_tile(Tile.EGG,p,r)
@@ -170,6 +175,7 @@ func _driving() -> void:
     if fear>.0:
         var edge:=fear*(.33+.13*sin(age*8.))*float(host.profile.prefs.shake)
         fade(false,.24,edge)
+    _instruction(t)
     _load_gauge(t,d,fear)
     _pile(t)
     _road_line(d,t)
@@ -230,7 +236,8 @@ func _load_gauge(t:Rules,d:Drive,fear:float) -> void:
         "ice":used=fposmod(t.melt*Rules.FULL,1.)
         "fuse":used=minf(t.melt,1.)
     _dial_case(cargo,PANEL,lost_time<.7 or fear>.0)
-    _things(t,Vector2(61.,57. if used<.0 else 50.),23. if used<.0 else 19.,56.,t.left)
+    if t.errand:_instrument(t,cargo.get_center())
+    else:_things(t,Vector2(61.,57. if used<.0 else 50.),23. if used<.0 else 19.,56.,t.left)
     if used>=.0:
         var space:=Rect2(44.,75.,147.,8.)
         soft(space,4.,STEEL)
@@ -350,7 +357,9 @@ func _road_line(d:Drive,t:Rules) -> void:
     var a:=Vector2(face.position.x+33.,57.)
     var b:=Vector2(face.end.x-157.,57.)
     _dial_case(face)
-    if _mail_due(j) and not host.ui.toast:
+    if instruction:
+        _signal_strip((a+b)*.5,b.x-a.x+35.)
+    elif _mail_due(j) and not host.ui.toast:
         _flying_post(j,t,Vector2(mid-76.,57.))
     else:
         _road_progress(j,d,t,face,a,b)
@@ -375,6 +384,12 @@ func _road_progress(j:Journey,d:Drive,t:Rules,face:Rect2,a:Vector2,b:Vector2)->v
         var stop:=a.lerp(b,best)
         line(stop,stop-Vector2(0.,19.),IVORY,3.)
         poly(PackedVector2Array([stop-Vector2(0.,20.),stop-Vector2(-13.,14.),stop-Vector2(0.,8.)]),FLAME)
+    if t.errand and t.kind!="slosh":
+        for mark in t.errand.stops:
+            var point:=a.lerp(b,(mark.s-d.route.start)/d.route.distance)
+            dot(point,9.,PANEL)
+            if mark.hit:symbol("check" if mark.success else "close",point,8.,BUTTER if mark.success else FLAME)
+            else:dot(point,5.5,IVORY)
     if t.goose>-INF:
         var goose:=a.lerp(b,clampf((t.goose-d.route.start)/d.route.distance,.0,1.))
         dot(goose,9.,Color("ff6745"))
@@ -575,7 +590,7 @@ func _nudge(d:Drive,t:Rules) -> void:
         words="Brake for the gate" if d.v>1.5 else "Gate opens in %d s"%ceili(d.hint.wait)
         if t.kind=="piano":words="Gate ahead"
         icon="clock" if d.v<1.5 else "down"
-    elif t.boost>.0:return
+    elif instruction or t.boost>.0:return
     elif not t.leap.is_empty():
         icon=_fish_arrow(t)
         match icon:
@@ -652,7 +667,7 @@ func _nudge(d:Drive,t:Rules) -> void:
 ## Rush has no paid handoff. During a chase, leave the animal's horn
 ## and its cooldown alone. The site itself checks for noise-sensitive loads.
 func _can_greet(t:Rules) -> bool:
-    return not t.rush and t.kind not in ["eggs","bear"] and host.journey.earth.turnout.nearby(t.d.s)
+    return not t.rush and t.kind not in ["eggs","bear"] and not (t.errand and t.errand.in_use()) and host.journey.earth.turnout.nearby(t.d.s)
 
 ## On a hybrid screen a finger can arrive between a keyboard launch and
 ## the first frame showing the pads. Share the exact same hit boxes.
@@ -664,7 +679,7 @@ func layout_pedals() -> void:
     drive_buttons["gas"]=Rect2(w-156.,h-230.,130.,194.)
     if t.kind!="piano":drive_buttons["brake"]=Rect2(w-297.,h-184.,126.,148.)
     var rattling:bool=t.d.job.kind=="haunt" and t.d.load_state.shiver>.0
-    if t.kind=="eggs" or rattling or _can_greet(t):
+    if t.kind=="eggs" or rattling or t.errand and t.errand.in_use() or _can_greet(t):
         drive_buttons["horn"]=Rect2(w-297.,h-309.,126.,108.)
     else:drive_buttons.erase("horn")
     if t.charged and t.boost<=.0 and not t.wanted:
@@ -725,6 +740,9 @@ func _pads(t:Rules) -> void:
         if not cue and t.kind in ["ice","glass","piano","fuse"]:
             road=_shade_arrow(t) if t.kind=="ice" else _lane_arrow(t)
             cue=road
+    if host.profile.prefs.guide and instruction:
+        cue=lamp
+        road="" if t.kind=="hop" else cue
     _pedal("left",STEEL,"prev","",cue=="back")
     _pedal("right",STEEL,"next","",cue=="right")
     var axis:=clampf(d.input_axis,-1.,1.)
@@ -746,6 +764,11 @@ func _pads(t:Rules) -> void:
             var strip:=Rect2(p+Vector2(-40.,34.),Vector2(80.,4.))
             strip.size.x*=clampf(1.-t.honk_wait/Rules.HORN_COOLDOWN,.0,1.)
             soft(strip,2.,BUTTER)
+    elif t.errand and t.errand.in_use():
+        var cooling:bool=t.kind=="salvage" and t.errand.pulse>0.
+        var label:String=BUTTON_NAMES[t.kind] if not cooling else "%d s"%ceili(t.errand.pulse)
+        _pedal("horn",INK if cooling else SEA,"clock" if cooling else "sound",label,
+            t.errand.cue() and (host.profile.prefs.guide or t.kind=="band"))
     elif drive_buttons.has("horn"):
         var haunted:bool=d.job.kind=="haunt"
         _pedal("horn",SEA,"sound","Honk" if haunted else "Say hi",haunted and assist)
