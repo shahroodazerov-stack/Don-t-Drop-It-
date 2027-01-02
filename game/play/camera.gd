@@ -143,13 +143,20 @@ func chase(d:Drive,rig:Rig,dt:float,reverse:=false,force:=false) -> void:
                     back+=.12*rise
                     aperture+=.41*rise
                 "round","local","salvage":elevation+=.64+.4*long
+                "coil":
+                    # Keep the switch on the tailboard in sight on a crest.
+                    aim-=.195
+                    aperture+=2.37+.932*long
+                    back+=1.027+.42*long
                 "crane":
                     elevation+=1.442
                     aperture+=4.278
                     back+=.747
                 "sling":
                     elevation+=1.247
-                    aim+=1.331
+                    # Start on the sandwich crates. Tilt to the cable
+                    # before the first chair comes into throwing range.
+                    aim+=1.331*smoothstep(.0,19.,s-route.start)
                     aperture+=3.803
                     back+=.71
                 "colt":

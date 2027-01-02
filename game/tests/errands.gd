@@ -15,6 +15,7 @@ func check(ok:bool,text:String)->void:
 func _init()->void:
     survey()
     baskets()
+    basket_lanes()
     halts()
     handoffs()
     ice_fishing()
@@ -237,6 +238,38 @@ func baskets()->void:
         q.step(t,DT)
         if n==0:check(t.left==3,"first miss has a spare")
     check(t.left==0 and d.state==Drive.FAILED,"empty route cannot pass")
+
+# Aim for the chalk, tap once. Even the hover truck must be able to
+# throw without hanging over the shoulder. The trailer has to get there
+# in one approach, without steering the hitch into the hedge.
+func basket_lanes()->void:
+    var seen:=0
+    for job in board.all.values():
+        if job.twist!="round":continue
+        for truck in Board.STOCK:
+            var plan:=Depot.Factory.duplicate()
+            plan.truck=truck
+            var spec:=depot.resolve(job,plan)
+            if spec.truck!=truck:continue
+            var road:=Course.new(db,job,spec)
+            var d:=Drive.new(road,depot.tune(job,spec),Drive.CLASSIC)
+            var q:Duties=d.twist.errand
+            for stop in q.stops:
+                var at:=float(stop.s)-8.
+                var ink:=q.edge(stop)
+                var label:="%d/%d/%d"%[job.key,truck,stop.n]
+                check(ink<=absf(stop.x)-.159 and ink+.219<=road.width(at)-d.width*.5,"room to throw "+label)
+                if road.wide:check(ink<1.39,"inside tractor turning radius "+label)
+                d.s=at
+                d.x=stop.side*(ink-.01)
+                check(is_equal_approx(q.edge(),ink) and not q.cue(),"wait at the paint "+label)
+                d.x+=stop.side*.02
+                check(q.cue(),"throw at the paint "+label)
+                q.input(true)
+                q.step(d.twist,DT)
+                q.input(false)
+                seen+=1
+    check(seen>800,"include alternate trucks")
 
 func halts()->void:
     var d:=make(board.all[47])

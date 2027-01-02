@@ -248,6 +248,9 @@ func _district_picker(p:Vector2,zone:int) -> void:
     chip("random",p-Vector2(wing,0.),Vector2(242.,69.),"Surprise me","star",FOAM,COCOA,26)
 
 func _tag_line(job:Dictionary) -> String:
+    if job.zone==3 and job.night and not job.rain:return "Aurora"
+    if job.get("hour")==&"dawn":return "First light"
+    if job.get("hour")==&"evening":return "Sundown"
     var hour:=2 if job.night else 0
     var icon:=hour+int(bool(job.rain))
     if job.zone==3 and not job.night:icon=4

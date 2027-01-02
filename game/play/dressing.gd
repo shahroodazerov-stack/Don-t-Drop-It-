@@ -98,7 +98,8 @@ var dealt := {}
 var span := 1.
 var sentry := false
 var bridges := []
-var banner: Node3D ## over the finish line
+const Salute:=preload("res://play/salute.gd")
+var banner:Salute
 var verges := []
 const Fair:=preload("res://play/fair.gd")
 var fair:Fair
@@ -111,6 +112,8 @@ const FirstShift:=preload("res://play/first_shift.gd")
 var doorstep:Doorstep
 const Hedge:=preload("res://play/hedgerow.gd")
 var hedge:Hedge
+const Squares:=preload("res://play/squares.gd")
+var squares:Squares
 const Crumbs:=preload("res://play/crumbs.gd")
 var pigeons:Crumbs
 var near_batch := {}
@@ -173,6 +176,10 @@ func install(floor_field:Valley) -> void:
     _markers()
     crowd.install(self)
     acts.build(self)
+    if zone==5:
+        squares=Squares.new()
+        add_child(squares)
+        squares.fill(self)
     _forest()
     _grass()
     bank=Bank.new()
@@ -367,7 +374,11 @@ func _post() -> void:
             _stamp(760,Transform3D(_face(far),valley.ground(far,side*5.4)),176.)
             _stamp(934,Transform3D(_face(far-1.6,side*.5),valley.ground(far-1.6,side*4.6)),120.)
     else:
-        banner=_single(1019,arch_pos,_face(last-8.5).scaled_local(Vector3(doorway,scale_arch,1.)),176.)
+        var cloth:=_single(1019,arch_pos,_face(last-8.5).scaled_local(Vector3(doorway,scale_arch,1.)),176.)
+        banner=Salute.new()
+        add_child(banner)
+        banner.build(zone,last-8.5,cloth)
+        _cull(banner,155.)
     for n in [-1.,1.]:
         var side := float(n)
         for j in 3:
@@ -376,7 +387,8 @@ func _post() -> void:
             var pt := valley.ground(stop,x)
             var heading := _face(stop,-side*.91)
             if j==0:
-                _single(1014,pt,heading)
+                # A high balloon would cover the marshals at cab height.
+                _single(1014,pt,heading.scaled_local(Vector3.ONE*.782) if banner else heading)
                 continue
             if job.cargo==210:
                 _guest(["gran","guest","guest","gran"][j-1+int(side+1.)],pt,heading,j)
@@ -1158,6 +1170,7 @@ func _moving(mesh:ArrayMesh,pose:Transform3D,id:int) -> ArrayMesh:
     return flexible
 
 func tick(seconds:float,origin:Vector3,gust:float=.0) -> void:
+    if squares:squares.tick(seconds,origin,crowd.horn)
     if last_tick<.0:scenery.reset_focus()
     if doorstep:doorstep.tick(seconds,origin,crowd.horn>1.267)
     for spring in springs:spring.tick(seconds)

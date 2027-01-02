@@ -38,7 +38,7 @@ func test_channel(r:Course,spec:Dictionary) -> void:
     root.add_child(stage)
     var sky:=Weather.new()
     stage.add_child(sky)
-    sky.install(r.job.zone,r.job.night,r.job.rain,2)
+    sky.install(r.job.zone,r.job.night,r.job.rain,2,false,r.job.hour)
     var terrain:=Valley.new()
     stage.add_child(terrain)
     terrain.prepare(r,sky)

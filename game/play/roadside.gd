@@ -242,7 +242,8 @@ func _actor(e:Dictionary) -> void:
     elif kind=="break":
         fix= -float(db.assets[id].minimum[1])
         base.origin.y=terrain.elevation(base.origin)
-        rotation=PI*.5*signf(loc) if id==946 else PI+.27*signf(loc)
+        # The local stop sign is for traffic joining the through road.
+        rotation=PI*.5*signf(loc) if id in [860,946] else PI+.27*signf(loc)
     elif kind=="park":
         if id==934 or id==920: rotation=signf(loc)*PI*.5
         if id==835: rotation=1.51

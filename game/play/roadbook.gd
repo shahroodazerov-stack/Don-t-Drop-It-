@@ -109,6 +109,17 @@ const SPILLWAYS:={
     1309:[629,632,629,676,629,-632,629,655,629,"snow",629,-632,629,632,629,629]
 }
 
+## The approaches to Red Mesa should still feel different when the
+## high cab takes the open bypass around the galleries.
+const MESA:={
+    # Two galleries answer the piano, one on each bank of the river.
+    1244:[630,634,630,630,675,630,630,-634,630,658,630,630,675,630,"bones",630,636,630,641,630,630],
+    # Leave a straight landing and a free shoulder at the four pick-ups.
+    1335:[630,630,630,634,630,630,660,630,630,630,630,-634,630,630,630,639,630,630,630,630,630,630,630],
+    # No roof over the trampoline. The last jump overlooks the ravine.
+    1377:[630,636,630,630,630,641,630,630,-634,630,630,630,642,630,630,634,630,658,630,630]
+}
+
 static func route(job: Dictionary, specs: Dictionary) -> Array:
     var b := int(BASE[job.zone])
     var route_parts := [b,b,b]
@@ -117,15 +128,14 @@ static func route(job: Dictionary, specs: Dictionary) -> Array:
     # lengths of the other streets, even when their signals are switched off.
     var calm: bool = job.twist not in ["strap","salvage","slosh","sail"]
     var road: Array
-    if job.twist=="slosh" and SPILLWAYS.has(job.key):
+    if MESA.has(job.key):
+        road=MESA[job.key]
+    elif job.twist=="slosh" and SPILLWAYS.has(job.key):
         road=SPILLWAYS[job.key]
     elif HAULS.has(job.key) and (job.event=="wide" or int(specs.get("trailer",0))==90):
         road=HAULS[job.key]
-    elif job.event=="wide" or int(specs.get("trailer",0))==90:
-        var mid := ["pasture","mill","gulls","goat","dust","fair","comms"][job.zone] as String
-        road = [b,634,b,b,mid,b,b,-634,b,b,"fan",b,b,634,b,b,-634,b,b]
-        if job.event == "launch": road = RUNS.launch
-        if job.zone%2: road.reverse()
+    # On an optional low-loader keep the actual consignment's itinerary.
+    # Course supplies its wider radius, headroom and junction bypasses.
     elif RUNS.has(job.event):
         road = RUNS[job.event]
     else:

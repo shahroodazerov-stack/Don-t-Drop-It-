@@ -276,6 +276,38 @@ func markers() -> void:
         t._glass()
     expect(t.next_spot().is_empty() and t.left==3,"the coin line clears the Glass Sheets potholes")
 
+func deck_width()->void:
+    var job:Dictionary=board.orders[1]
+    for id in [13,23,24]:
+        var settings:=Depot.Factory.duplicate()
+        settings.truck=id
+        var spec:=depot.resolve(job,settings)
+        var d:=Drive.new(Course.new(db,job,spec),depot.tune(job,spec))
+        var t:=d.twist
+        var spot:=t.next_spot()
+        var edge:=t.front_track()+t.hole_reach()
+        expect(spec.truck==id and edge<d.width*.5,"Front axle is narrower than the deck")
+        d.s=spot.s-d.nose+.01
+        d.v=12.
+        if t.axle_glass:
+            t._glass()
+            expect(not spot.hit,"Bumper overhang does not crack a bottle")
+            d.s=spot.s-d.axles.x+.014
+        var direction:float=signf(spot.x)
+        d.x=spot.x-direction*(edge+.04)
+        t._glass()
+        expect(spot.hit and not spot.on and t.left==3,"A clear line under the wheels")
+        d.again()
+        d.x=spot.x-direction*(edge-.04)
+        d.s=spot.s-(d.axles.x if t.axle_glass else d.nose)+.014
+        d.v=12.
+        t._glass()
+        expect(spot.hit and spot.on and t.left==2,"Pit catches the tread")
+        for pit in t.hay:
+            var line:=t._line(pit.s)
+            expect(absf(line-pit.x)>edge,"Coins lead round the dip")
+            expect(absf(line)+d.width*.5<d.route.width(pit.s),"Keep both wings on the road")
+
 func rocket() -> void:
     var d:=make(board.orders[55])
     var t:=d.twist
@@ -345,6 +377,35 @@ func backroads() -> void:
     t.melt=.84
     t._fuse(DT)
     expect(pool.on and t.melt>remaining,"a glancing splash cools less")
+
+    # A low-loader used to boil at the far end of the 108 m tunnel,
+    # even after splitting every preceding pool down the middle.
+    var stage:Dictionary=board.all[1366]
+    var build:=Depot.Factory.duplicate()
+    build.truck=13
+    var spec:=depot.resolve(stage,build)
+    var tractor:=Drive.new(Course.new(db,stage,spec),depot.tune(stage,spec))
+    var hot:=tractor.twist
+    var tunnel:Dictionary={}
+    for mark in hot.hay:
+        if mark.run>100.:
+            tunnel=mark
+            break
+        mark.hit=true
+    expect(hot.wide_fuse and not tunnel.is_empty(),"Bottled Storm on the long bed")
+    if tunnel:
+        tractor.s=tunnel.s-tractor.axles.x+.04
+        tractor.x=tunnel.x
+        hot.melt=.77
+        hot._fuse(DT)
+        expect(tunnel.on and hot.spray>100.,"spray reaches the tractor's grille")
+        hot._fuse(float(tunnel.run)/14.)
+        expect(hot.left==3 and hot.melt<1.,"can carry on to the next puddle")
+        var next:=hot.next_spot()
+        tractor.s=next.s-tractor.axles.x+.04
+        tractor.x=next.x-3.58
+        hot._fuse(DT)
+        expect(next.hit and not next.on and hot.spray==27.,"a missed pool ends the cooling")
 
 func assistance() -> void:
     var first:=make(board.orders[0])
@@ -437,6 +498,7 @@ func _init() -> void:
     flights()
     fish()
     markers()
+    deck_width()
     rocket()
     backroads()
     assistance()

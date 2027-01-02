@@ -90,6 +90,32 @@ void fragment() {
         sewn = trim*stitch(vec2((fract(UV.x*1.6)-.5)*2.6,(UV.y-paved+.11)*22.))*near;
     }
 
+    // Behind the Riverton pavement: a strip of turf broken by garden
+    // paths, a slate mews, then the brick stoops of three rows of houses.
+    // Use the surveyor's distances so the alley bends with the main street.
+    if (paved > .1 && UV.y > paved && UV.y < 69.) {
+        float courts = smoothstep(.82,.972,up.y)*(1.-smoothstep(47.,68.,UV.y));
+        float yard = abs(mod(UV.y-6.85,13.92)-6.96);
+        float gap_to_row = abs(mod(UV.x+2.5,12.68)-6.34);
+        float crosspath = 1.-smoothstep(1.13,1.24,gap_to_row);
+        float green = (1.-crosspath)*smoothstep(paved,paved+.38,UV.y)*(1.-smoothstep(8.97,9.17,UV.y));
+        float alley = 1.-smoothstep(2.21,2.41,yard);
+        vec2 tile = vec2(UV.x*.76,UV.y*1.29);
+        tile.x += .5*mod(floor(tile.y),2.);
+        float mortar = min(abs(fract(tile.x+.5)-.5),abs(fract(tile.y+.5)-.5));
+        float clay = scatter(floor(tile));
+        float terrace = step(.51,scatter(vec2(floor((UV.x+2.5)/12.68),floor(UV.y/14.))));
+        vec3 brick = mix(vec3(.72,.49,.38),vec3(.65,.565,.491),terrace);
+        brick = mix(brick,slab*.934,max(crosspath,1.-step(.41,abs(yard-2.73))));
+        vec3 cobbles = mix(brick,vec3(.305,.369,.401),alley);
+        float turn_under = mix(.7,1.,smoothstep(.008,.072,mortar));
+        cobbles *= mix(.98,turn_under*(.85+.255*clay),detail);
+        float hardscape = courts*(1.-green);
+        col = mix(col,cobbles,hardscape);
+        sewn *= 1.-hardscape;
+        pull *= 1.-hardscape;
+    }
+
     // Shoulder of the road, folded over the hill and tacked down.
     float hem = 1.-smoothstep(.62,.70,UV.y+.05*sin(UV.x*1.7));
     vec3 tape = verge*mix(1.,.74,smoothstep(.40,.70,UV.y));

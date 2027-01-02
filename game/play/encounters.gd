@@ -117,6 +117,8 @@ func _roadside() -> void:
         var id := 0
         var choices: Array = [[912,946,916],[912,860,946],[894,880,900],[974,860],[890,916],[894,880,916],[860,894,890]][run.job.zone]
         id = choices[rng.randi_range(0,choices.size()-1)]
+        # No stop signs among the spectators on the final approach.
+        if id==860 and d>run.finish-58.:id=912 if run.job.zone==1 else 894
         var side := (1. if count%2==0 else -1.)
         var w := float(run.db.assets[id].size[0])*.41
         add(id,"break",d,side*(3.58*run.span+w*.48),w, .42)

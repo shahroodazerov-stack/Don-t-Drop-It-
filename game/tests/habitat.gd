@@ -50,7 +50,7 @@ func check_habitat(job:Dictionary)->void:
     var r:=Course.new(db,job,spec)
     var sky:=Weather.new()
     stage.add_child(sky)
-    sky.install(job.zone,job.night,job.rain,0 if "low" in args else 2)
+    sky.install(job.zone,job.night,job.rain,0 if "low" in args else 2,false,job.hour)
     var terrain:=Valley.new()
     stage.add_child(terrain)
     terrain.prepare(r,sky)

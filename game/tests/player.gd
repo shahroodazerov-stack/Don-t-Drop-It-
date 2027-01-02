@@ -59,7 +59,8 @@ func read(d,dt:float) -> void:
                     aim=spot.x
                     horn=t.spot_gap(spot)<maxf(3.1,d.v*(.5 if sharp else .39))
                     break
-                aim=spot.x if t.kind=="fuse" else (0. if absf(spot.x)>d.width*.5+.5 else clampf(spot.x-signf(spot.x)*(d.width*.5+.5),-1.9,1.9))
+                var margin:float=t.front_track()+.5
+                aim=spot.x if t.kind=="fuse" else (0. if absf(spot.x)>margin else clampf(spot.x-signf(spot.x)*margin,-1.9,1.9))
                 break
         "piano":
             for bale in t.hay:

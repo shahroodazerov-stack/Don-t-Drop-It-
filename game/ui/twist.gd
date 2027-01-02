@@ -619,7 +619,7 @@ func _lane_arrow(t:Rules) -> String:
                 if not t.milk.loaded(t) or absf(off)<.71:return ""
                 return "right" if off>.0 else "back"
             if d.v<=Rules.GLASS_SPEED or d.airborne:return ""
-            var clearance:=d.width*.5+t.hole_reach()
+            var clearance:=t.front_track()+t.hole_reach()
             if absf(off)>clearance+.12:return ""
             # Leave a margin at both the cone and the verge. A truck on
             # the outside of a hole may only fit on the inside.

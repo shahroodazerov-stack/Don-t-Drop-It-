@@ -77,7 +77,7 @@ func splash(t,pit:Dictionary)->bool:
     # The arc starts from the near churn. A gentle pass still needs the
     # tyre on the dip, but the edge of the rim is enough on Training.
     if d.time>close or d.v<1.5 or d.airborne or times[k]>=.0:return false
-    var reach:=maxf(.951,d.width*.5+t.hole_reach())
+    var reach:=maxf(.951,t.front_track()+t.hole_reach())
     # Training nudges towards the centre as you leave a bend. Count the
     # outer tyre touching the painted rim, even when the hub clears it.
     if d.steering_assist==d.TRAINING:reach=maxf(reach,d.axles.z+.525)

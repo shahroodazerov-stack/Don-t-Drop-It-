@@ -391,8 +391,16 @@ func throw_length()->float:
 func close_enough()->bool:
     return absf(gap()-8.)<=throw_length()
 
-func edge()->float:
-    return maxf(-.18,(.44+.055*rank+1.06*(difficulty()-1.))*d.route.span)
+func edge(stop:Dictionary={})->float:
+    var line:=.44+.055*rank+1.06*(difficulty()-1.)
+    # Mark the driver's side of the basket. Bigger trailers make the road
+    # wider but can only steer so far in the length of the throwing box.
+    if rule=="round":
+        if not stop:stop=next()
+        if stop:
+            var shoulder:float=d.route.width(stop.s-8.)-d.width*.5
+            return maxf(-.18,minf(line,minf(absf(stop.x)-.16,shoulder-.22)))
+    return maxf(-.18,line*d.route.span)
 
 func on_side()->bool:
     var allowance:=.173 if rule=="relay" and progress>0. else .0

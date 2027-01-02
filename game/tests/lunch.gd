@@ -92,6 +92,13 @@ func run()->void:
         root.add_child(press)
         press.install(rig)
         press.fit(rig,.0,3.)
+        rig.handmade=true
+        var lens:=preload("res://play/camera.gd").new()
+        lens.chase(d,rig,.0,false,true)
+        var hitch:=lens.transform.affine_inverse()*d.frame*Vector3(.0,.2,rig.rear)
+        var bottom:=.5+.5*hitch.y/hitch.z/tan(deg_to_rad(.5*lens.fov))
+        _verify(hitch.z<.0 and bottom<.95,"Home indicator clear on "+str(truck))
+        lens.free()
         var deck:=maxf(rig.height,rig.to_local(press.roll.global_position).y+.725)
         for stop in d.twist.errand.stops:
             var chair:=Lift.new()

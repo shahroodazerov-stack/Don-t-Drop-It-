@@ -185,12 +185,18 @@ func _draw(key:int)->void:
                 var size:=Vector2(pitch*.614,1.69)
                 if key in [CANNERY,SAWTOOTH,COURIER]:size=Vector2(.817*pitch,2.116)
                 if key==CLOCK:size=Vector2(1.284,2.209)
-                _pane(here,size,trim if key in [FLATS,INN,FOUNDRY] else IRON,floor0%2==0)
+                if side==0 and floor0==0 and column==floori(float(bays)*.5):
+                    _doorway(key,xc,pitch,depth,trim)
+                else:
+                    _pane(here,size,trim if key in [FLATS,INN,FOUNDRY] else IRON,floor0%2==0)
+                if side==0 and floor0==1 and column==0 and key in [INN,FLATS,HOTEL]:
+                    _balcony(here-Y*1.034,pitch,trim)
             if column>0 and key in [BANK,COURIER,SAWTOOTH,HOTEL]:
                 pen.block(Vector3(xc-pitch*.5,.5*top,depth),Vector3(.228,top,.437),trim)
         for end:float in [-1.,1.]:
             pen.block(Vector3((width-.13)*end,.5*top,depth),Vector3(.324,top,.374),trim)
     pen.pose=Transform3D.IDENTITY
+    if key in [INN,FLATS,HOTEL,COURIER,CLOCK]:_canopy(key)
     for u:float in [top-.254,top+.288]:
         pen.block(Y*u,Vector3(10.773,.243,7.681),trim)
     pen.block(roof+Y*.107,Vector3(10.425,.293,7.469),MARINE)
@@ -243,6 +249,50 @@ func _draw(key:int)->void:
         BANK:
             _cistern(roof-X*2.728,false)
             _mast(roof+X*3.471+Z*1.553,5.418)
+
+# The upper storeys can be seen over the tram. At ground level the
+# broad steps, striped awnings and lamps are what read from the main road.
+func _doorway(key:int,x:float,pitch:float,z:float,trim:Color)->void:
+    var base:=Vector3(x,.264,z+.13)
+    var w:=pitch*.787
+    var paint:Color=PINE if key in [HOTEL,FOUNDRY,INN] else PURPLE
+    pen.block(base+Y*1.226,Vector3(w+.22,2.812,.154),trim)
+    _flat(base+Y*1.15+Z*.085,w,2.48,paint)
+    _flat(base+Y*1.58+Z*.126,w-.259,1.34,LAMB if night else DAY)
+    _flat(base+Y*1.15+Z*.149,.105,2.48,IRON)
+    _flat(base+Y*.748+Z*.163,.421,.153,Tin.HONEY)
+    for i in 3:
+        var step:=base+Vector3(.0,-.223-i*.147,.286+i*.256)
+        pen.block(step,Vector3(w+1.16,.468,.36),CERAMIC)
+    if key in [FOUNDRY,SAWTOOTH,CANNERY]:
+        pen.block(base+Y*2.712,Vector3(w+1.25,.176,1.076),MARINE)
+    else:
+        for side:float in [-1.,1.]:
+            var fixture:=base+Vector3(side*(w*.5+.19),2.113,.235)
+            pen.block(fixture,Vector3(.289,.664,.326),LIGHT if night else BUTTER)
+            pen.block(fixture+Y*.353,Vector3(.367,.145,.411),IRON)
+
+func _canopy(key:int)->void:
+    var dye:Color=[PURPLE,BRICK,PINE,BRICK,MINT,Color("b12f41"),PINE,DUSK,RYE][key]
+    var cant:=Basis(X,.312)
+    for j in 15:
+        var p:=Vector3((j-7)*.65,3.32,FRONT+.499)
+        var shade:Color=dye if j%2==0 else Tin.CREAM
+        pen.block(p,Vector3(.655,.081,1.32),shade,cant)
+        pen.block(p+Vector3(.0,-.354,.61),Vector3(.655,.346,.08),shade)
+    for x:float in [-4.52,4.52]:
+        pen.rod(Vector3(x,2.36,FRONT),Vector3(x,3.14,FRONT+1.07),.048,IRON,5)
+
+func _balcony(p:Vector3,pitch:float,trim:Color)->void:
+    var width:=pitch*.835
+    pen.block(p+Z*.36,Vector3(width,.228,.95),trim)
+    for i in 6:
+        var foot:=p+Vector3(width*(i*.2-.5),.105,.794)
+        pen.rod(foot,foot+Y*.72,.048,IRON,5)
+    pen.block(p+Vector3(.0,.821,.785),Vector3(width+.143,.117,.16),IRON)
+    pen.block(p+Vector3(-.423,.77,.83),Vector3(1.,.281,.32),BRICK)
+    for i in 4:
+        pen.bulb(p+Vector3(i*.233-.774,.985,.799),.162,Tin.RED if i%2 else Tin.HONEY)
 
 func _flat(p:Vector3,w:float,h:float,ink:Color,side:=1.)->void:
     var x:=X*w*.5*side

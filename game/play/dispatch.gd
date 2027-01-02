@@ -155,6 +155,18 @@ func label(id: int) -> String:
         return "Factory fit"
     return str(db.assets[id].name).capitalize()
 
+# Clear days have an early and a late round. Freight keeps the same
+# light on a retry and on a friend's copy of a time challenge.
+static func daylight(key:int) -> StringName:
+    if key<1000 or key>=3000:
+        if key in [1,6,10,18,25,27,32,38,41,46,49,51,3001]:return &"dawn"
+        if key in [3,5,8,14,19,22,29,31,34,45,48,53,3002]:return &"evening"
+    else:
+        match key%6:
+            2,3:return &"dawn"
+            1,5:return &"evening"
+    return &""
+
 static func region_of(site: int) -> int:
     for i in 7:
         if site < 1278 + i*8:
@@ -165,7 +177,7 @@ func _new(key: int, district: int, cargo: int, cab: int, receiver: int, npc: int
     var family: String = db.assets[cargo].family
     var origin:int=1495 if event=="tow" else Twist.Freight.ADDRESSES[cargo][0]
     var kind := behaviour(cargo)
-    var dark := event in ["movie","light","stars","clock","neon","organ","tram","launch","piano"]
+    var dark := event in ["movie","light","stars","clock","neon","organ","tram","launch","piano","bronze"]
     var rainy := event in ["rain","glass","tram","thin"]
     if key >= 1000:
         dark = key%5 == 1
@@ -178,6 +190,7 @@ func _new(key: int, district: int, cargo: int, cab: int, receiver: int, npc: int
     var job := {"key":key, "zone":district, "cargo":cargo, "vehicle":cab, "end":receiver, "npc":npc,
         "rank":rank, "title":title, "note":note, "event":event, "origin":origin, "kind":kind,
         "trailer":int(TRAILERS.get(cargo,0)), "night":dark, "rain":rainy, "song":song,
+        "hour":daylight(key) if key>=3000 or not (dark or rainy) else &"",
         "reward":0, "handmade":true, "family":family, "load_name":label(cargo).to_lower(), "pay":(100+rank*60+district*15 if key<1000 else 105 + rank*50),
         "seed":(key+3)*15731 + cargo*7421, "frost":district==3}
     var rule := Twist.rule(job)

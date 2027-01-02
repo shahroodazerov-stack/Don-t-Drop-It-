@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="-256 -256 512 512">
+<!-- An egg in the footlights. The rays come in pairs, like pin feathers. -->
+<defs>
+  <g id="quill" stroke="#fff4c5" stroke-linejoin="round" stroke-width="5">
+    <path d="M-27 -132 Q-31 -224 0 -243 Q31 -226 27 -132Z" fill="#e96631"/>
+    <path d="M-15 -143Q-23 -213 0 -230L2 -142Z" stroke="none" fill="#ffdc52"/>
+    <path d="M20 -140L38 -211Q55 -195 52 -180L61 -156L62 -130Z" fill="#ffc739"/>
+  </g>
+  <g id="tuft"><use xlink:href="#quill"/><use xlink:href="#quill" transform="rotate(30)"/><use xlink:href="#quill" transform="rotate(60)"/></g>
+  <g id="eye">
+    <ellipse cx="65" cy="-18" rx="19" ry="28" fill="#572e38"/>
+    <circle cx="60" cy="-29" r="7" fill="#fffadb"/>
+    <path d="M46 -52Q66 -79 91 -50Q62 -62 46 -52" fill="#963631"/>
+    <circle cx="90" cy="24" r="25" fill="#fc763b"/>
+    <path d="M82 18l-8 10M94 19l-8 11M105 19l-7 10" fill="none" stroke="#ffd478" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</defs>
+<use xlink:href="#tuft"/><use xlink:href="#tuft" transform="rotate(90)"/><use xlink:href="#tuft" transform="rotate(180)"/><use xlink:href="#tuft" transform="rotate(270)"/>
+<circle r="157" fill="#e57035" stroke="#fffad5" stroke-width="6"/>
+<circle r="148" fill="none" stroke="#ffcc55" stroke-width="6" stroke-dasharray="4 12"/>
+<path d="M-125 59C-154 -42 -102 -112 -31 -109Q-75 -126 -62 -153Q-37 -166 -3 -128Q-14 -179 13 -176Q35 -170 24 -131Q51 -159 68 -136Q74 -115 45 -105C106 -95 152 -33 119 65Q44 150 -125 59Z" fill="#ffa72c" stroke="#fff292" stroke-width="6" stroke-linejoin="round"/>
+<path d="M-123 29Q-137 -85 -31 -105Q-62 -124 -60 -141Q-42 -158 4 -115Q-2 -175 14 -167Q29 -160 17 -115Q48 -141 57 -134Q57 -121 21 -103C138 -91 116 72 31 85Z" fill="#ffe568"/>
+<path d="M-92 -48Q-74 -86 -24 -87Q-63 -76 -88 -41Q-96 -29 -92 -48" fill="#fffabd"/>
+<use xlink:href="#eye"/><use xlink:href="#eye" transform="scale(-1 1)"/>
+<path d="M-41 13Q-12 -15 0 -14Q16 -14 42 13Q1 82 -41 13Z" fill="#ed5624" stroke="#9c3b2c" stroke-width="5" stroke-linejoin="round"/>
+<path d="M-35 13Q0 -29 35 13L0 23Z" fill="#ff9c20"/>
+<path d="M-41 11L0 19L42 11Q-1 40 -41 11" fill="#9c3b2c"/>
+<path d="M-142 29L-86 71L-54 42L-7 85L48 47L82 75L141 30Q123 145 2 155Q-117 150 -142 29Z" fill="#a3d0d8" stroke="#fffdde" stroke-width="9" stroke-linejoin="round"/>
+<path d="M-134 41L-86 78L-55 54L-6 94L48 60L82 87L131 40C98 111 2 141 -87 114Q-120 90 -134 41" fill="#fffadd"/>
+<g fill="#73a6be"><circle cx="-70" cy="97" r="7"/><circle cx="-52" cy="86" r="5"/><circle cx="15" cy="127" r="6"/><circle cx="48" cy="107" r="9"/><circle cx="72" cy="110" r="4"/></g>
+</svg>

@@ -7,6 +7,7 @@ uniform vec3 silver : source_color;
 uniform vec3 sun;
 uniform float crystal = 0.;
 uniform float hours = 0.;
+uniform bool polar = false;
 uniform vec3 lamp;
 uniform float size = .098;
 uniform float storm = 0.;
@@ -24,6 +25,21 @@ float puff(vec2 p) {
     return mix(mix(hash(a),hash(a+vec2(1.,0.)),v.x),mix(hash(a+vec2(0.,1.)),hash(a+1.),v.x),v.y);
 }
 
+// A pleated ribbon, with a narrow lit hem and longer translucent folds.
+// Use whole turns around the sky so the ends meet behind the pass.
+vec3 lights(float azimuth, float height) {
+    float u = TAU * azimuth;
+    float bend = u*4. + .41*sin(u*9.+hours*.21)+hours*.098;
+    float edge = .177 + .064*sin(bend)+.015*sin(8.*u+hours*.23);
+    float fold = u*48. + 8.*sin(7.*u+hours*.17) + hours*.32 - height*5.;
+    float fan = .50+.25*cos(fold)+.12*cos(fold*4.)+.11*cos(fold*7.);
+    float up = height-edge;
+    float glow = smoothstep(-.024,.008,up)*(1.-smoothstep(.012,.211,up));
+    float width = .62+.33*cos(2.*u-hours*.28);
+    vec3 dye = mix(vec3(.17,.83,.61),vec3(.42,.18,.70),smoothstep(.015,.148,up));
+    return width*dye*glow*(.28+fan) + vec3(.24,.64,.41)*(.17+fan*.12)*(1.-smoothstep(.0,.021,abs(up)));
+}
+
 void sky() {
     vec3 d = EYEDIR;
     vec2 sphere = vec2(atan(d.z,d.x)/TAU,asin(clamp(d.y,-1.,1.)));
@@ -33,6 +49,7 @@ void sky() {
     float ink = puff(vec2(sphere.x*73.+d.y*4.,d.y*79.));
     base *= .972+.052*ink;
     float arc = max(0.,dot(lamp,d));
+    if (polar) {base += lights(sphere.x,height);}
     if (crystal>.1) {
         vec2 g = sphere*vec2(277.,44.);
         vec2 id = floor(g);

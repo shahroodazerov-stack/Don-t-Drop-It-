@@ -20,7 +20,7 @@ func paint_stop(r,q,stop:Dictionary,parent:Node3D)->void:
             var pick:bool=q.rule=="local"
             var at:=s if pick else s-8.
             var span:float=q.bay_length() if pick else q.throw_length()
-            _marks(at-span,at+span,dir,q.edge(),pick)
+            _marks(at-span,at+span,dir,q.edge(stop),pick)
         "span":
             _arrow(s-6.4,dir*1.42,r.span*.83,SAFFRON)
             _arrow(s-2.65,dir*1.42,r.span*.83,FLOUR)

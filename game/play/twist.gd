@@ -122,6 +122,7 @@ const Milk:=preload("res://play/milk.gd")
 var milk:Milk
 var hay: Array[Dictionary] = []
 var wide_fuse := false
+var axle_glass:=false
 var goose := -INF
 var full := 0. ## the goose is busy with what she took
 var fright := 0.
@@ -175,6 +176,7 @@ func _init(drive) -> void:
     _driver=weakref(drive)
     kind=d.job.twist
     wide_fuse=kind=="fuse" and d.route.wide
+    axle_glass=kind=="glass" and (d.route.wide or d.setup.truck==23)
     level=preload("res://play/levels.gd").LEVEL.get(int(d.job.key),1.)
     if kind in Errands.TEXT:
         errand=Rounds.new(drive)
@@ -211,16 +213,18 @@ func _init(drive) -> void:
                 if d.job.key in KILN:x=KILN[d.job.key].get(hay.size(),x)
                 if d.job.key in SPLASHES and hay.size()<SPLASHES[d.job.key].size():x=SPLASHES[d.job.key][hay.size()]
                 if hay.is_empty() and d.job.key in FIRST_HOLE:x=FIRST_HOLE[d.job.key]
+                # The pit still belongs to its lane on the wider quarry road.
+                if axle_glass:x*=minf(d.route.span,front_track()/1.155)
                 hay.append({"s":a,"x":x,"hit":false})
             if rng.randf()<.72:side=-side
             a+=27. if kind=="fuse" else rng.randf_range(24.,31.)
     if d.job.key==1:
         milk=Milk.new()
         milk.install(hay)
-    if kind=="fuse" and not wide_fuse:
+    if kind=="fuse":
         # The spray stays on the radiator through a tunnel or bridge.
         # Remember the dry run to the next pool, or the finishing line.
-        var end:float=d.route.finish+d.nose
+        var end:float=d.route.finish+(d.axles.x if wide_fuse else d.nose)
         for i in range(hay.size()-1,-1,-1):
             hay[i].run=maxf(27.,end-hay[i].s)
             end=hay[i].s
@@ -288,7 +292,14 @@ func _line(at:float) -> float:
 
 func _aim(mark:Dictionary) -> float:
     # Around a pothole, not through it.
-    if kind=="glass":return mark.x-(1. if mark.x>0. else -1.)*(d.width*.5+.7)
+    if kind=="glass":
+        var side:=1. if mark.x>0. else -1.
+        var wish:float=front_track()+.7
+        if axle_glass or d.setup.truck==24:
+            # A coin trail must never steer the deck beyond the barrier.
+            var room:=maxf(.0,d.route.width(mark.s)-d.width*.5-.201)
+            return -side*clampf(wish-absf(mark.x),.0,room)
+        return mark.x-side*wish
     if wide_fuse:return mark.x
     return clampf(mark.x,-LANE,LANE)
 
@@ -797,13 +808,13 @@ func next_spot() -> Dictionary:
     return {}
 
 func spot_gap(spot:Dictionary) -> float:
-    var front:float=d.axles.x*cos(d.yaw+d.drift) if wide_fuse else d.nose
+    var front:float=d.axles.x*cos(d.yaw+d.drift) if wide_fuse or axle_glass else d.nose
     return spot.s-(d.s+front)
 
 func spot_offset(spot:Dictionary) -> float:
     # The wings overhang the lane. Only the front tyres throw up water.
     var x:float=d.x
-    if wide_fuse:x+=d.axles.x*sin(d.yaw+d.drift)
+    if wide_fuse or axle_glass:x+=d.axles.x*sin(d.yaw+d.drift)
     return spot.x-x
 
 ## A puddle or a pothole counts once, even when the driver misses it.
@@ -811,7 +822,9 @@ func _reached(reach:float) -> Dictionary:
     var spot:=next_spot()
     if not spot or spot_gap(spot)>0.:return {}
     spot.hit=true
-    var half:float=d.axles.z+POOL_RADIUS if wide_fuse else d.width*.5+reach
+    var half:float=d.width*.5+reach
+    if kind=="glass":half=front_track()+reach
+    elif wide_fuse:half=d.axles.z+POOL_RADIUS
     spot["on"]=absf(spot_offset(spot))<half and not d.airborne
     return spot
 
@@ -819,19 +832,18 @@ func _fuse(dt:float) -> void:
     # It is lit in sight of the first puddle, so nobody loses one before they can do anything.
     var school:bool=d.steering_assist==d.TRAINING
     if boost<=0. and (not hay or d.s>hay[0].s-23.):
-        var heat:=.17*level
-        if not wide_fuse:heat*=27./spray
+        var heat:=.17*level*(27./spray)
         melt+=dt*heat*(.818 if school else 1.)
     var pool:=_reached(.45)
     if pool:spray=27.
     if pool and pool.on:
         var water:=.5
+        spray=pool.run
         if not wide_fuse:
             # Clipping the edge is useful. Splitting a puddle cools
             # the whole grille and buys time for the next corner.
             var wide:float=d.width*.5+.45
             water=lerpf(.734,.322,smoothstep(.146,wide*.831,absf(spot_offset(pool))))
-            spray=pool.run
         else:
             # A shallow splash still helps. Heading through the middle
             # buys enough cooling to reach the next pair at cruising speed.
@@ -845,11 +857,18 @@ func _fuse(dt:float) -> void:
         d.grace=0.
         drop("bang")
 
+## The low-loader deck and the dump body's edges are wider than the
+## front tyres. On the hover truck the central skid follows the ruts.
+func front_track()->float:
+    if axle_glass:return d.axles.z+.174
+    if d.setup.truck==24:return 1.424
+    return d.width*.5
+
 func hole_reach() -> float:
     # Training lets the outer tread skim the crumbling rim.
     var edge:float=-.4+.3*level
     if d.steering_assist==d.TRAINING:
-        edge=minf(edge,maxf(-.236*d.width,edge*.583-.38))
+        edge=minf(edge,maxf(-.472*front_track(),edge*.583-.38))
     return edge
 
 func _glass() -> void:

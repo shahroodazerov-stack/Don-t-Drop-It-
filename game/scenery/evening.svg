@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="-256 -256 512 512">
+<!-- The last light goes to bed before the moon comes on. -->
+<defs>
+  <g id="ribbon">
+    <path d="M-27 -121C-28 -157 14 -178 0 -237C51 -185 6 -157 22 -121Z" fill="#ff9f35" stroke="#ffebae" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-18 -125Q12 -171 10 -211Q27 -174 0 -137L0 -123Z" fill="#e04734"/>
+    <circle cx="47" cy="-178" r="9" fill="#ffebae"/>
+    <path d="M26 -131L41 -163L61 -120Z" fill="#ffcc62"/>
+  </g>
+  <g id="rays"><use xlink:href="#ribbon"/><use xlink:href="#ribbon" transform="rotate(30)"/><use xlink:href="#ribbon" transform="rotate(60)"/></g>
+  <path id="star" d="M0 -23Q4 -2 20 0Q4 4 0 22Q-4 5 -19 0Q-4 -3 0 -23" fill="#ffd16b"/>
+  <g id="lid">
+    <ellipse cx="90" cy="43" rx="32" ry="27" fill="#e54239"/>
+    <g fill="#ffb254"><circle cx="76" cy="44" r="5"/><circle cx="92" cy="35" r="5"/><circle cx="100" cy="51" r="5"/></g>
+    <path d="M27 4C34 21 80 35 98 4L109 6L105 -2L112 -12L96 -8Q73 15 27 4M39 -20Q54 -49 89 -27Q54 -32 39 -20" fill="#742335"/>
+  </g>
+</defs>
+<use xlink:href="#rays"/><use xlink:href="#rays" transform="rotate(90)"/><use xlink:href="#rays" transform="rotate(180)"/><use xlink:href="#rays" transform="rotate(270)"/>
+<circle r="149" fill="#bf3738" stroke="#fff2b1" stroke-width="7"/>
+<circle r="137" fill="#f26e3a" stroke="#ffbe4f" stroke-width="5"/>
+<g transform="rotate(-12)">
+  <path d="M-120 -58Q-58 -162 99 -88C170 55 3 170 -110 73Q-152 25 -120 -58Z" fill="#ff9942"/>
+  <use xlink:href="#lid"/><use xlink:href="#lid" transform="scale(-1 1)"/>
+  <path d="M-17 6Q-23 33 5 26Q34 25 13 9Q24 23 3 19Q-10 22 -17 6" fill="#b63d31"/>
+  <ellipse cx="1" cy="78" rx="30" ry="39" fill="#7b2035" stroke="#ffc564" stroke-width="5"/>
+  <path d="M-23 85Q-1 68 25 88Q20 109 0 109Q-17 108 -23 85Z" fill="#ff6871"/>
+  <path d="M-128 -48C-129 -178 10 -197 84 -154Q155 -119 186 -20Q122 -62 105 -49Z" fill="#224667" stroke="#ffefa6" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M-110 -76Q-56 -203 76 -148L118 -120Q90 -134 43 -115Q56 -136 72 -137Q8 -158 0 -73Z" fill="#397399"/>
+  <path d="M119 -78Q128 -96 133 -96L164 -58Q141 -81 119 -78Z" fill="#142f58"/>
+  <use xlink:href="#star" transform="translate(-56 -109) scale(.81)"/>
+  <use xlink:href="#star" transform="translate(10 -133)"/>
+  <use xlink:href="#star" transform="translate(98 -113) scale(.75)"/>
+  <path d="M-140 -29Q-158 -63 -124 -81Q-39 -108 23 -97Q101 -89 141 -61Q163 -32 123 -13Q37 -57 -104 -22Q-122 -17 -140 -29" fill="#efaf6b" stroke="#ffeda1" stroke-width="6"/>
+  <path d="M-137 -45Q-142 -66 -118 -74Q4 -118 136 -57Q146 -49 135 -37Q28 -79 -105 -38Q-131 -28 -137 -45" fill="#fff4c4"/>
+  <path d="M157 -22Q127 -47 160 -54Q176 -78 191 -49Q218 -44 207 -19Q222 4 192 9Q164 30 158 4Q134 -4 157 -22" fill="#ffe6a1" stroke="#ffefbd" stroke-width="7"/>
+  <path d="M153 -5Q196 0 194 -38Q215 -10 192 3Q168 15 153 -5" fill="#ed9f4b"/>
+</g>
+</svg>

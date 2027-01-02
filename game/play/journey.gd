@@ -162,7 +162,7 @@ func _reset_scenery() -> void:
     if houses.pigeons:houses.pigeons.reset()
     if courier:courier.reset()
     houses.overhead.reset()
-    if houses.banner:houses.banner.show()
+    if houses.banner:houses.banner.reset()
     houses.last_tick=-5.
     houses.guest_time=.0
 
@@ -187,7 +187,7 @@ func prepare() -> bool:
             if not route:
                 route=Course.new(depot.db,job,spec)
                 sky=_attach(Weather.new())
-                sky.install(job.zone,job.night,job.rain,detail)
+                sky.install(job.zone,job.night,job.rain,detail,false,job.get("hour",&""))
             # The last sample is at the door, often less than 3 m past the
             # previous one. Ignore records left by a longer or shorter course.
             if comparison.size()!=ceili(route.distance/SAMPLE_STEP)+1:
@@ -220,6 +220,7 @@ func prepare() -> bool:
             houses=_attach(Dressing.new())
             houses.install(earth)
         4:
+            if houses.banner:houses.banner.dress(profile)
             start=_attach(Dock.new())
             end=_attach(Dock.new())
             if not start.begin(d,rig,false) or not end.begin(d,rig,true):
@@ -765,7 +766,7 @@ func present(dt:float,alpha:=1.) -> void:
 
 func _draw(dt:float,alpha:=1.) -> void:
     _impact=move_toward(_impact,.0,dt*1.6)
-    sky.tick(day)
+    sky.tick(day,d.progress())
     houses.tick(day,rig.position,d.wind)
     houses.overhead.update(day,d.s)
     if houses.pigeons:houses.pigeons.step(day,d.s,houses.crowd.horn>1.41)
@@ -839,7 +840,10 @@ func _draw(dt:float,alpha:=1.) -> void:
         var walking:=phase in [LOADING,HANDOFF,PAID] and is_instance_valid(stop) and (stop.porter!=null or stop.greeters!=null)
         rig.courier.actor.visible=not walking and not (is_instance_valid(crash) and is_instance_valid(crash.hero)) and not (twist and is_instance_valid(twist.hero))
     # On a long truck the reward is filmed from behind the finish banner.
-    if houses.banner:houses.banner.visible=not (phase==PAID or phase==HANDOFF and (end.toss or seconds>=Dock.Porter.CUT))
+    if houses.banner:
+        houses.banner.visible=not (phase==PAID or phase==HANDOFF and (end.toss or seconds>=Dock.Porter.CUT))
+        if phase==DRIVING or phase==PARK:
+            houses.banner.play(d.s,day,rig,camera.position,houses.crowd.horn)
     houses.scenery.focus(camera.position,camera)
     contact.place(d.s,lerpf(_before.lift,d.lift,alpha),not job.night)
     effects.tick(dt)
